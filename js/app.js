@@ -841,7 +841,7 @@ $('#g-spin').addEventListener('click', async () => {
 
 function finishUnit() {
   const d = state.draft;
-  const unit = { id: 'u' + Date.now().toString(36), no: d.no, name: d.name, picks: d.picks.slice(0, WHEELS.length), lv: 1, exp: 0, at: Date.now() };
+  const unit = { id: 'u' + Date.now().toString(36), no: d.no, name: d.name, picks: d.picks.slice(0, WHEELS.length), lv: 1, exp: 0, rank: 0, sp: {}, accLv: {}, at: Date.now() };
   const old = unitById(d.reroll);
   if (old) state.units = state.units.filter((u) => u !== old);
   state.units.push(unit);
