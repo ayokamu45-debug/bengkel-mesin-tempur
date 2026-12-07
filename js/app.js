@@ -19,6 +19,7 @@ import { setPixelText, drawText, measure } from './pixfont.js';
 import { createWheel } from './wheel.js';
 import { createHangar } from './hangar3d.js';
 import { createFx } from './fx.js';
+import { createMusic } from './music.js';
 import { ELEMENTS, ELEMENT_NAME, RANK_NAME, levelOfRank } from './aura.js';
 import { portrait } from './portrait.js';
 
@@ -36,7 +37,7 @@ const blank = () => ({
   units: [], slots: Array(SLOTS).fill(null), unlocked: 1, showcase: null, draft: null,
   coin: START.coin, diamond: START.diamond, energy: ENERGY_MAX, energyAt: Date.now(),
   inv: [], invSeq: 0, stars: {}, starClaim: {}, pity: { part: 0, pilot: 0 }, daily: { day: '', wins: 0, refills: 0 },
-  seen: { intro: false, coach: false, misi: false }, sound: true, fast: false, auto: false, btSpeed: 1,
+  seen: { intro: false, coach: false, misi: false }, sound: true, music: true, fast: false, auto: false, btSpeed: 1,
 });
 let state = blank();
 try {
@@ -93,6 +94,13 @@ function beep(freq, dur, { type = 'square', vol = 0.04, at = 0, slide = 0 } = {}
   o.start(t);
   o.stop(t + dur + 0.02);
 }
+// background music: HANGAR loop in the lobby, PERANG loop on the battle screen, silent in ARSIP
+const music = createMusic();
+const musicFor = () => (!state.music || document.hidden ? null : screen === 'tempur' ? 'war' : screen === 'arsip' ? null : 'lobby');
+function syncMusic() { music.play(musicFor()); }
+addEventListener('pointerdown', () => { music.unlock(); syncMusic(); }, true);
+document.addEventListener('visibilitychange', () => { music.pause(document.hidden); syncMusic(); });
+
 const sfx = {
   click: () => beep(520, 0.05, { vol: 0.03 }),
   tick: () => beep(1100, 0.02, { vol: 0.02 }),
@@ -141,6 +149,17 @@ function bitmap(rows, palette) {
   cv.className = 'px';
   return cv;
 }
+// HUD icons: white masks, tinted by CSS (currentColor) — <i class="hi hi-sword"></i>
+const HUD_ICON = {
+  sword: ['........#', '.......##', '......##.', '.....##..', '#...##...', '.#.##....', '..##.....', '.#.#.....', '#...#....'],
+  shield: ['#########', '#.......#', '#.##.##.#', '#.##.##.#', '#.......#', '.#.###.#.', '..#...#..', '...#.#...', '....#....'],
+  bolt: ['.....###.', '....###..', '...###...', '..#######', '.....##..', '....##...', '...##....', '..##.....', '.##......'],
+  plane: ['....#....', '...###...', '...###...', '#########', '.#######.', '...###...', '...###...', '..#####..', '.#.....#.'],
+  repair: ['...###...', '...#.#...', '...#.#...', '####.####', '#.......#', '####.####', '...#.#...', '...#.#...', '...###...'],
+  emp: ['#...#...#', '.#..#..#.', '..#.#.#..', '...###...', '#########', '...###...', '..#.#.#..', '.#..#..#.', '#...#...#'],
+};
+const HI_OF = { serbu: 'sword', tahan: 'shield', kilat: 'bolt', air: 'plane', repair: 'repair', emp: 'emp' };
+const hi = (k) => `<i class="hi" style="--hi:var(--hi-${HI_OF[k] || k})"></i>`;
 const statIcon = (k) => { const c = bitmap(STAT_ICON[k], { '#': STAT_COLOR[k] }); c.classList.add('st-ico'); return c; };
 const coinIcon = () => bitmap(ICONS.coin, { '#': '#8f6a12', o: '#ffd36b' });
 const gemIcon = () => bitmap(ICONS.gem, { '#': '#2ab8d8', o: '#bff6ff' });
@@ -190,6 +209,7 @@ function go(name, arg) {
   hangar?.pause(name === 'tempur');
   screen = name;
   document.body.dataset.screen = name;
+  syncMusic();
   $$('.screen').forEach((s) => s.classList.toggle('active', s.dataset.screen === name));
   $$('.dock button').forEach((b) => b.classList.toggle('on', b.dataset.go === name || (name === 'card' && b.dataset.go === 'koleksi')));
   if (name !== 'arsip') $('#a-video').pause();
@@ -1824,7 +1844,8 @@ function synergyHtml(roles) {
   const syn = synergyOf(roles);
   return Object.keys(n).sort((a, z) => n[z] - n[a]).map((r) => {
     const on = syn.find((s) => s.key === r);
-    return `<div class="syn ${on ? 'on' : ''}" style="--c:${ROLES[r].col}"><b>${r} ${n[r]}/2</b><small>${on ? on.text : `+1 ${r} lagi: ${SYNERGY[r].text(2)}`}</small></div>`;
+    const pips = Array.from({ length: Math.max(2, Math.min(3, n[r])) }, (_, i) => `<i class="${i < n[r] ? 'on' : ''}"></i>`).join('');
+    return `<div class="syn ${on ? 'on' : ''}" style="--c:${ROLES[r].col}"><span class="syn-pips">${pips}</span><b>${r}</b><small>${on ? on.text : `+1 lagi: ${SYNERGY[r].text(2)}`}</small></div>`;
   }).join('');
 }
 
@@ -1834,9 +1855,17 @@ function renderPlace(run) {
   const wet = b.water?.length ? ' KAPAL & CARRIER cuma bisa di petak air, mesin darat ga bisa masuk air (hover & pesawat bebas).' : '';
   $('#bt-goal').innerHTML = `<b>ATUR POSISI</b> Seret mesin di petak biru.${wet} <em>${run.atGoal ? GOAL[b.type].text : 'Pertempuran rute.'}</em>`;
   const allies = b.allies.filter((a) => !a.summon);
-  $('#bp-units').innerHTML = allies.map((a) => `<div class="bp-unit" style="--c:${ROLES[a.role].col}"><b>${a.name}</b>${roleChip(a.role)}<small>${a.kelas} · ${a.row0 === 5 ? 'DEPAN' : a.row0 === 6 ? 'TENGAH' : 'BELAKANG'} · HP ${Math.round(a.hp)}/${a.hpMax}</small></div>`).join('');
+  $('#bp-units').innerHTML = allies.map((a) => {
+    const u = run.units.find((x) => x.id === a.uid), r = a.hp / a.hpMax;
+    const pos = a.row0 === 5 ? 'DEPAN' : a.row0 === 6 ? 'TENGAH' : 'BELAKANG';
+    return `<div class="bp-unit ${r < 0.35 ? 'low' : ''}" style="--c:${ROLES[a.role].col}">
+      <span class="bp-face"><img alt="" src="${u ? portrait(sumU(u).by) : ''}"></span>
+      <span class="bp-info"><span class="bp-top"><b>${a.name}</b></span>
+        <span class="bp-meta">${roleChip(a.role)}<em class="bp-pos p${a.row0}">${pos}</em><span class="bp-cls">${a.kelas}</span></span>
+        <span class="bp-hp"><i style="width:${r * 100}%"></i><em>HP ${Math.round(a.hp)}/${a.hpMax}</em></span></span></div>`;
+  }).join('');
   $('#bp-syn').innerHTML = synergyHtml(allies.map((a) => a.role));
-  $('#bp-tac').innerHTML = `<small>TAKTIK TEMPUR</small><div>${Object.entries(TACTICS).map(([k, T]) => `<button class="tac ${run.tactic === k ? 'on' : ''}" data-tac="${k}" style="--c:${T.col}"><b>${T.name}</b><span>${T.desc}</span></button>`).join('')}</div>`;
+  $('#bp-tac').innerHTML = `<small>TAKTIK TEMPUR</small><div>${Object.entries(TACTICS).map(([k, T]) => `<button class="tac ${run.tactic === k ? 'on' : ''}" data-tac="${k}" style="--c:${T.col}"><span class="tac-h">${hi(k)}<b>${T.name}</b></span><span>${T.desc}</span></button>`).join('')}</div>`;
   $('#bp-cards').innerHTML = run.cards.length ? run.cards.map(cardChip).join('') : '<small class="dim">Belum ada kartu. Kalahkan ELIT atau MINI BOS untuk memilih kartu.</small>';
 }
 $('#bp-go').addEventListener('click', () => { if (bt?.go) { sfx.click(); bt.go(); } });
@@ -1866,7 +1895,7 @@ function renderBattle() {
         <span class="bu-face"><img alt="" src="${u ? portrait(sumU(u).by) : ''}"><i class="bu-cd"></i><em class="bu-tap">TAP!</em></span>
         <span class="bu-main"><span class="bu-top"><b>${a.name}</b><small class="bu-hpn"></small></span>
         <span class="bu-hp"><i></i></span><span class="bu-en"><i></i></span>
-        <span class="bu-skill"><i>${a.role}</i><span class="bu-sk"></span></span></span></button>`;
+        <span class="bu-skill"><i>${a.role}</i><span class="bu-sk">${ROLES[a.role].active}</span><em class="bu-rt"></em></span></span></button>`;
     }).join('');
   }
   for (const a of allies) {
@@ -1885,16 +1914,17 @@ function renderBattle() {
     el.querySelector('.bu-hpn').textContent = a.alive ? Math.round(a.hp) : 'HANCUR';
     el.querySelector('.bu-en i').style.width = `${er * 100}%`;
     el.querySelector('.bu-cd').style.height = `${a.alive ? Math.min(1, a.roleT / cd) * 100 : 100}%`;
-    el.querySelector('.bu-sk').textContent = !a.alive ? '-' : ready ? (run.auto ? `${ROLES[a.role].active} · AUTO` : `${ROLES[a.role].active} · SIAP!`) : `${ROLES[a.role].active} · ${Math.ceil(a.roleT)}s`;
+    el.querySelector('.bu-skill').style.setProperty('--p', `${a.alive ? (1 - Math.min(1, a.roleT / cd)) * 100 : 0}%`);
+    el.querySelector('.bu-rt').textContent = !a.alive ? '-' : ready ? (run.auto ? 'AUTO' : 'SIAP!') : `${Math.ceil(a.roleT)}s`;
   }
   // commander call-ins
   const cp = b.cp, sup = $('#bt-sup');
   if (!sup.firstChild) sup.innerHTML = `<div class="cp"><small>KOMANDO</small><span class="cp-pips">${Array.from({ length: CP_MAX }, () => '<i></i>').join('')}</span></div>` +
-    Object.entries(SUPPORT).map(([k, S]) => `<button class="sup" data-sup="${k}" style="--c:${S.col}"><b>${S.short}</b><small>${'◆'.repeat(S.cost)}</small></button>`).join('');
+    Object.entries(SUPPORT).map(([k, S]) => `<button class="sup" data-sup="${k}" style="--c:${S.col}"><span class="sup-h">${hi(k)}<b>${S.short}</b></span><span class="sup-cost">${'<i></i>'.repeat(S.cost)}</span></button>`).join('');
   sup.querySelectorAll('.cp-pips i').forEach((p, i) => { p.className = cp >= i + 1 ? 'on' : cp > i ? 'half' : ''; });
   sup.querySelectorAll('[data-sup]').forEach((x) => { x.disabled = b.over || cp < SUPPORT[x.dataset.sup].cost; x.classList.toggle('aim', run.aiming === x.dataset.sup); });
   const odPct = Math.round((b.od / OD_MAX) * 100);
-  $('#bt-od').innerHTML = `<div class="od-bar ${odReady(b) ? 'full' : ''}"><i style="width:${odPct}%"></i><span>OVERDRIVE ${odPct}%</span></div>
+  $('#bt-od').innerHTML = `<div class="od-bar ${odReady(b) ? 'full' : ''}"><i style="width:${odPct}%"></i><span>${hi('bolt')}<b class="od-full">OVERDRIVE</b><b class="od-short">OD</b> ${odPct}%</span></div>
     <button class="od-btn" data-od ${odReady(b) && !b.over ? '' : 'disabled'}>LEPAS!</button>`;
   $('#bt-auto').classList.toggle('on', run.auto);
   $('#bt-auto').textContent = run.auto ? 'AUTO ON' : 'AUTO';
@@ -2181,6 +2211,7 @@ async function chestReveal(c, got) {
 // ---------------------------------------------------------------- menu
 function renderMenu() {
   $('#m-sound').textContent = `SUARA: ${state.sound ? 'NYALA' : 'MATI'}`;
+  $('#m-music').textContent = `MUSIK: ${state.music ? 'NYALA' : 'MATI'}`;
   $('#m-fast').textContent = `SKIP ANIMASI SPIN: ${state.fast ? 'NYALA' : 'MATI'}`;
   $('#m-odds').innerHTML = TIERS.map((t) => {
     const T = TIER[t.key];
@@ -2189,6 +2220,7 @@ function renderMenu() {
   showHomeUnit();
 }
 $('#m-sound').addEventListener('click', () => { state.sound = !state.sound; save(); sfx.click(); renderMenu(); });
+$('#m-music').addEventListener('click', () => { state.music = !state.music; save(); sfx.click(); syncMusic(); renderMenu(); });
 $('#m-fast').addEventListener('click', () => { state.fast = !state.fast; save(); sfx.click(); renderMenu(); });
 $('#m-tutorial').addEventListener('click', () => { state.seen = blank().seen; save(); go('hangar'); intro(); });
 $('#m-reset').addEventListener('click', () => {
@@ -2334,6 +2366,7 @@ for (const b of $$('.dock button')) {
 for (const b of $$('[data-ico]')) b.append(bitmap(ICONS[b.dataset.ico], { '#': '#e6edf2' }));
 // inline currency icons used inside HTML strings
 for (const [k, mk] of [['coin', coinIcon], ['gem', gemIcon], ['bolt', boltIcon]]) document.documentElement.style.setProperty(`--ic-${k}`, `url(${mk().toDataURL()})`);
+for (const [k, rows] of Object.entries(HUD_ICON)) document.documentElement.style.setProperty(`--hi-${k}`, `url(${bitmap(rows, { '#': '#fff' }).toDataURL()})`);
 renderTop();
 // canvas can't use currentColor: recolour nav icons from computed style
 function tintIcons() {
