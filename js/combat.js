@@ -202,7 +202,9 @@ export function createBattle(mission, units, opts = {}) {
   const b = {
     m: mission, type, t: 0, allies, water, place, foes: makeFoes(opts.foes || mission.foes, opts.enemy || mission.enemy, type, water),
     od: opts.od || 0, odReq: false, manual: !!opts.manual, cp: opts.cp ?? 2, cpT: 0, tac: null, over: false, win: false, lostAllies: 0, ev: [], zones: [], seq: 0,
-    waves: (opts.waves || []).slice(), wave: 1, waveN: 1 + (opts.waves?.length || 0), waveT: 0,
+    waves: (opts.waves || []).slice(), wave: 1, waveN: opts.endless ? '∞' : 1 + (opts.waves?.length || 0), waveT: 0,
+    // v1.3 MODE INFINITE: endless(n) builds wave n on demand; score counts kills and cleared waves
+    endless: opts.endless || null, score: 0, kills: 0,
     buff: { v: 0, t: 0 }, jam: { v: 0, t: 0 }, cards, syn,
     mod: {
       def: S('TANKER', 'def'), crit: S('ASSASSIN', 'crit') + (cards.includes('sharp') ? 0.12 : 0), steal: S('BRAWLER', 'steal'), area: S('ARTILLERY', 'area'),
@@ -337,8 +339,12 @@ function kill(b, u) {
     return;
   }
   u.alive = false;
+  u.deadT = b.t;
   u.chan = null;
-  if (u.side === 'foe') { gainOd(b, OD.kill); b.cp = Math.min(CP_MAX, b.cp + 0.5); }
+  if (u.side === 'foe') {
+    gainOd(b, OD.kill); b.cp = Math.min(CP_MAX, b.cp + 0.5);
+    if (b.endless && !u.still) { b.kills++; b.score += Math.round(10 * (FOES[u.k]?.hp || 1) * (1 + 0.1 * (b.wave - 1))); }
+  }
   else if (!u.summon) b.lostAllies++;
   push(b, { t: 'die', to: u.id, quiet: !!u.summon });
   // EPIK card: wrecks explode
@@ -380,9 +386,12 @@ function pickTarget(b, u) {
   return foes.reduce((best, f) => (cost(f) < cost(best) ? f : best));
 }
 const byId = (b, id) => b.allies.find((x) => x.id === id) || b.foes.find((x) => x.id === id);
+// bodies are drawn ~20% wider than the combat radius: keep that much room between units so models never clip
+const BODY = 1.22;
+const gap = (a, c) => (a.r + c.r) * BODY;
 function dashTo(b, u, t) {
   const d = dist(u, t) || 1;
-  const k = Math.max(0, (d - (u.r + t.r + 0.05)) / d);
+  const k = Math.max(0, (d - (gap(u, t) + 0.05)) / d);
   const from = { x: u.x, y: u.y };
   u.x += (t.x - u.x) * k; u.y += (t.y - u.y) * k;
   confine(b, u);
@@ -419,7 +428,7 @@ function armHit(b, u, t, sk, mult) {
   } else for (let h = 0; h < (sk.hits || 1); h++) hurt(b, u, t, mult, o);
   if (sk.pull && t.alive && !t.boss && !t.still) {
     const from = { x: t.x, y: t.y };
-    const d = dist(u, t) || 1, k = Math.max(0, (d - (u.r + t.r + 0.05)) / d);
+    const d = dist(u, t) || 1, k = Math.max(0, (d - (gap(u, t) + 0.05)) / d);
     t.x += (u.x - t.x) * k; t.y += (u.y - t.y) * k;
     confine(b, t);
     push(b, { t: 'pull', to: t.id, from, by: u.id });
@@ -474,14 +483,14 @@ function castSkill(b, u, t) {
       u.chan = { charge: 0.7, t: 1.6, tick: 0, tgt: t.id, dx: t.x - u.x, dy: t.y - u.y, mult: mult * 0.3 };
       push(b, { t: 'charge', from: u.id });
     } else {
-      if (sk.melee && dist(u, t) > u.r + t.r + 0.4) dashTo(b, u, t);
+      if (sk.melee && dist(u, t) > gap(u, t) + 0.4) dashTo(b, u, t);
       push(b, { t: 'shot', from: u.id, to: t.id, dmgType: sk.dmg, melee: !!sk.melee, kind: sk.name, arm: sk.armKind, fam: sk.fam, big: true, lob: !!sk.lob });
       armHit(b, u, t, sk, mult);
     }
     return;
   }
   if (sk.target === 'one') {
-    if (sk.melee && dist(u, t) > u.r + t.r + 0.4) dashTo(b, u, t);
+    if (sk.melee && dist(u, t) > gap(u, t) + 0.4) dashTo(b, u, t);
     for (let h = 0; h < (sk.hits || 1); h++) hurt(b, u, t, mult, { dmg: sk.dmg, melee: sk.melee, sure: sk.sure, stun: sk.stun, crit: sk.crit, pierce: sk.pierce });
   } else if (sk.target === 'all') areaHit(b, u, t, sk.slot === 'turret' ? 1.6 : 1.3, mult, { dmg: sk.dmg });
   else if (sk.target === 'rand') {
@@ -668,7 +677,7 @@ export function step(b) {
       u.en *= k; castRole(b, u, t); u.en /= k;
       if (!t.alive || u.aimT > 0) continue;
     }
-    const reach = u.range + u.r + t.r;
+    const reach = Math.max(u.range + u.r + t.r, gap(u, t) + 0.1);
     const d = dist(u, t);
     const haste = u.side === 'ally' ? b.mod.haste : 1;
     const slowK = 1 - (u.slow > 0 ? 0.35 : 0) - (u.side === 'foe' ? b.mod.slow : 0);
@@ -691,11 +700,12 @@ export function step(b) {
 // Flying units pass over ground units.
 function separate(b, all) {
   const live = all.filter((u) => u.alive);
-  for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
+  // two passes: one push can shove a unit into a third one in a crowd
+  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) {
     const a = live[i], c = live[j];
     if ((a.domain === 'air') !== (c.domain === 'air')) continue;
     let d = dist(a, c);
-    const min = a.r + c.r;
+    const min = gap(a, c);
     if (d >= min) continue;
     if (d === 0) { a.x += 0.02; d = 0.02; }
     const k = (min - d) / d / 2;
@@ -710,6 +720,15 @@ function separate(b, all) {
 function end(b, win) { b.over = true; b.win = win; push(b, { t: 'end', win }); }
 // A wave is won: the next one rolls in (same board, same HP), or the fight is over.
 function clearWave(b) {
+  if (b.endless) {
+    b.score += 50 * b.wave;
+    // breather between waves: survivors patch up 10% HP (25% after every 5th wave)
+    const k = b.wave % 5 === 0 ? 0.25 : 0.1;
+    for (const a of b.allies) if (a.alive && !a.summon) { const amt = Math.round(a.hpMax * k); a.hp = Math.min(a.hpMax, a.hp + amt); push(b, { t: 'heal', to: a.id, amt }); }
+    if (!b.waves.length) b.waves.push(b.endless(b.wave + 1));
+    // forget enemies that died a while ago: the sim keeps looping over b.foes every tick
+    b.foes = b.foes.filter((f) => f.alive || b.t - (f.deadT ?? b.t) < 3);
+  }
   if (!b.waves.length) return end(b, true);
   for (const f of b.foes) if (f.alive) { f.alive = false; f.hp = 0; push(b, { t: 'die', to: f.id, quiet: true }); }
   const w = b.waves.shift();

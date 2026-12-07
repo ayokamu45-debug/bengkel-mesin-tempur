@@ -126,6 +126,9 @@ const GLOW_TEX = radialTex([[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,255,255
 const SMOKE_TEX = radialTex([[0, 'rgba(255,255,255,0.9)'], [0.5, 'rgba(255,255,255,0.5)'], [1, 'rgba(255,255,255,0)']]);
 const FOE_SHOT_COL = { sniper: '#ff3a5a', jet: '#ffb060', heli: '#ffb060', hover: '#ff7ad8', frigate: '#ff8a3a', gunboat: '#ffd34a', brute: '#ff6a5a', cmdr: '#ff4df0' };
 
+let popText = true;
+export const setPopText = (on) => { popText = on; };
+
 export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTick } = {}) {
   const { r: gl } = renderer(canvas);
   const scene = new THREE.Scene();
@@ -178,7 +181,7 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
   const views = new Map(); // unit id -> view
   const all = () => [...b.allies, ...b.foes];
   let mode = place ? 'place' : 'fight';
-  let raf = 0, last = performance.now(), acc = 0, speed = 1, freeze = 0, shake = 0, ended = false, tickT = 0, kick = null;
+  let raf = 0, last = performance.now(), acc = 0, speed = 1, freeze = 0, shake = 0, ended = false, tickT = 0;
   const lunges = {}, charges = {}, beamOn = {};
   const P = (u) => { const k = Math.min(1, acc / DT); return { x: (u.px ?? u.x) + (u.x - (u.px ?? u.x)) * k, y: (u.py ?? u.y) + (u.y - (u.py ?? u.y)) * k }; };
   const unitById = (id) => b.allies.find((x) => x.id === id) || b.foes.find((x) => x.id === id);
@@ -451,6 +454,7 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
   }
   const recent = [];
   function floatText(p, text, col, big = false, ms = 850) {
+    if (!popText) return;
     // texts near the same spot stack upwards instead of overlapping; past 3 the extras are dropped
     const t0 = performance.now();
     let k = 0;
@@ -531,7 +535,6 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
       });
     }
   }
-  function camKick(p, z = 0.85) { kick = { p: p.clone(), z, t0: performance.now() }; }
 
   // ---- cut-in (DOM overlay over the canvas) ----
   const stage = canvas.parentElement;
@@ -622,7 +625,7 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
         for (let i = 0; i < (d.boss ? 14 : 8); i++) puff(z, { life: 1.6 + Math.random(), s0: 0.4, s1: d.boss ? 2.6 : 1.6, vy: 0.5 + Math.random() * 0.6, spread: 0.8, op: 0.6 });
         flash.position.set(z.x, 1.5, z.z); flash.intensity = d.boss ? 60 : 30;
         shake = Math.max(shake, d.boss ? 0.5 : 0.25);
-        if (d.boss || d.obj) { camKick(z, 0.75); freeze = now + 140; }
+        if (d.boss || d.obj) { shake = Math.max(shake, 0.3); freeze = now + 140; }
         floatText(z.clone().add(new THREE.Vector3(0, 0.6, 0)), 'HANCUR', '#ff8a3a', true, 950);
         if (d.side === 'foe') callout(`${d.name} HANCUR`, '#ff8a3a'); else if (!d.summon) callout(`${d.name} RUSAK!`, '#ff6b6b');
         sfx.boom?.(d.boss);
@@ -677,13 +680,10 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
         const col = DMG_COL[e.dmgType] || '#45e3ff';
         cutin(e.name, col);
         for (const w of views.values()) if (w.u.side === 'ally' && w.u.alive) w.aura?.flare(w.u.id === e.from ? 2 : 1);
-        freeze = now + 900;
         const s = unitById(e.from);
-        setTimeout(() => {
-          const a = s ? muzzle(s) : new THREE.Vector3(0, 1, ROWS / 2);
-          for (const id of e.to) { const d = unitById(id); if (d) { beamLine(a, wpos(d, 0.5), col, 0.3, 420); burst(wpos(d, 0.5), 20, [col, '#ffffff'], 2.4); } }
-          shake = 0.5; camKick(new THREE.Vector3(0, 0, -1), 0.8);
-        }, 900);
+        const a = s ? muzzle(s) : new THREE.Vector3(0, 1, ROWS / 2);
+        for (const id of e.to) { const d = unitById(id); if (d) { beamLine(a, wpos(d, 0.5), col, 0.3, 420); burst(wpos(d, 0.5), 20, [col, '#ffffff'], 2.4); } }
+        shake = 0.3;
         sfx.ulti?.();
       } else if (e.t === 'block') {
         const d = unitById(e.to), s = unitById(e.from);
@@ -765,6 +765,8 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
       }
       else if (e.t === 'wave') {
         const last = e.n === e.of;
+        // MODE INFINITE shows waves on its progress bar instead of a full-screen banner
+        if (e.of === '∞') { if (e.boss) { shake = 0.25; sfx.boom?.(); } continue; }
         cutin(e.boss ? `${e.boss} MUNCUL!` : last ? 'GELOMBANG TERAKHIR' : 'MUSUH BARU DATANG', e.boss ? '#ff4d6a' : '#ffd34a', `GELOMBANG ${e.n}/${e.of}`);
         freeze = now + 700;
         if (e.boss) { shake = 0.4; sfx.boom?.(); }
@@ -789,10 +791,23 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
   aimLine.visible = false; scene.add(aimLine);
 
   // ---- per-frame unit update ----
+  // v1.3: drop a view for good (wrecks that sank, units the engine pruned) so long fights stay light
+  const sunk = new Set();
+  function dropView(id, v) {
+    v.holder.parent?.remove(v.holder);
+    v.mech.dispose?.(); v.aura?.dispose?.();
+    v.holder.traverse((o) => { if (o.isSprite) o.material.dispose(); });
+    if (v.shield) { v.shield.geometry.dispose(); v.shield.material.dispose(); }
+    views.delete(id);
+    sunk.add(id);
+  }
+  let sweepN = 0;
   function updateUnits(t, now, dt) {
     const sec = t / 1000;
+    if (++sweepN % 30 === 0) { const ids = new Set(all().map((u) => u.id)); for (const [id, v] of views) if (!ids.has(id)) dropView(id, v); }
     for (const u of all()) {
       if (!u.alive && u.summon) { const v0 = views.get(u.id); if (v0 && !v0.gone) { v0.holder.visible = false; v0.gone = true; } continue; }
+      if (!u.alive && sunk.has(u.id)) continue;
       const v = viewOf(u);
       const placing = mode === 'place' && u.side === 'ally';
       let p = placing ? placePos(u) : P(u);
@@ -827,7 +842,13 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
       v.yaw += dy * Math.min(1, dt * 8);
       v.body.rotation.y = v.yaw;
       if (!u.alive) {
-        if (!v.dead) { v.dead = true; wreck(v); v.aura?.die(); }
+        if (!v.dead) { v.dead = true; v.deadAt = now; wreck(v); v.aura?.die(); }
+        // enemy wrecks sink into the ground after a moment, then disappear
+        if (u.side === 'foe') {
+          const age = now - v.deadAt;
+          if (age > 2500) v.holder.position.y = -Math.min(1.5, (age - 2500) / 1000);
+          if (age > 4000) { dropView(u.id, v); continue; }
+        }
         v.aura?.animate(sec);
         if (Math.random() < 0.05 && parts.length < NP) { const q = v.holder.position; parts.push({ x: q.x + (Math.random() - 0.5) * 0.3, y: 0.4, z: q.z, vx: 0, vy: 0.5, vz: 0, life: 1.2, max: 1.2, c: new THREE.Color('#3a3f44'), g: -0.3 }); }
         continue;
@@ -917,12 +938,7 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
   ro.observe(canvas);
   resize();
   function updateCamera(now) {
-    let d = baseDist, lk = look.clone();
-    if (kick) {
-      const k = (now - kick.t0) / 900;
-      if (k >= 1) kick = null;
-      else { const e = Math.sin(Math.min(1, k * 3) * Math.PI / 2) * (1 - k); d *= 1 - (1 - kick.z) * e; lk.lerp(kick.p, 0.4 * e); }
-    }
+    const d = baseDist, lk = look.clone();
     camera.position.copy(lk).addScaledVector(camDir, d);
     if (shake > 0.004) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake *= 0.86; }
     camera.lookAt(lk);

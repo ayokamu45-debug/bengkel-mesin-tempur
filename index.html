@@ -15,6 +15,7 @@
   <button class="res r-energy" id="t-energy" aria-label="Energi"></button>
   <button class="res r-diamond" id="t-diamond" aria-label="Diamond"></button>
   <button class="res r-coin" id="t-coin" aria-label="Koin"></button>
+  <button class="icon-btn sm chat-top" data-chat aria-label="Chat pemain" data-ico="chat"><b class="chat-badge" hidden></b></button>
   <button class="icon-btn sm" id="t-menu" data-go="menu" aria-label="Menu" data-ico="menu"></button>
 </header>
 
@@ -111,6 +112,7 @@
     <div class="panel list-panel k-squad">
       <ul class="sq-grid" id="k-list"></ul>
       <div id="k-syn"></div>
+      <div id="k-garage" class="k-garage"></div>
     </div>
     <div class="panel inv-panel" id="k-inv" hidden>
       <div class="chips" id="inv-chips"></div>
@@ -128,6 +130,23 @@
   </section>
 
   <!-- TOKO -->
+  <section class="screen" data-screen="infinite">
+    <header class="page-head"><span data-px="MODE INFINITE" data-scale="3"></span><small>GELOMBANG TANPA AKHIR · LEADERBOARD MINGGUAN</small></header>
+    <div id="inf-screen"></div>
+  </section>
+
+  <!-- DISKUSI -->
+  <section class="screen" data-screen="diskusi">
+    <header class="page-head"><span data-px="DISKUSI" data-scale="3"></span><small>TANYA JAWAB SESAMA KOMANDAN</small></header>
+    <div id="forum-screen"></div>
+  </section>
+
+  <!-- PROFIL -->
+  <section class="screen" data-screen="profil">
+    <header class="page-head"><span data-px="PROFIL" data-scale="3"></span><small>KARTU KOMANDAN</small></header>
+    <div id="profil-screen"></div>
+  </section>
+
   <section class="screen" data-screen="toko">
     <header class="page-head"><span data-px="TOKO PERANG" data-scale="3"></span><small>AKSESORIS · REKRUT PILOT · ENERGI</small></header>
     <div class="shop" id="shop"></div>
@@ -185,6 +204,8 @@
       <button class="row-btn" id="m-sound"></button>
       <button class="row-btn" id="m-music"></button>
       <button class="row-btn" id="m-fast"></button>
+      <button class="row-btn" id="m-pop"></button>
+      <button class="row-btn" data-lb>LEADERBOARD MINGGUAN</button>
       <button class="row-btn" data-go="arsip">ARSIP EPISODE</button>
       <button class="row-btn" id="m-tutorial">ULANGI TUTORIAL</button>
       <details class="odds">
@@ -201,12 +222,18 @@
 </div>
 
 <nav class="dock" id="dock" aria-label="Navigasi utama">
+  <button data-go="profil" data-icon="profil">PROFIL</button>
   <button data-go="hangar" data-icon="hangar">HANGAR</button>
   <button data-go="koleksi" data-icon="skuad">SKUAD</button>
-  <button data-go="gacha" data-icon="gacha" class="dock-main">RAKIT</button>
   <button data-go="misi" data-icon="misi">MISI</button>
+  <button data-go="gacha" data-icon="gacha" class="dock-main">RAKIT</button>
+  <button data-go="infinite" data-icon="inf">INFINITE</button>
+  <button data-go="diskusi" data-icon="diskusi">DISKUSI</button>
   <button data-go="toko" data-icon="toko">TOKO</button>
+  <a class="dock-donate" href="https://saweria.co/MechaIndonesia" target="_blank" rel="noopener" data-icon="heart" aria-label="Dukung Atmin lewat Saweria"><span>DUKUNG<br>ATMIN</span></a>
 </nav>
+
+<button class="chat-fab" id="chat-fab" data-chat aria-label="Chat pemain" data-ico="chat"><b class="chat-badge" hidden></b></button>
 
 <div class="clean-bar" id="clean-bar" hidden>
   <button class="icon-btn" id="cl-exit" aria-label="Tampilkan tombol" data-ico="eye"></button>
@@ -239,6 +266,15 @@
 
 <div class="toast" id="toast" hidden></div>
 <div class="loading" id="loading" hidden><div class="ld-box"><small id="ld-kicker"></small><b id="ld-name"></b><div class="ld-bar"><i></i></div><span>MENYIAPKAN MISI...</span><p id="ld-tip"></p></div></div>
+
+<div class="login" id="login" hidden>
+  <div class="lg-box">
+    <span class="lg-logo" data-px="BENGKEL" data-scale="5"></span>
+    <span class="lg-logo2" data-px="MESIN TEMPUR" data-scale="3"></span>
+    <p class="lg-sub">RAKIT · TEMPUR · KUASAI LEADERBOARD</p>
+    <div class="lg-body" id="lg-body"></div>
+  </div>
+</div>
 
 <script type="module" src="js/app.js"></script>
 </body>

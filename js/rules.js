@@ -336,6 +336,47 @@ export function finalWaves(m, r = rand) {
   ];
 }
 
+// ---- MODE INFINITE (v1.3) ------------------------------------------------------------------
+// One long fight, waves never stop. Enemy power follows a fixed curve (not the squad's power), so
+// a stronger squad simply gets further and scores more: fair for the weekly leaderboard later.
+// Every 5th wave a MINI BOS leads, every 10th the FINAL BOSS.
+export const INF = { cost: 5, unlock: 5, base: 220, grow: 1.1 };
+export const infPower = (n) => Math.round(INF.base * INF.grow ** (n - 1));
+const INF_POOL = ['drone', 'trooper', 'tank', 'arty', 'jet', 'heli', 'sniper', 'brute', 'hover'];
+export function infWave(n, r = rand) {
+  const p = infPower(n);
+  const pick = () => INF_POOL[Math.floor(r() * Math.min(INF_POOL.length, 4 + Math.floor(n / 3)))];
+  const size = Math.min(6, 2 + Math.floor(n / 4));
+  if (n % 10 === 0) return { foes: ['boss', pick(), pick()], enemy: Math.round(p * 1.6), type: 'SERBU' };
+  if (n % 5 === 0) return { foes: ['mini', pick(), pick()], enemy: Math.round(p * 1.3), type: 'SERBU' };
+  return { foes: Array.from({ length: size }, pick), enemy: p, type: 'SERBU' };
+}
+// rewards for a finished run
+export const infReward = (score, wave) => ({ coin: Math.round(score / 80), exp: 15 * wave }); // ~300 koin / ~435 EXP at wave 29
+// v1.3: every 10th wave cleared pays a milestone (n = 1 for wave 10, 2 for wave 20...).
+// Coins, EXP and a part every run; the diamonds only once per milestone per week (no farming).
+export const INF_STEP = 10;
+// weekly leaderboard prizes, by final rank (claimed in-game the week after)
+export const LB_REWARDS = [
+  { from: 1, to: 1, diamond: 600, perk: 'EPISODE SPESIAL: mesin lu dibikinin video' },
+  { from: 2, to: 2, diamond: 450, perk: 'EPISODE SPESIAL: mesin lu dibikinin video' },
+  { from: 3, to: 3, diamond: 350, perk: 'EPISODE SPESIAL: mesin lu dibikinin video' },
+  { from: 4, to: 5, diamond: 250, perk: 'Mesin lu dipamerin Atmin' },
+  { from: 6, to: 10, diamond: 180, perk: 'Mesin lu dipamerin Atmin' },
+  { from: 11, to: 20, diamond: 100 },
+  { from: 21, to: 30, diamond: 60 },
+];
+export const lbPrize = (rank) => LB_REWARDS.find((r) => rank >= r.from && rank <= r.to) || null;
+export const infMilestone = (n) => ({ coin: 150 * n, exp: 100 * n, diamond: 10, part: n % 3 === 0 ? 'good' : 'junk' });
+// Monday-based week id, e.g. "2026-W49" (the weekly leaderboard key)
+export function weekId(d = new Date()) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y = t.getUTCFullYear(), w = Math.ceil(((t - Date.UTC(y, 0, 1)) / 864e5 + 1) / 7);
+  return `${y}-W${String(w).padStart(2, '0')}`;
+}
+
 export const TIER_KEYS = TIERS.map((t) => t.key);
 
 // ---- auto-battle board (v0.6) ------------------------------------------------------------

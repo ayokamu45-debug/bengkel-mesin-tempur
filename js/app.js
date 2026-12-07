@@ -9,12 +9,12 @@ import {
   CHESTS, DROPS, ACC_KEYS, openChest, SWAP_SLOTS, PART_SLOTS, pilotPassive, pilotLook, skillOf, SKILL_SLOTS,
   GOAL, FOES, CHAPTERS, STAR_GOALS, KIND_INFO, MISSIONS, missionsOf,
   NODE, makeRoute, routeWheel, rollWeighted, nodeWaves, finalWaves, BOARD, ROLES, SYNERGY, synergyOf, CARDS, drawCards, skillCost,
-  ARMS, FAM, waterCols, CARD_TIERS, CARD_ODDS, SWEEP_STARS, SWEEP_MAX,
+  ARMS, FAM, waterCols, CARD_TIERS, CARD_ODDS, SWEEP_STARS, SWEEP_MAX, INF, infWave, infPower, infReward, weekId, INF_STEP, infMilestone, LB_REWARDS, lbPrize,
 } from './rules.js';
 import { createBattle, combatStats, odReady, OD_MAX, defaultPlace, requestUlti, timeLeft, CP_MAX, SUPPORT, TACTICS, applyTactic, requestRole, requestSupport } from './combat.js';
 import { createMapView } from './map.js';
 import { drawIllustration, lookOf } from './battle.js';
-import { createBoardView } from './battle3d.js';
+import { createBoardView, setPopText } from './battle3d.js';
 import { setPixelText, drawText, measure } from './pixfont.js';
 import { createWheel } from './wheel.js';
 import { createHangar } from './hangar3d.js';
@@ -22,6 +22,7 @@ import { createFx } from './fx.js';
 import { createMusic } from './music.js';
 import { ELEMENTS, ELEMENT_NAME, RANK_NAME, levelOfRank } from './aura.js';
 import { portrait } from './portrait.js';
+import { onlineReady, myProfile, setName, NAME_RE, submitScore, leaderboard, myId, cachedProfile, setAvatar, claimRewards, forumList, forumThread, forumAsk, forumAnswer, forumReport, chatFetch, chatSend, chatReport, cleanText } from './online.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -33,11 +34,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // v8: accessories, route wheel, 3D battles. Fresh start again (v7 save kept, not loaded).
 const KEY = 'bmt.game.v8';
 const SLOTS = SLOT_UNLOCK.length;
+// v1.3: the garage holds up to 15 machines; any 5 of them (unlocked slots) fight as the squad
+const UNIT_MAX = 15;
+const benchUnits = () => state.units.filter((u) => !state.slots.includes(u.id));
 const blank = () => ({
   units: [], slots: Array(SLOTS).fill(null), unlocked: 1, showcase: null, draft: null,
   coin: START.coin, diamond: START.diamond, energy: ENERGY_MAX, energyAt: Date.now(),
   inv: [], invSeq: 0, stars: {}, starClaim: {}, pity: { part: 0, pilot: 0 }, daily: { day: '', wins: 0, refills: 0 },
   seen: { intro: false, coach: false, misi: false }, sound: true, music: true, fast: false, auto: false, btSpeed: 1,
+  inf: { best: 0, bestWave: 0, week: '', weekBest: 0, weekWave: 0, weekKills: 0, runs: 0 },
+  avatar: null,
 });
 let state = blank();
 try {
@@ -161,6 +167,11 @@ const ICONS = {
   toko: ['...........', '.#########.', '#.........#', '#.........#', '###########', '#....#....#', '#...###...#', '#....#....#', '#.........#', '###########', '...........'],
   bolt: ['...##', '..##.', '.##..', '#####', '..##.', '.##..', '##...'],
   gem: ['.ooooo.', 'o#o#o#o', '#######', '.#####.', '..###..', '...#...'],
+  inf: ['...........', '...........', '.##.....##.', '#..#...#..#', '#...#.#...#', '#....#....#', '#...#.#...#', '#..#...#..#', '.##.....##.', '...........', '...........'],
+  profil: ['...........', '....###....', '...#####...', '...#####...', '...#####...', '....###....', '...........', '..#######..', '.#########.', '.#########.', '...........'],
+  diskusi: ['.#########.', '#...###...#', '#..#...#..#', '#......#..#', '#.....#...#', '#....#....#', '#.........#', '#....#....#', '.####.####.', '....#.#....', '.....##....'],
+  chat: ['...........', '.#########.', '#.........#', '#.##.#.##.#', '#.........#', '#.#####...#', '#.........#', '.####.####.', '....#.#....', '.....##....', '...........'],
+  heart: ['...........', '.###...###.', '#####.#####', '###########', '###########', '.#########.', '..#######..', '...#####...', '....###....', '.....#.....', '...........'],
 };
 const STAT_ICON = {
   tembak: ['..###..', '.#...#.', '#..#..#', '#.###.#', '#..#..#', '.#...#.', '..###..'],
@@ -232,16 +243,19 @@ function aimCamera() {
   const zone = VIEW_ZONE[screen] && $(VIEW_ZONE[screen]);
   hangar.setView(screen, zone && zone.offsetParent ? focusOf(zone) : null);
 }
+// screens drawn on a solid backdrop (no hangar behind them)
+const SOLID = new Set(['infinite', 'diskusi', 'profil']);
 function go(name, arg) {
   if (name === 'gacha' && !state.draft) return requestBuild();
   if (bt && name !== 'tempur') endBattleScreen();
   closeSheet();
-  hangar?.pause(name === 'tempur');
+  hangar?.pause(name === 'tempur' || SOLID.has(name));
   screen = name;
   document.body.dataset.screen = name;
   syncMusic();
   $$('.screen').forEach((s) => s.classList.toggle('active', s.dataset.screen === name));
   $$('.dock button').forEach((b) => b.classList.toggle('on', b.dataset.go === name || (name === 'card' && b.dataset.go === 'koleksi')));
+  dockCenter($('.dock button.on'), true);
   if (name !== 'arsip') $('#a-video').pause();
   if (name === 'hangar') renderHangar();
   if (name === 'gacha') openGacha();
@@ -249,6 +263,9 @@ function go(name, arg) {
   if (name === 'koleksi') renderSquad();
   if (name === 'misi') { renderMisi(); showHomeUnit(); if (!state.seen.misi) { state.seen.misi = true; save(); } }
   if (name === 'toko') { renderShop(); showHomeUnit(); }
+  if (name === 'infinite') renderInfScreen();
+  if (name === 'diskusi') renderForum();
+  if (name === 'profil') renderProfil();
   if (name === 'menu') renderMenu();
   if (name === 'arsip') showHomeUnit();
   updateCoach();
@@ -410,7 +427,7 @@ function addExp(u, gain) {
 function renderHangar() {
   const p = $('#home-panel');
   const d = state.draft;
-  const list = squadUnits();
+  const list = state.units; // showcase cycles the whole garage
   const u = padUnit();
   if (!u) {
     if (d) {
@@ -428,7 +445,7 @@ function renderHangar() {
     p.innerHTML = `<div class="sc-bar">
         <button class="sc-arrow" data-sc="-1" ${many ? '' : 'disabled'} aria-label="Mesin sebelumnya">&lt;</button>
         <button class="sc-info" data-card="${u.id}">
-          <small class="sc-tag">SHOWCASE · SLOT ${slotOf(u.id) + 1}</small>
+          <small class="sc-tag">SHOWCASE · ${slotOf(u.id) >= 0 ? `SLOT ${slotOf(u.id) + 1}` : 'GARASI'}</small>
           <div class="sc-g"><div data-g></div><b>POWER ${s.power}</b></div>
           <div data-t></div>
           <small>LV ${u.lv} · ${s.cls}</small>
@@ -446,7 +463,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-sc]');
   if (!b) return;
   sfx.click();
-  const list = squadUnits();
+  const list = state.units; // showcase cycles the whole garage
   const i = list.indexOf(padUnit());
   state.showcase = list[(i + Number(b.dataset.sc) + list.length) % list.length].id;
   save();
@@ -588,8 +605,13 @@ function closeSheet() {
   sheetClose = null;
   f?.();
 }
-$('#sheet-x').addEventListener('click', () => { if (!sheetLocked) { sfx.click(); closeSheet(); } });
-$('#sheet').addEventListener('click', (e) => { if (e.target === $('#sheet') && !sheetLocked) closeSheet(); });
+// a sheet opened on top of a battle result (leaderboard, chat, name) replaces it: once the battle is over, closing must still leave the battle screen
+function userCloseSheet() {
+  closeSheet();
+  if ($('#sheet').hidden && screen === 'tempur' && bt?.done) go(bt.inf ? 'infinite' : 'misi');
+}
+$('#sheet-x').addEventListener('click', () => { if (!sheetLocked) { sfx.click(); userCloseSheet(); } });
+$('#sheet').addEventListener('click', (e) => { if (e.target === $('#sheet') && !sheetLocked) userCloseSheet(); });
 
 // ---------------------------------------------------------------- building: name step
 const randomName = () => `${NAME_A[Math.floor(Math.random() * NAME_A.length)]} ${NAME_B[Math.floor(Math.random() * NAME_B.length)]}`;
@@ -628,10 +650,10 @@ function nameSheet({ title, intro, value, ok }, onOk) {
 // Rakit (dock): continue the draft, else build into the first empty unlocked slot.
 function requestBuild() {
   if (!state.seen.coach) { state.seen.coach = true; save(); updateCoach(); }
+  if (state.units.length >= UNIT_MAX) return fullSheet();
   const free = state.slots.findIndex((id, i) => i < state.unlocked && !id);
-  if (free < 0) return fullSheet();
   nameSheet({
-    title: `RAKIT MESIN · SLOT ${free + 1}`,
+    title: free >= 0 ? `RAKIT MESIN · SLOT ${free + 1}` : `RAKIT MESIN · GARASI ${state.units.length + 1}/${UNIT_MAX}`,
     intro: 'Kasih nama mesin tempurmu (maks 30 karakter). Habis ini putar roda part satu per satu.',
     value: '',
     ok: 'MULAI RAKIT',
@@ -644,24 +666,12 @@ function startDraft(name, slot, reroll) {
   go('gacha');
 }
 
-// Squad full: never just refuse, show what the player can do right now.
+// Garage full (15 machines): never just refuse, offer a reroll of any machine.
 function fullSheet() {
-  const i = state.unlocked;
-  const req = SLOT_UNLOCK[i];
-  const n = clearedCount();
-  const canOpen = req && n >= req.need && state.coin >= req.cost;
-  const body = openSheet('MAU RAKIT MESIN BARU?', `<p>Semua slot skuad udah keisi. Pilih salah satu:</p>
+  const body = openSheet('GARASI PENUH', `<p>Garasi udah isi <b>${UNIT_MAX}/${UNIT_MAX}</b> mesin. Reroll salah satu buat ngerakit ulang:</p>
     <div class="full-opts">
-      ${req ? `<button class="btn" data-full-open ${canOpen ? '' : 'disabled'}>BUKA SLOT ${i + 1}<small>${n < req.need ? `SELESAIKAN ${req.need} MISI (${n}/${req.need})` : `${req.cost} KOIN`}</small></button>` : ''}
-      ${squadUnits().map((u) => `<button class="btn ghost" data-full-reroll="${u.id}">REROLL ${u.name}<small>${REROLL_COST} KOIN · RAKIT ULANG DI SLOT INI</small></button>`).join('')}
+      ${state.units.map((u) => `<button class="btn ghost" data-full-reroll="${u.id}">REROLL ${u.name}<small>${REROLL_COST} KOIN · LV ${u.lv}${state.slots.includes(u.id) ? ' · DI SKUAD' : ''}</small></button>`).join('')}
     </div>`);
-  body.querySelector('[data-full-open]')?.addEventListener('click', () => {
-    if (!canOpen) return;
-    state.coin -= req.cost;
-    state.unlocked++;
-    save(); sfx.coin(); renderTop(); closeSheet();
-    requestBuild();
-  });
   body.querySelectorAll('[data-full-reroll]').forEach((b) => b.addEventListener('click', () => { closeSheet(); askReroll(unitById(b.dataset.fullReroll)); }));
 }
 
@@ -713,7 +723,7 @@ function head(prefix, s, kicker) {
   px($(`#${prefix}-grade`), s.grade, { scale: 5, color: GRADE_COLOR[s.grade] });
   $(`#${prefix}-pwr`).textContent = `POWER ${s.power}`;
 }
-const draftKicker = (d) => `${d.reroll ? 'REROLL' : `RAKITAN #${pad(d.no, 3)}`} · SLOT ${d.slot + 1}`;
+const draftKicker = (d) => `${d.reroll ? 'REROLL' : `RAKITAN #${pad(d.no, 3)}`} · ${d.slot >= 0 ? `SLOT ${d.slot + 1}` : 'GARASI'}`;
 
 function rollHead(stage) {
   const w = WHEELS[stage];
@@ -893,9 +903,18 @@ function finishUnit() {
   const d = state.draft;
   const unit = { id: 'u' + Date.now().toString(36), no: d.no, name: d.name, picks: d.picks.slice(0, WHEELS.length), lv: 1, exp: 0, rank: 0, sp: {}, accLv: {}, at: Date.now() };
   const old = unitById(d.reroll);
-  if (old) state.units = state.units.filter((u) => u !== old);
+  if (old) {
+    // a reroll keeps the old machine's place (squad slot or garage)
+    const si = state.slots.indexOf(old.id);
+    state.units = state.units.filter((u) => u !== old);
+    if (si >= 0) state.slots[si] = unit.id;
+  } else {
+    // the slot picked at the start may have been filled meanwhile: take any free one, else the garage
+    const si = d.slot >= 0 && !state.slots[d.slot] ? d.slot : state.slots.findIndex((id, k) => k < state.unlocked && !id);
+    if (si >= 0) state.slots[si] = unit.id;
+  }
   state.units.push(unit);
-  state.slots[d.slot] = unit.id;
+  const slotNo = state.slots.indexOf(unit.id);
   if (!unitById(state.showcase)) state.showcase = unit.id;
   state.draft = null;
   save();
@@ -903,7 +922,7 @@ function finishUnit() {
   phase = 'ready';
   go('card', unit.id);
   const s = sumU(unit);
-  toast(`${s.name} MASUK SKUAD · SLOT ${d.slot + 1}`);
+  toast(slotNo >= 0 ? `${s.name} MASUK SKUAD · SLOT ${slotNo + 1}` : `${s.name} MASUK GARASI`);
   if (state.units.length === 1 && !old) {
     setTimeout(() => dialog([
       `Mantap, Komandan! <b>${s.name}</b> lulus uji dengan <b>Grade ${s.grade}</b>.`,
@@ -921,7 +940,7 @@ function renderCard(id) {
   if (!unit) return go('hangar');
   cardId = unit.id;
   const s = sumU(unit);
-  head('c', s, `SLOT ${slotOf(unit.id) + 1} · RAKITAN #${pad(unit.no, 3)}`);
+  head('c', s, `${slotOf(unit.id) >= 0 ? `SLOT ${slotOf(unit.id) + 1}` : 'GARASI'} · RAKITAN #${pad(unit.no, 3)}`);
   showUnitOnPad(s);
   px($('#c-pwr2'), String(s.power), { scale: 5, color: '#ffd36b' });
   $('#c-lv').innerHTML = `LV ${unit.lv}<span>${expText(unit)}</span>${expBar(unit)}`;
@@ -1173,9 +1192,27 @@ function squadPower() { return squadUnits().reduce((a, u) => a + sumU(u).power, 
 let kTab = 'skuad';
 let invFilter = 'all';
 
+// one machine card (squad slot or garage); label = slot number or 'G'
+function unitCardHtml(u, label, show, building, actions) {
+  const s = sumU(u);
+  return `<button class="sq-main" data-card="${u.id}">
+      <div class="sq-art"><img class="sq-img" alt="" src="${portrait(s.by)}"><div class="sq-grade" data-g></div><span class="sq-lv">LV ${u.lv}</span><span class="sq-slot">${label}</span></div>
+      <div class="sq-name" data-t></div>
+      <small class="sq-cls">${s.cls}</small>
+      <div class="sq-tags">${s.role ? roleChip(s.role) : ''}<span class="acc-pips">${ACC_SLOTS.map((sl) => `<i class="${s.by[sl.key] ? 'on' : ''}" style="--c:${s.by[sl.key] ? TC(s.by[sl.key].tier) : '#2b3a48'}" title="${sl.title}"></i>`).join('')}</span></div>
+      <div class="sq-foot"><b>POWER ${s.power}</b>${building ? '<em>REROLL</em>' : ''}</div>${expBar(u)}
+    </button>
+    <div class="sq-acts">${show?.id === u.id ? '<span class="sq-show on">★ DIPAJANG</span>' : `<button class="sq-show" data-show="${u.id}">PAJANG</button>`}${actions}</div>`;
+}
+function paintCard(li, u) {
+  const s = sumU(u);
+  li.style.setProperty('--c', (CLASSES[s.kelas] || CLASSES.MECHA).col);
+  px(li.querySelector('[data-g]'), s.grade, { scale: 3, color: GRADE_COLOR[s.grade] });
+  px(li.querySelector('[data-t]'), s.name, { scale: 2, maxWidth: Math.floor(($('#app').clientWidth - 48) / 2) - 16 });
+}
 function renderSquad() {
-  const units = squadUnits();
-  $('#k-sub').innerHTML = `TOTAL POWER <b>${squadPower()}</b> · ${units.length}/${state.unlocked} MESIN · GUDANG <b>${state.inv.length}/${INV_MAX}</b>`;
+  const units = squadUnits(), bench = benchUnits();
+  $('#k-sub').innerHTML = `POWER SKUAD <b>${squadPower()}</b> · SKUAD ${units.length}/${state.unlocked} · GARASI <b>${state.units.length}/${UNIT_MAX}</b> · GUDANG <b>${state.inv.length}/${INV_MAX}</b>`;
   $$('#k-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === kTab));
   $('#k-tabs [data-tab="gudang"]').textContent = `GUDANG ${state.inv.length}`;
   const inv = kTab === 'gudang';
@@ -1186,30 +1223,21 @@ function renderSquad() {
   $('#k-syn').innerHTML = roles.length ? `<small class="sec">SINERGI ROLE SKUAD</small><div class="k-syn">${synergyHtml(roles)}</div>` : '';
   const d = state.draft;
   const show = padUnit();
+  const canBuild = state.units.length < UNIT_MAX;
   $('#k-list').replaceChildren(...state.slots.map((id, i) => {
     const li = document.createElement('li');
     const u = unitById(id);
     const building = d && d.slot === i;
     if (u) {
-      const s = sumU(u);
-      const C = CLASSES[s.kelas] || CLASSES.MECHA;
       li.className = 'sq-card';
-      li.style.setProperty('--c', C.col);
-      li.innerHTML = `<button class="sq-main" data-card="${u.id}">
-          <div class="sq-art"><img class="sq-img" alt="" src="${portrait(s.by)}"><div class="sq-grade" data-g></div><span class="sq-lv">LV ${u.lv}</span><span class="sq-slot">${i + 1}</span></div>
-          <div class="sq-name" data-t></div>
-          <small class="sq-cls">${s.cls}</small>
-          <div class="sq-tags">${s.role ? roleChip(s.role) : ''}<span class="acc-pips">${ACC_SLOTS.map((sl) => `<i class="${s.by[sl.key] ? 'on' : ''}" style="--c:${s.by[sl.key] ? TC(s.by[sl.key].tier) : '#2b3a48'}" title="${sl.title}"></i>`).join('')}</span></div>
-          <div class="sq-foot"><b>POWER ${s.power}</b>${building ? '<em>REROLL</em>' : ''}</div>${expBar(u)}
-        </button>
-        ${show?.id === u.id ? '<span class="sq-show on">★ DIPAJANG</span>' : `<button class="sq-show" data-show="${u.id}">PAJANG</button>`}`;
-      px(li.querySelector('[data-g]'), s.grade, { scale: 3, color: GRADE_COLOR[s.grade] });
-      px(li.querySelector('[data-t]'), s.name, { scale: 2, maxWidth: Math.floor(($('#app').clientWidth - 48) / 2) - 16 });
+      li.innerHTML = unitCardHtml(u, i + 1, show, d?.reroll === u.id, units.length > 1 ? `<button class="sq-show" data-sq-out="${u.id}">KE GARASI</button>` : '');
+      paintCard(li, u);
     } else if (i < state.unlocked) {
       li.className = 'sq-card empty';
       li.innerHTML = `<div class="sq-art"><span class="sq-plus">+</span><span class="sq-slot">${i + 1}</span></div>
-        <b>${building ? 'SEDANG DIRAKIT' : 'SLOT KOSONG'}</b><small>${building ? `${d.name} · RODA ${d.ack}/${WHEELS.length}` : 'Rakit mesin baru di sini, gratis.'}</small>
-        <button class="u-act" data-go="gacha" ${d && !building ? 'disabled' : ''}>${building ? 'LANJUT RAKIT' : 'RAKIT'}</button>`;
+        <b>${building ? 'SEDANG DIRAKIT' : 'SLOT KOSONG'}</b><small>${building ? `${d.name} · RODA ${d.ack}/${WHEELS.length}` : bench.length ? 'Ambil mesin dari garasi atau rakit baru.' : 'Rakit mesin baru di sini, gratis.'}</small>
+        ${bench.length && !building ? `<button class="u-act" data-sq-pick="${i}">DARI GARASI</button>` : ''}
+        ${building || canBuild ? `<button class="u-act" data-go="gacha" ${d && !building ? 'disabled' : ''}>${building ? 'LANJUT RAKIT' : 'RAKIT'}</button>` : ''}`;
     } else {
       const req = SLOT_UNLOCK[i];
       const next = i === state.unlocked;
@@ -1222,8 +1250,58 @@ function renderSquad() {
     }
     return li;
   }));
+  // garage: machines not in the squad
+  const gBuilding = d && !(d.slot >= 0) && !d.reroll;
+  $('#k-garage').innerHTML = `<small class="sec">GARASI · ${state.units.length}/${UNIT_MAX} MESIN · ${bench.length} CADANGAN</small><ul class="sq-grid" data-glist></ul>`;
+  const gl = $('#k-garage [data-glist]');
+  for (const u of bench) {
+    const li = document.createElement('li');
+    li.className = 'sq-card bench';
+    li.innerHTML = unitCardHtml(u, 'G', show, d?.reroll === u.id, `<button class="sq-show in" data-sq-in="${u.id}">MASUK SKUAD</button>`);
+    paintCard(li, u);
+    gl.append(li);
+  }
+  if (gBuilding || canBuild) {
+    const li = document.createElement('li');
+    li.className = 'sq-card empty';
+    li.innerHTML = `<div class="sq-art"><span class="sq-plus">+</span><span class="sq-slot">G</span></div>
+      <b>${gBuilding ? 'SEDANG DIRAKIT' : 'MESIN BARU'}</b><small>${gBuilding ? `${d.name} · RODA ${d.ack}/${WHEELS.length}` : `Garasi masih muat ${UNIT_MAX - state.units.length} mesin.`}</small>
+      <button class="u-act" data-go="gacha" ${d && !gBuilding ? 'disabled' : ''}>${gBuilding ? 'LANJUT RAKIT' : 'RAKIT'}</button>`;
+    gl.append(li);
+  }
   showHomeUnit();
 }
+// squad <-> garage moves
+function putInSlot(uid, i) {
+  const k = state.slots.indexOf(uid);
+  if (k >= 0) state.slots[k] = null;
+  state.slots[i] = uid;
+  save(); sfx.install(); renderSquad();
+}
+function pickSheet(title, list, onPick) {
+  const body = openSheet(title, `<div class="full-opts">${list.map((u) => { const s = sumU(u); return `<button class="btn ghost" data-pick="${u.id}">${u.name}<small>${s.role || ''} · ${s.cls} · POWER ${s.power}</small></button>`; }).join('')}</div>`);
+  body.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => { sfx.click(); closeSheet(); onPick(b.dataset.pick); }));
+}
+document.addEventListener('click', (e) => {
+  const out = e.target.closest('[data-sq-out]');
+  if (out) {
+    if (squadUnits().length <= 1) return toast('SKUAD MINIMAL 1 MESIN');
+    if (bt) return toast('LAGI DI MISI');
+    state.slots[state.slots.indexOf(out.dataset.sqOut)] = null;
+    save(); sfx.click(); renderSquad(); return;
+  }
+  const pick = e.target.closest('[data-sq-pick]');
+  if (pick) { sfx.click(); const i = Number(pick.dataset.sqPick); pickSheet(`SLOT ${i + 1} · PILIH DARI GARASI`, benchUnits(), (id) => putInSlot(id, i)); return; }
+  const inn = e.target.closest('[data-sq-in]');
+  if (inn) {
+    sfx.click();
+    const id = inn.dataset.sqIn;
+    const free = state.slots.findIndex((x, k) => k < state.unlocked && !x);
+    if (free >= 0) return putInSlot(id, free);
+    // squad full: swap with a chosen squad machine
+    pickSheet(`TUKER ${unitById(id).name} DENGAN...`, squadUnits(), (out2) => putInSlot(id, state.slots.indexOf(out2)));
+  }
+});
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-tab]');
   if (t) { sfx.click(); kTab = t.dataset.tab; renderSquad(); requestAnimationFrame(aimCamera); return; }
@@ -1508,6 +1586,140 @@ function renderMisi() {
   }));
   if (!has) $('#mi-list').insertAdjacentHTML('afterbegin', '<li class="empty">Belum ada mesin di skuad.<br><button class="btn" data-go="gacha">RAKIT DULU</button></li>');
 }
+
+// ---------------------------------------------------------------- MODE INFINITE (v1.3)
+const infOpen = () => clearedCount() >= INF.unlock;
+// the weekly record resets when a new week starts
+function infWeek() { const w = weekId(); if (state.inf.week !== w) Object.assign(state.inf, { week: w, weekBest: 0, weekWave: 0, weekKills: 0, weekMs: 0 }); return state.inf; }
+function renderInfScreen() {
+  const I = infWeek(), open = infOpen(), has = squadUnits().length > 0;
+  const box = $('#inf-screen');
+  const ms = I.weekMs || 0;
+  const nodes = [1, 2, 3, 4, 5].map((n) => {
+    const M = infMilestone(n), got = n <= ms;
+    return `<div class="i2-node ${got ? 'got' : ''} ${n === ms + 1 ? 'next' : ''}"><span class="i2-no">${got ? '✓' : n * INF_STEP}</span><small>${IC.coin}${M.coin}</small><small>${got ? 'AMBIL ✓' : `${IC.gem}${M.diamond}`}</small></div>`;
+  }).join('');
+  box.innerHTML = `<section class="panel i2-hero ${open ? '' : 'locked'}">
+      <span class="i2-glyph">∞</span>
+      <div class="i2-title"><b>GELOMBANG TANPA AKHIR</b><small>${open ? 'Musuh terus datang, makin lama makin kuat. Tahan selama mungkin.' : `Terkunci. Selesaikan ${INF.unlock} misi dulu (${clearedCount()}/${INF.unlock}).`}</small><small class="i2-week">${weekId()} · RESET SENIN 00:00 WIB</small></div>
+    </section>
+    <div class="i2-stats">
+      <div><small>MINGGU INI</small><span data-px="${I.weekBest}" data-scale="3"></span><i>GEL ${I.weekWave}</i></div>
+      <div class="rank"><small>PERINGKAT</small><span data-i2-rank data-px="${onlineReady() && cachedProfile() ? '-' : '-'}" data-scale="4" data-col="#ffd36b"></span><i>TOP 30 = HADIAH</i></div>
+      <div><small>TERBAIK</small><span data-px="${I.best}" data-scale="3"></span><i>GEL ${I.bestWave}</i></div>
+    </div>
+    <button class="btn btn-big i2-go" data-istart ${open && has ? '' : 'disabled'}>${!open ? 'TERKUNCI' : has ? 'MULAI RUN' : 'RAKIT MESIN DULU'}<small>${IC.bolt} ${INF.cost} ENERGI · POWER ${squadPower()}</small></button>
+    <section class="panel i2-card"><h4>HADIAH GELOMBANG<small>tiap 10 gelombang · diamond sekali seminggu</small></h4>
+      <div class="i2-track" style="--ms:${ms}">${nodes}</div></section>
+    <section class="panel i2-card"><h4>TOP MINGGU INI<button class="u-act" data-lb>SEMUA</button></h4>
+      <div class="lb" data-inf-lb><small>MEMUAT...</small></div>${prizeTable()}</section>
+    <details class="i2-rules"><summary class="row-btn">ATURAN MAIN</summary><ul class="tips">
+      <li>Tiap <b>5 gelombang</b> MINI BOS datang, tiap <b>10 gelombang</b> FINAL BOSS.</li>
+      <li>Habis tiap gelombang, mesin yang masih hidup pulih <b>10% HP</b> (25% tiap gelombang ke-5).</li>
+      <li><b>POIN</b>: musuh hancur (makin dalam makin gede) + bonus tiap gelombang selesai.</li>
+      <li>Waktu tiap gelombang 75 detik. Kehabisan waktu = run selesai.</li>
+      <li>Hadiah: koin dari poin + EXP buat skuad. Skor terbaik minggu ini masuk <b>LEADERBOARD</b>.</li>
+      <li><b>Tiap ${INF_STEP} gelombang</b>: koin (150 × ke-n), EXP (100 × ke-n per mesin) dan 1 part (part bagus tiap 30 gelombang). <b>+10 diamond</b> per hadiah, sekali seminggu.</li></ul></details>`;
+  pxIn(box);
+  const bs = box.querySelector('[data-istart]');
+  if (bs) bs.onclick = () => { sfx.click(); startInfinite(); };
+  const lb = box.querySelector('[data-inf-lb]'), rk = box.querySelector('[data-i2-rank]');
+  if (!onlineReady()) { lb.innerHTML = '<small>Leaderboard butuh internet.</small>'; return; }
+  leaderboard(50).then((rows) => {
+    const me = myId(), mine = rows.findIndex((r) => r.user_id === me);
+    if (rk && cachedProfile() && mine >= 0) px(rk, `#${mine + 1}`, { scale: 4, color: '#ffd36b' });
+    lb.innerHTML = rows.length ? rows.slice(0, 10).map((r, k) => lbRowHtml(r, k + 1, me)).join('') : '<small>Belum ada skor minggu ini. Jadi yang pertama!</small>';
+  }).catch((e) => { lb.innerHTML = `<small>${escH(errText(e))}</small>`; });
+}
+async function startInfinite() {
+  const units = squadUnits();
+  if (loading || !infOpen() || !units.length) return;
+  if (!spendEnergy(INF.cost)) { toast(`ENERGI KURANG · BUTUH ${INF.cost}`); return energySheet(); }
+  endBattleScreen();
+  infWeek().runs++;
+  save(); renderTop(); closeSheet();
+  const biome = CHAPTERS[Math.floor(Math.random() * CHAPTERS.length)].biome;
+  const m = { i: -1, id: 'INF', ch: 3, idx: 0, name: 'MODE INFINITE', type: 'SERBU', kind: 'normal', foes: ['trooper'], enemy: infPower(1), cost: INF.cost, coin: 0, exp: 0, drop: 0, biome };
+  loading = true;
+  const ld = $('#loading'), dur = state.fast ? 700 : 1300;
+  $('#ld-kicker').textContent = 'MODE INFINITE · ∞';
+  $('#ld-name').textContent = 'Gelombang Tanpa Akhir';
+  $('#ld-tip').textContent = `TIPS: ${loadTip()}`;
+  ld.style.setProperty('--ld', `${dur / 1000}s`);
+  ld.hidden = false;
+  music.play(null);
+  await sleep(dur);
+  loading = false;
+  const max = Object.fromEntries(units.map((u) => [u.id, combatStats(u, m.type).hpMax]));
+  const run = {
+    m, inf: true, units, route: [], step: 0, choosing: false, atGoal: false,
+    max, hp: { ...max }, dead: new Set(), od: 0, lost: 0, loot: { coin: 0, drop: 0 }, cards: [],
+    auto: state.auto, tactic: TACTICS[state.tactic] ? state.tactic : 'serbu', cp: 2, aiming: null, speed: state.btSpeed || 1, target: null, resolve: null, pick: null, b: null, view: null,
+  };
+  go('tempur');
+  bt = run;
+  $('#bt-kicker').textContent = 'MODE INFINITE · ∞';
+  $('#bt-name').textContent = 'Gelombang Tanpa Akhir';
+  ld.hidden = true;
+  const b = await fight(run, { ...infWave(1), endless: (n) => infWave(n) });
+  if (bt !== run) return;
+  finishInfinite(run, b);
+}
+
+function finishInfinite(run, b) {
+  if (run.done) return;
+  run.done = true;
+  const score = b?.score || 0, kills = b?.kills || 0, wave = b ? Math.max(0, b.wave - 1) : 0;
+  const I = infWeek();
+  const newWeek = score > I.weekBest, newBest = score > I.best;
+  if (newWeek) Object.assign(I, { weekBest: score, weekWave: wave, weekKills: kills });
+  if (newBest) Object.assign(I, { best: score, bestWave: wave });
+  const R = infReward(score, wave);
+  // milestone rewards: one per 10 waves cleared
+  const msN = Math.floor(wave / INF_STEP);
+  let msCoin = 0, msExp = 0, msDia = 0;
+  const msLines = [];
+  for (let n = 1; n <= msN; n++) {
+    const M = infMilestone(n);
+    msCoin += M.coin; msExp += M.exp;
+    if (n > (I.weekMs || 0)) msDia += M.diamond;
+    const id = openChest(DROPS[M.part], 1, 0).ids[0];
+    let sold = 0;
+    if (state.inv.length < INV_MAX) state.inv.push({ uid: newUid(), id }); else { sold = SCRAP[ITEM[id].tier]; msCoin += sold; }
+    const it = ITEM[id];
+    msLines.push(`<div class="drop" style="--c:${TC(it.tier)}"><span>GEL ${n * INF_STEP} · PART ${it.short} · ${TIER[it.tier].label}${sold ? ' (GUDANG PENUH, DIJUAL)' : ''}</span><b>${SLOT_TITLE[it.slot]}</b></div>`);
+  }
+  if (msN > (I.weekMs || 0)) I.weekMs = msN;
+  state.coin += R.coin + msCoin;
+  state.diamond += msDia;
+  const units = run.units.map((u) => unitById(u.id)).filter(Boolean);
+  const gain = R.exp + msExp;
+  const lines = units.map((u) => {
+    const lv0 = u.lv;
+    if (gain) addExp(u, gain);
+    return `<div><span>${u.name}</span><span>+${gain} EXP${u.lv > lv0 ? ` <span class="up">LV ${lv0}→${u.lv}!</span>` : ''}</span></div>`;
+  });
+  save(); renderTop();
+  const body = openSheet('MODE INFINITE · SELESAI', `<div class="result" data-res></div>
+    ${newBest ? '<p class="inf-new">REKOR BARU!</p>' : newWeek ? '<p class="inf-new">REKOR MINGGU INI!</p>' : ''}
+    <div class="loot">
+      <div><span>GELOMBANG SELESAI</span><b>${wave}</b></div>
+      <div><span>MUSUH HANCUR</span><b>${kills}</b></div>
+      <div><span>REKOR MINGGU INI</span><b>${I.weekBest}</b></div>
+      <div><span>REKOR SEPANJANG MASA</span><b>${I.best}</b></div>
+      <div><span>KOIN DARI POIN</span><b>${IC.coin}+${R.coin}</b></div>
+      ${msN ? `<div class="inf-ms-h"><span>HADIAH ${msN}x KELIPATAN ${INF_STEP} GELOMBANG</span><b>${IC.coin}+${msCoin}${msDia ? ` · ${IC.gem}+${msDia}` : ''}</b></div>${msLines.join('')}` : `<div><span>HADIAH GELOMBANG ${INF_STEP}</span><b>${INF_STEP - wave} gel lagi</b></div>`}
+      ${lines.join('')}
+    </div>
+    <div class="inf-online" data-online></div>
+    <div class="actions"><button class="btn btn-ghost" data-back>KE MISI</button><button class="btn" data-again>MAIN LAGI<small>${IC.bolt} ${INF.cost}</small></button></div>`);
+  if (score > 0) sendScore({ score, wave, kills }, body.querySelector('[data-online]'));
+  px(body.querySelector('[data-res]'), `${score}`, { scale: 6, color: newBest || newWeek ? '#ffd34a' : '#45e3ff' });
+  if (newBest || newWeek) { sfx.done(); fx.rarity(4, '#ffd34a', 'REKOR!', null); } else sfx.lose();
+  body.querySelector('[data-back]').onclick = () => { sfx.click(); closeSheet(); };
+  body.querySelector('[data-again]').onclick = () => { sfx.click(); sheetClose = null; startInfinite(); };
+  sheetClose = () => { if (screen === 'tempur') go('infinite'); else if (screen === 'infinite') renderInfScreen(); };
+}
 document.addEventListener('click', (e) => {
   const c = e.target.closest('[data-ch]');
   if (c) { sfx.click(); misiCh = Number(c.dataset.ch); renderMisi(); return; }
@@ -1745,7 +1957,10 @@ const setMode = (mode) => { btScreen().dataset.mode = mode; };
 
 // v1.3: short loading screen before a mission. The lobby music fades out first so the war
 // track starts clean on the battle screen.
+// the light-phone tip comes up often while damage text is still on
+const loadTip = () => (!state.noPop && Math.random() < 0.35 ? LOAD_TIPS[0] : LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)]);
 const LOAD_TIPS = [
+  'HP berasa berat pas perang? Matiin TEKS DAMAGE di MENU.',
   'RINGAN lemah KINETIK, LAPIS lemah LEDAK, BERAT lemah ENERGI.',
   'OVERDRIVE penuh? Tekan tombol OD buat jurus pamungkas.',
   'KOMANDO terisi pelan-pelan dan tiap musuh hancur.',
@@ -1767,7 +1982,7 @@ async function startBattle(i) {
   const ld = $('#loading'), dur = state.fast ? 700 : 1300;
   $('#ld-kicker').textContent = `MISI ${m.id} · ${m.type}`;
   $('#ld-name').textContent = m.name;
-  $('#ld-tip').textContent = `TIPS: ${LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)]}`;
+  $('#ld-tip').textContent = `TIPS: ${loadTip()}`;
   ld.style.setProperty('--ld', `${dur / 1000}s`);
   ld.hidden = false;
   music.play(null);
@@ -1947,6 +2162,7 @@ async function fight(run, opts) {
   setMode('place');
   $('#bt-units').dataset.key = '';
   const done = new Promise((res) => { run.endFight = res; });
+  setPopText(!state.noPop);
   run.view = createBoardView($('#bt-canvas'), b, {
     place,
     onPlace: (p, info) => {
@@ -2036,8 +2252,26 @@ function renderBattle() {
   $('#bt-round').innerHTML = `<small>GEL ${b.wave}/${b.waveN}</small><b>${left}s</b>`;
   const obj = b.foes.find((f) => (f.obj || f.boss) && (f.alive || b.wave === b.waveN));
   const last = b.wave === b.waveN;
+  if (run.inf) {
+    const cleared = b.wave - 1;
+    if (cleared >= INF_STEP && cleared % INF_STEP === 0 && run.msShown !== cleared) { run.msShown = cleared; toast(`GELOMBANG ${cleared} TEMBUS! HADIAH KEKUMPUL`); sfx.coin(); }
+    // progress bar: the 10 waves up to the next reward, the current one filling as its enemies fall
+    const alive = b.foes.filter((f) => f.alive && !f.summon).length;
+    if (run.barWave !== b.wave) { run.barWave = b.wave; run.barTotal = Math.max(1, alive); }
+    run.barTotal = Math.max(run.barTotal, alive);
+    const frac = 1 - alive / run.barTotal, base = Math.floor((b.wave - 1) / INF_STEP) * INF_STEP;
+    const segs = Array.from({ length: INF_STEP }, (_, i) => {
+      const w = base + i + 1;
+      const cls = `${w < b.wave ? 'done' : w === b.wave ? 'cur' : ''}${w % 10 === 0 ? ' boss' : w % 5 === 0 ? ' mini' : ''}`;
+      return `<i class="${cls}"${w === b.wave ? ` style="--p:${Math.round(frac * 100)}%"` : ''}></i>`;
+    }).join('');
+    const html = `<div class="inf-prog"><div class="inf-prog-h"><b>∞ ${b.score}</b><span>GEL ${b.wave}</span><small>${b.kills} hancur</small><em>${obj?.alive && obj.boss ? `${obj.name} ${Math.round(obj.hp)}/${obj.hpMax}` : `HADIAH GEL ${base + INF_STEP}`}</em></div><div class="inf-seg">${segs}</div></div>`;
+    // onTick runs every sim step: only touch the DOM when something changed
+    if (run.goalHtml !== html) { run.goalHtml = html; $('#bt-goal').innerHTML = html; }
+  } else {
   const what = run.atGoal && b.wave === 1 ? GOAL[b.type].text : obj?.boss ? `Kalahkan ${obj.name}!` : last ? 'Gelombang terakhir. Habisi semuanya.' : `Habisi gelombang ${b.wave}. Gelombang berikutnya langsung datang, HP ga dipulihin.`;
   $('#bt-goal').innerHTML = `<b>${run.atGoal ? 'TUJUAN' : 'KONTAK'}</b> ${what}${obj ? ` <em>${obj.alive ? `${obj.name} ${Math.round(obj.hp)}/${obj.hpMax}` : `${obj.name} HANCUR`}</em>` : ''}`;
+  }
   const allies = b.allies.filter((a) => !a.summon);
   const box = $('#bt-units');
   const key = allies.map((a) => a.uid).join('|');
@@ -2165,6 +2399,14 @@ $('#bt-speed').addEventListener('click', () => {
 function quitSheet() {
   if (!bt || bt.done) return;
   sfx.click();
+  if (bt.inf) {
+    const run = bt;
+    const ib = openSheet('AKHIRI RUN?', `<p>Run berhenti di sini. <b>Poin yang udah dikumpulin tetap dihitung</b> (skor ${run.b?.score || 0}).</p>
+      <div class="actions"><button class="btn btn-ghost" data-stay>LANJUT</button><button class="btn" data-flee>AKHIRI</button></div>`);
+    ib.querySelector('[data-stay]').onclick = () => { sfx.click(); closeSheet(); };
+    ib.querySelector('[data-flee]').onclick = () => { const b = run.b; go('infinite'); finishInfinite(run, b); };
+    return;
+  }
   const body = openSheet('KABUR DARI MISI?', `<p>Kalau kabur, misi dihitung gagal: <b>${bt.m.cost} energi hangus</b>, loot rute hilang, dan tidak dapat hadiah apa pun.</p>
     <div class="actions"><button class="btn btn-ghost" data-stay>LANJUT</button><button class="btn" data-flee>KABUR</button></div>`);
   body.querySelector('[data-stay]').onclick = () => { sfx.click(); closeSheet(); };
@@ -2362,11 +2604,391 @@ async function chestReveal(c, got) {
   body.querySelector('[data-gudang]').onclick = () => { sfx.click(); kTab = 'gudang'; go('koleksi'); };
 }
 
+// ---------------------------------------------------------------- online (v1.3): leaderboard + chat
+const escH = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const errText = (e) => (e?.message === 'offline' ? 'Fitur online belum aktif.' : /fetch|network/i.test(e?.message || '') ? 'Gagal konek. Cek internet.' : e?.message || 'Gagal.');
+function needOnline() { if (onlineReady()) return true; toast('FITUR ONLINE BELUM AKTIF'); return false; }
+// make sure this device has a nickname, asking for one the first time
+async function ensureName() {
+  const p = await myProfile();
+  if (p) return p;
+  return new Promise((res) => {
+    const body = openSheet('NAMA KOMANDAN', `<p>Nama ini tampil di <b>leaderboard</b> dan <b>chat</b>. 3-16 huruf/angka.</p>
+      <input class="name-in" maxlength="16" autocomplete="off" spellcheck="false" placeholder="NAMA KOMANDAN">
+      <p class="note" data-err></p>
+      <div class="actions"><button class="btn" data-ok>SIMPAN</button></div>`, () => res(null));
+    const input = body.querySelector('input'), err = body.querySelector('[data-err]');
+    input.focus();
+    body.querySelector('[data-ok]').onclick = async () => {
+      if (!NAME_RE.test(input.value.trim())) { err.textContent = 'Nama 3-16 huruf/angka (boleh spasi, titik, strip).'; return; }
+      err.textContent = 'Menyimpan...';
+      try { const p2 = await setName(input.value); if (state.avatar && !p2.avatar) setAvatar(state.avatar).catch(() => {}); sheetClose = null; closeSheet(); toast(`HALO, ${p2.name}!`); res(p2); } catch (e) { err.textContent = errText(e); }
+    };
+  });
+}
+// after a MODE INFINITE run: post the score (the server keeps the best of the week)
+async function sendScore(r, box) {
+  if (!onlineReady() || !box) return;
+  const post = async () => {
+    box.innerHTML = '<small>MENGIRIM SKOR...</small>';
+    try { const rank = await submitScore({ ...r, power: squadPower() }); box.innerHTML = `<b>PERINGKAT MINGGU INI #${rank}</b><button class="u-act" data-lb>LIHAT</button>`; }
+    catch (e) { box.innerHTML = `<small>SKOR GAGAL DIKIRIM: ${escH(errText(e))}</small>`; }
+  };
+  try {
+    if (await myProfile()) return post();
+    box.innerHTML = '<small>Mau masuk LEADERBOARD mingguan?</small><button class="u-act" data-join>IKUT</button>';
+    box.querySelector('[data-join]').onclick = async () => {
+      sfx.click();
+      const I = infWeek();
+      // the name sheet replaces the result sheet: keep its "leave the battle" step and run it once the name sheet closes
+      const back = sheetClose;
+      sheetClose = null;
+      const p = await ensureName();
+      back?.();
+      // send this week's best instead
+      if (p) {
+        const rank = await submitScore({ score: I.weekBest, wave: I.weekWave, kills: I.weekKills || 0, power: squadPower() }).catch(() => null);
+        toast(rank ? `SKOR TERKIRIM · PERINGKAT #${rank}` : 'SKOR GAGAL DIKIRIM');
+        if (screen === 'infinite') renderInfScreen();
+      }
+    };
+  } catch (e) { box.innerHTML = `<small>${escH(errText(e))}</small>`; }
+}
+
+// the prize list shown on the INFINITE screen and the leaderboard
+function prizeTable() {
+  const rows = LB_REWARDS.map((r) => `<div class="pz-row ${r.to <= 3 ? 'top' : r.to <= 10 ? 'mid' : ''}"><i>${r.from === r.to ? `#${r.from}` : `#${r.from}-${r.to}`}</i><b>${IC.gem} ${r.diamond}</b>${r.perk ? `<small>${r.perk}</small>` : ''}</div>`).join('');
+  return `<details class="pz"><summary>HADIAH MINGGUAN · TOP 30</summary>${rows}<p class="note">Peringkat final dihitung Senin 00:00 WIB. Diamond diklaim otomatis pas lu buka game minggu depannya (paling lama 4 minggu).</p></details>`;
+}
+// collect TOP 30 prizes from finished weeks (once per week, checked by the server)
+async function checkPrizes() {
+  if (!onlineReady() || !cachedProfile()) return;
+  let got;
+  try { got = await claimRewards(); } catch { return; }
+  if (!got?.length) return;
+  let dia = 0;
+  const lines = got.map((g) => { const p = lbPrize(g.rank); dia += p?.diamond || 0; return `<div><span>${escH(g.week)} · PERINGKAT #${g.rank}</span><b>${IC.gem}+${p?.diamond || 0}</b></div>${p?.perk ? `<p class="note">${p.perk}. Atmin bakal ngabarin lewat chat.</p>` : ''}`; }).join('');
+  state.diamond += dia;
+  save(); renderTop();
+  const body = openSheet('HADIAH LEADERBOARD', `<div class="result" data-res></div><div class="loot">${lines}</div><div class="actions"><button class="btn" data-ok>MANTAP</button></div>`);
+  px(body.querySelector('[data-res]'), `+${dia}`, { scale: 6, color: '#45e3ff' });
+  sfx.done(); fx.rarity(4, '#45e3ff', `+${dia} DIAMOND`, null);
+  body.querySelector('[data-ok]').onclick = () => { sfx.click(); closeSheet(); };
+}
+
+async function lbSheet() {
+  if (!needOnline()) return;
+  const body = openSheet('LEADERBOARD MINGGUAN', `<p class="lb-head">MODE INFINITE · ${weekId()} · reset tiap Senin 00:00 WIB.</p>${prizeTable()}<div class="lb" data-lb-list><small>MEMUAT...</small></div>
+    <div class="actions"><button class="btn btn-ghost" data-name>GANTI NAMA</button><button class="btn" data-chat>CHAT</button></div>`);
+  body.querySelector('[data-name]').onclick = async () => { sfx.click(); const p = await myProfile().catch(() => null); if (p) { await renameSheet(p); } else await ensureName(); lbSheet(); };
+  try {
+    const rows = await leaderboard(50), me = myId();
+    const list = body.querySelector('[data-lb-list]');
+    if (!list) return;
+    list.innerHTML = rows.length ? rows.map((r, i) => lbRowHtml(r, i + 1, me)).join('')
+      : '<small>Belum ada skor minggu ini. Jadi yang pertama!</small>';
+  } catch (e) { const l = body.querySelector('[data-lb-list]'); if (l) l.innerHTML = `<small>${escH(errText(e))}</small>`; }
+}
+function renameSheet(p) {
+  return new Promise((res) => {
+    const body = openSheet('GANTI NAMA', `<input class="name-in" maxlength="16" autocomplete="off" spellcheck="false" value="${escH(p.name)}"><p class="note" data-err></p><div class="actions"><button class="btn" data-ok>SIMPAN</button></div>`, () => res());
+    const input = body.querySelector('input'), err = body.querySelector('[data-err]');
+    body.querySelector('[data-ok]').onclick = async () => {
+      try { await setName(input.value); sheetClose = null; closeSheet(); res(); } catch (e) { err.textContent = errText(e); }
+    };
+  });
+}
+
+// global chat: polls every 4 s while open
+let chatTimer = null;
+async function chatSheet(draft = '') {
+  if (!needOnline()) return;
+  clearInterval(chatTimer);
+  const body = openSheet('CHAT PEMAIN', `<div class="chat" data-chat-list><small>MEMUAT...</small></div>
+    <div class="chat-in"><input maxlength="200" autocomplete="off" placeholder="Tulis pesan..." data-chat-in><button class="btn" data-chat-send>KIRIM</button></div>
+    <p class="note" data-chat-err>Sopan ya. Pesan kasar disensor, spam dibatasi. Tap ⚑ buat lapor.</p>`, () => clearInterval(chatTimer));
+  const list = body.querySelector('[data-chat-list]'), input = body.querySelector('[data-chat-in]'), err = body.querySelector('[data-chat-err]');
+  input.value = draft;
+  let last = 0;
+  const me = () => myId();
+  const add = (rows, first) => {
+    if (first) list.innerHTML = '';
+    const stick = list.scrollTop + list.clientHeight >= list.scrollHeight - 30;
+    for (const m of rows) {
+      if (m.id <= last) continue;
+      last = m.id;
+      const t = new Date(m.created_at);
+      const el = document.createElement('div');
+      el.className = `msg ${m.user_id === me() ? 'me' : ''}`;
+      el.innerHTML = `${avaHtml(m.profiles?.name, m.profiles?.avatar, 'msg-ava')}<b>${escH(m.profiles?.name || '???')}</b><small>${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}</small><button class="msg-rep" title="Lapor" data-rep="${m.id}">⚑</button><p>${escH(cleanText(m.body))}</p>`;
+      list.append(el);
+    }
+    if (first && !rows.length) list.innerHTML = '<small>Belum ada pesan. Sapa yang lain!</small>';
+    if (last) { localStorage.setItem(CHAT_SEEN, last); setBadge(0); }
+    if (stick || first) list.scrollTop = list.scrollHeight;
+  };
+  const poll = async () => {
+    if (!document.body.contains(list)) return clearInterval(chatTimer);
+    try { add(await chatFetch(last), false); } catch { /* try again next tick */ }
+  };
+  try { add(await chatFetch(0), true); } catch (e) { list.innerHTML = `<small>${escH(errText(e))}</small>`; return; }
+  chatTimer = setInterval(poll, 4000);
+  const send = async () => {
+    const text = input.value.trim();
+    if (!text) return;
+    try {
+      if (!(await ensureNameKeepChat())) return;
+      await chatSend(text);
+      input.value = ''; err.textContent = '';
+      await poll();
+    } catch (e) { err.textContent = errText(e); }
+  };
+  // asking for a name replaces this sheet, so reopen the chat afterwards
+  async function ensureNameKeepChat() {
+    if (await myProfile()) return true;
+    clearInterval(chatTimer);
+    const p = await ensureName();
+    chatSheet(input.value);
+    if (p) toast('SEKARANG LU BISA CHAT');
+    return false;
+  }
+  body.querySelector('[data-chat-send]').onclick = () => { sfx.click(); send(); };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+  list.addEventListener('click', async (e) => {
+    const r = e.target.closest('[data-rep]');
+    if (!r || !confirm('Laporkan pesan ini?')) return;
+    try { if (await myProfile()) { await chatReport(Number(r.dataset.rep)); toast('PESAN DILAPORKAN'); } else toast('BIKIN NAMA DULU BUAT LAPOR'); } catch (e2) { toast(errText(e2)); }
+  });
+}
+// floating chat button: badge with messages from others since the chat was last opened
+const CHAT_SEEN = 'bmt.chatSeen';
+function setBadge(n) { for (const b of $$('.chat-badge')) { b.hidden = !n; b.textContent = n > 9 ? '9+' : n; } }
+async function pollUnread() {
+  if (!onlineReady() || document.hidden || document.querySelector('[data-chat-list]')) return;
+  try {
+    const seen = Number(localStorage.getItem(CHAT_SEEN) || 0), me = myId();
+    const rows = await chatFetch(seen);
+    setBadge(rows.filter((m) => m.user_id !== me).length);
+  } catch { /* offline: try later */ }
+}
+if (onlineReady()) { setTimeout(pollUnread, 3000); setInterval(pollUnread, 20000); }
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-lb]')) { sfx.click(); lbSheet(); }
+  else if (e.target.closest('[data-chat]')) { sfx.click(); chatSheet(); }
+});
+
+// ---------------------------------------------------------------- avatars (v1.5): photos shrunk to 32x32 pixel art
+const AVA_RE = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
+// a player's picture, or their initial on a tile when they have none
+function avaHtml(name, src, cls = 'ava') {
+  return src && AVA_RE.test(src) ? `<img class="${cls} px-img" src="${src}" alt="">` : `<span class="${cls} ava-ini">${escH(String(name || '?')[0].toUpperCase())}</span>`;
+}
+const myAvatar = () => (onlineReady() && cachedProfile()?.avatar) || state.avatar || null;
+// crop the middle square of a photo, shrink it to size x size and flatten the colours into a pixel-art look
+async function photoToPixel(file, size = 32) {
+  const img = await createImageBitmap(file);
+  const side = Math.min(img.width, img.height);
+  let src = document.createElement('canvas');
+  src.width = src.height = 128;
+  src.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 128, 128);
+  const out = document.createElement('canvas');
+  out.width = out.height = size;
+  const g = out.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(src, 0, 0, size, size);
+  const d = g.getImageData(0, 0, size, size);
+  for (let i = 0; i < d.data.length; i += 4) for (let c = 0; c < 3; c++) d.data[i + c] = Math.min(255, Math.round(d.data[i + c] / 36) * 36);
+  g.putImageData(d, 0, 0);
+  const url = out.toDataURL('image/png');
+  return url.length > 7800 && size > 16 ? photoToPixel(file, size - 8) : url;
+}
+function ppSheet() {
+  let pick = myAvatar();
+  const name = cachedProfile()?.name || 'KOMANDAN';
+  const body = openSheet('FOTO PROFIL', `<div class="pp-prev" data-pp-prev></div>
+    <p class="note">Foto dipotong kotak terus diubah jadi <b>pixel 32x32</b> biar nyatu sama game. ${onlineReady() && cachedProfile() ? 'Keliatan sama pemain lain di chat, diskusi, dan leaderboard.' : 'Main offline: foto cuma kesimpen di HP ini.'}</p>
+    <p class="note" data-pp-err></p>
+    <input type="file" accept="image/*" data-pp-file hidden>
+    <div class="actions"><button class="btn btn-ghost" data-pp-del>HAPUS</button><button class="btn btn-ghost" data-pp-pick>PILIH FOTO</button><button class="btn" data-pp-ok>SIMPAN</button></div>`);
+  const prev = body.querySelector('[data-pp-prev]'), err = body.querySelector('[data-pp-err]'), file = body.querySelector('[data-pp-file]');
+  const paint = () => { prev.innerHTML = avaHtml(name, pick, 'pp-big'); };
+  paint();
+  body.querySelector('[data-pp-pick]').onclick = () => { sfx.click(); file.click(); };
+  file.onchange = async () => {
+    const f = file.files[0];
+    if (!f) return;
+    err.textContent = 'Memproses...';
+    try { pick = await photoToPixel(f); err.textContent = ''; paint(); } catch { err.textContent = 'Foto ini gagal dibaca. Coba foto lain.'; }
+  };
+  body.querySelector('[data-pp-del]').onclick = () => { sfx.click(); pick = null; paint(); };
+  body.querySelector('[data-pp-ok]').onclick = async () => {
+    state.avatar = pick;
+    save();
+    if (onlineReady() && cachedProfile()) {
+      err.textContent = 'Menyimpan...';
+      try { await setAvatar(pick); } catch (e) { err.textContent = errText(e); return; }
+    }
+    sfx.done(); toast('FOTO PROFIL DISIMPAN');
+    closeSheet();
+    if (screen === 'profil') renderProfil();
+  };
+}
+// render every [data-px] inside a freshly built block with the game's pixel font
+function pxIn(box) {
+  for (const el of box.querySelectorAll('[data-px]')) px(el, el.dataset.px, { scale: Number(el.dataset.scale) || 2, color: el.dataset.col || '#fff' });
+}
+// a podium / list row for the weekly board
+const lbRowHtml = (r, n, me) => `<div class="lb-row ${n <= 3 ? `top t${n}` : ''} ${r.user_id === me ? 'me' : ''}"><i>${n}</i>${avaHtml(r.name, r.avatar, 'lb-ava')}<b>${escH(r.name)}</b><small>GEL ${r.wave}</small><em>${r.score}</em></div>`;
+
+// ---------------------------------------------------------------- DISKUSI (v1.4): questions + answers
+const ago = (iso) => {
+  const s = (Date.now() - new Date(iso)) / 1000;
+  return s < 60 ? 'barusan' : s < 3600 ? `${Math.floor(s / 60)} mnt lalu` : s < 86400 ? `${Math.floor(s / 3600)} jam lalu` : `${Math.floor(s / 86400)} hr lalu`;
+};
+let forumSeq = 0, forumRows = null, forumTab = 'new';
+async function renderForum(refresh = true) {
+  const box = $('#forum-screen');
+  box.innerHTML = `<section class="panel fq2-hero"><span class="fq2-ico">?</span><div><b>FORUM KOMANDAN</b><small>Tanya build, sinergi, bug, strategi. Komandan lain bantu jawab.</small></div></section>
+    <button class="btn btn-big" data-fq-new>+ TANYA SESUATU<small>judul singkat, detail boleh nyusul</small></button>
+    <div class="fq2-tabs"><button data-fq-tab="new" class="${forumTab === 'new' ? 'on' : ''}">TERBARU</button><button data-fq-tab="open" class="${forumTab === 'open' ? 'on' : ''}">BELUM DIJAWAB</button></div>
+    <div class="fq2-list" data-fq-list><small>MEMUAT...</small></div>`;
+  const list = box.querySelector('[data-fq-list]');
+  if (!onlineReady()) { list.innerHTML = '<small>Fitur online belum aktif.</small>'; return; }
+  const paint = () => {
+    const rows = forumTab === 'open' ? forumRows.filter((p) => !p.answers) : forumRows;
+    list.innerHTML = rows.length ? rows.map((p) => {
+      const who = p.profiles?.name || '???';
+      return `<button class="fq2-card" data-fq="${p.id}">${avaHtml(who, p.profiles?.avatar, 'fq2-ava')}<div><b>${escH(cleanText(p.title))}</b><small>${escH(who)} · ${ago(p.last_at)}</small></div>${p.answers ? `<em>${p.answers}<i>JAWABAN</i></em>` : '<em class="none">BARU</em>'}</button>`;
+    }).join('') : `<small class="fq2-empty">${forumTab === 'open' ? 'Semua pertanyaan udah ada jawabannya.' : 'Belum ada pertanyaan. Jadi yang pertama!'}</small>`;
+  };
+  if (forumRows && !refresh) return paint();
+  const seq = ++forumSeq;
+  try {
+    const rows = await forumList(50);
+    if (seq !== forumSeq || !document.body.contains(list)) return;
+    forumRows = rows;
+    paint();
+  } catch (e) { if (seq === forumSeq) list.innerHTML = `<small>${escH(errText(e))}</small>`; }
+}
+// the name sheet replaces whatever sheet asked for it: callers reopen themselves afterwards
+async function haveName() {
+  if (await myProfile()) return true;
+  return !!(await ensureName());
+}
+async function askSheet(title = '', text = '') {
+  if (!needOnline()) return;
+  const body = openSheet('BIKIN PERTANYAAN', `<label class="lg-lbl">JUDUL</label>
+    <input class="name-in fq-title" maxlength="80" autocomplete="off" placeholder="Contoh: Sinergi apa buat lawan bos?">
+    <label class="lg-lbl">DETAIL (BOLEH KOSONG)</label>
+    <textarea class="fq-text" maxlength="600" rows="5" placeholder="Ceritain skuad lu, masalahnya apa..."></textarea>
+    <p class="note" data-err>Sopan ya. Kata kasar disensor, spam dibatasi.</p>
+    <div class="actions"><button class="btn" data-ok>POSTING</button></div>`);
+  const ti = body.querySelector('.fq-title'), tx = body.querySelector('.fq-text'), err = body.querySelector('[data-err]');
+  ti.value = title; tx.value = text;
+  body.querySelector('[data-ok]').onclick = async () => {
+    const t = ti.value.trim(), d = tx.value.trim();
+    if (t.length < 4) { err.textContent = 'Judul minimal 4 huruf.'; return; }
+    try {
+      if (!(await myProfile())) { if (!(await ensureName())) return; return askSheet(t, d); }
+      err.textContent = 'Memposting...';
+      const p = await forumAsk(t, d);
+      sfx.done(); toast('PERTANYAAN DIPOSTING');
+      threadSheet(p.id);
+    } catch (e) { err.textContent = errText(e); }
+  };
+}
+async function threadSheet(id, draft = '') {
+  if (!needOnline()) return;
+  const body = openSheet('DISKUSI', `<div class="fq-thread" data-fq-th><small>MEMUAT...</small></div>
+    <div class="chat-in"><input maxlength="400" autocomplete="off" placeholder="Tulis jawaban..." data-fq-in><button class="btn" data-fq-send>JAWAB</button></div>
+    <p class="note" data-fq-err>Jawab yang sopan dan membantu. Tap ⚑ buat lapor.</p>`, () => { if (screen === 'diskusi') renderForum(); });
+  const th = body.querySelector('[data-fq-th]'), input = body.querySelector('[data-fq-in]'), err = body.querySelector('[data-fq-err]');
+  input.value = draft;
+  const me = myId();
+  const load = async () => {
+    const { post, answers } = await forumThread(id);
+    if (!document.body.contains(th)) return;
+    if (!post) { th.innerHTML = '<small>Pertanyaan ini udah dihapus.</small>'; return; }
+    th.innerHTML = `<div class="fq-q"><b>${escH(cleanText(post.title))}</b><small>${escH(post.profiles?.name || '???')} · ${ago(post.created_at)}</small><button class="msg-rep" title="Lapor" data-frep="post:${post.id}">⚑</button>${post.body ? `<p>${escH(cleanText(post.body))}</p>` : ''}</div>
+      <div class="fq-h">${answers.length} JAWABAN</div>
+      ${answers.map((a) => `<div class="msg ${a.user_id === me ? 'me' : ''}">${avaHtml(a.profiles?.name, a.profiles?.avatar, 'msg-ava')}<b>${escH(a.profiles?.name || '???')}</b><small>${ago(a.created_at)}</small><button class="msg-rep" title="Lapor" data-frep="answer:${a.id}">⚑</button><p>${escH(cleanText(a.body))}</p></div>`).join('') || '<small>Belum ada jawaban. Bantu jawab!</small>'}`;
+  };
+  try { await load(); } catch (e) { th.innerHTML = `<small>${escH(errText(e))}</small>`; return; }
+  th.onclick = async (e) => {
+    const r = e.target.closest('[data-frep]');
+    if (!r) return;
+    const [kind, ref] = r.dataset.frep.split(':');
+    try { await forumReport(kind, ref); toast('DILAPORKAN, MAKASIH'); } catch (x) { toast(errText(x)); }
+  };
+  const send = async () => {
+    const text = input.value.trim();
+    if (!text) return;
+    try {
+      if (!(await myProfile())) { if (!(await ensureName())) return; return threadSheet(id, text); }
+      await forumAnswer(id, text);
+      input.value = ''; err.textContent = '';
+      sfx.click();
+      await load();
+      th.scrollTop = th.scrollHeight;
+    } catch (e) { err.textContent = errText(e); }
+  };
+  body.querySelector('[data-fq-send]').onclick = send;
+  input.onkeydown = (e) => { if (e.key === 'Enter') send(); };
+}
+document.addEventListener('click', (e) => {
+  const q = e.target.closest('[data-fq]');
+  if (q) { sfx.click(); threadSheet(q.dataset.fq); return; }
+  if (e.target.closest('[data-fq-new]')) { sfx.click(); askSheet(); return; }
+  const tb = e.target.closest('[data-fq-tab]');
+  if (tb) { sfx.click(); forumTab = tb.dataset.fqTab; renderForum(false); }
+});
+
+// ---------------------------------------------------------------- PROFIL (v1.4)
+async function renderProfil() {
+  const box = $('#profil-screen');
+  const p = onlineReady() ? cachedProfile() : null;
+  const I = infWeek();
+  const top = state.units.map((u) => ({ u, s: sumU(u) })).sort((a, c) => c.s.power - a.s.power).slice(0, 3);
+  const done = clearedCount(), total = MISSIONS.length, n = state.units.length;
+  const bar = (label, v, max) => `<div class="pf-bar"><span>${label}</span><b>${v}/${max}</b><i style="--p:${Math.round((v / max) * 100)}%"></i></div>`;
+  box.innerHTML = `<section class="panel pf-card">
+      <button class="pf-ava" data-pf-pp aria-label="Ganti foto profil">${avaHtml(p?.name || 'K', myAvatar(), 'pf-img')}<b>GANTI</b></button>
+      <div class="pf-id"><span data-px="${p ? p.name.toUpperCase() : 'KOMANDAN'}" data-scale="3" data-col="#ffd36b"></span><span class="pf-st ${p ? 'on' : ''}">${p ? 'ONLINE' : 'MAIN OFFLINE'}</span>
+      <button class="u-act ghost" data-pf-name>${p ? 'GANTI NAMA' : 'BIKIN NAMA'}</button></div>
+    </section>
+    <div class="pf-big">
+      <div class="gold"><small>PERINGKAT</small><span data-pf-rank data-px="-" data-scale="3" data-col="#ffd36b"></span></div>
+      <div><small>POWER SKUAD</small><span data-px="${squadPower()}" data-scale="3"></span></div>
+      <div><small>REKOR INFINITE</small><span data-px="${I.best}" data-scale="3"></span></div>
+    </div>
+    <section class="panel pf-sec">${bar('MISI SELESAI', done, total)}${bar('MESIN DI GARASI', n, UNIT_MAX)}</section>
+    <section class="panel pf-sec"><h3>MESIN TERKUAT</h3>
+      <div class="loot pf-top">${top.map(({ u, s }, i) => `<div><span><i class="pf-no">${i + 1}</i>${escH(s.name)} <small>LV ${u.lv}</small></span><b>${s.power}</b></div>`).join('') || '<div><span>Belum ada mesin. Rakit dulu!</span></div>'}</div>
+    </section>`;
+  pxIn(box);
+  box.querySelector('[data-pf-pp]').onclick = () => { sfx.click(); ppSheet(); };
+  box.querySelector('[data-pf-name]').onclick = async () => {
+    sfx.click();
+    if (!needOnline()) return;
+    const cur = await myProfile().catch(() => null);
+    if (cur) await renameSheet(cur); else await ensureName();
+    if (screen === 'profil') renderProfil();
+  };
+  if (!p) return;
+  try {
+    const rows = await leaderboard(50), i = rows.findIndex((r) => r.user_id === myId());
+    const el = box.querySelector('[data-pf-rank]');
+    if (el) px(el, i >= 0 ? `#${i + 1}` : 'BELUM MAIN', { scale: i >= 0 ? 3 : 2, color: '#ffd36b' });
+  } catch { /* offline: keep the dash */ }
+}
+
 // ---------------------------------------------------------------- menu
 function renderMenu() {
   $('#m-sound').textContent = `SUARA: ${state.sound ? 'NYALA' : 'MATI'}`;
   $('#m-music').textContent = `MUSIK: ${state.music ? 'NYALA' : 'MATI'}`;
   $('#m-fast').textContent = `SKIP ANIMASI SPIN: ${state.fast ? 'NYALA' : 'MATI'}`;
+  $('#m-pop').textContent = `TEKS DAMAGE DI PERANG: ${state.noPop ? 'MATI (HP RINGAN)' : 'NYALA'}`;
   $('#m-odds').innerHTML = TIERS.map((t) => {
     const T = TIER[t.key];
     return `<tr><td><span class="tier-chip" style="--tier-bg:${t.color};--tier-ink:#0b1016">${t.label}</span></td><td>${T.count} part</td><td>${pct(t.pct / 100)} total</td><td>${pct(T.weight / 100)} / part</td></tr>`;
@@ -2376,6 +2998,7 @@ function renderMenu() {
 $('#m-sound').addEventListener('click', () => { state.sound = !state.sound; save(); sfx.click(); renderMenu(); });
 $('#m-music').addEventListener('click', () => { state.music = !state.music; save(); sfx.click(); syncMusic(); renderMenu(); });
 $('#m-fast').addEventListener('click', () => { state.fast = !state.fast; save(); sfx.click(); renderMenu(); });
+$('#m-pop').addEventListener('click', () => { state.noPop = !state.noPop; setPopText(!state.noPop); save(); sfx.click(); renderMenu(); });
 $('#m-tutorial').addEventListener('click', () => { state.seen = blank().seen; save(); go('hangar'); intro(); });
 $('#m-reset').addEventListener('click', () => {
   if (!confirm('Hapus semua mecha, koin dan progres di perangkat ini? Tidak bisa dibatalkan.')) return;
@@ -2507,7 +3130,7 @@ function toast(msg) {
 
 // ---------------------------------------------------------------- boot
 for (const el of $$('[data-px]')) px(el, el.dataset.px, { scale: Number(el.dataset.scale) || 3 });
-for (const b of $$('.dock button')) {
+for (const b of $$('.dock button, .dock a')) {
   const ico = bitmap(ICONS[b.dataset.icon], { '#': b.classList.contains('dock-main') ? '#17120a' : 'currentColor' });
   ico.classList.add('ico');
   if (b.classList.contains('dock-main')) {
@@ -2524,7 +3147,7 @@ for (const [k, rows] of Object.entries(HUD_ICON)) document.documentElement.style
 renderTop();
 // canvas can't use currentColor: recolour nav icons from computed style
 function tintIcons() {
-  for (const b of $$('.dock button:not(.dock-main)')) {
+  for (const b of $$('.dock button:not(.dock-main), .dock a')) {
     const cv = b.querySelector('canvas');
     const g = cv.getContext('2d');
     g.globalCompositeOperation = 'source-in';
@@ -2538,6 +3161,41 @@ face.replaceWith(Object.assign(bitmap(FACE, { y: '#e2ad2b', d: '#22272c', c: '#4
 $('#g-mech').classList.add('orbit-zone');
 
 new MutationObserver(tintIcons).observe($('#dock'), { subtree: true, attributes: true, attributeFilter: ['class'] });
+function dockCenter(el, smooth) { const d = $('#dock'); if (el) d.scrollTo({ left: el.offsetLeft + el.offsetWidth / 2 - d.clientWidth / 2, behavior: smooth ? 'smooth' : 'auto' }); }
 go('hangar');
 tintIcons();
-if (!state.seen.intro) setTimeout(intro, 600);
+requestAnimationFrame(() => dockCenter($('.dock .dock-main'), false));
+// title screen before playing: continue as the saved commander, or pick a name to go online, or play offline
+function loginScreen() {
+  const el = $('#login'), body = $('#lg-body');
+  const enter = () => {
+    sfx.click();
+    el.hidden = true;
+    syncMusic();
+    if (!state.seen.intro) setTimeout(intro, 400);
+    else setTimeout(checkPrizes, 600);
+  };
+  const p = onlineReady() ? cachedProfile() : null;
+  if (p) {
+    body.innerHTML = `<button class="btn lg-go" data-lg-go>MASUK<small>sebagai ${escH(p.name)}</small></button>
+      <p class="note">Akun online kesimpen di HP ini. Nama bisa diganti di LEADERBOARD.</p>`;
+  } else {
+    body.innerHTML = `${onlineReady() ? `<label class="lg-lbl">NAMA KOMANDAN</label>
+      <input class="name-in" maxlength="16" autocomplete="off" spellcheck="false" placeholder="3-16 huruf/angka">
+      <p class="note" data-err></p>
+      <button class="btn lg-go" data-lg-on>MASUK ONLINE<small>leaderboard + chat</small></button>` : ''}
+      <button class="btn btn-ghost" data-lg-go>MAIN OFFLINE</button>
+      <p class="note">Ga wajib online. Bisa daftar nama kapan aja lewat LEADERBOARD atau CHAT.</p>`;
+    const on = body.querySelector('[data-lg-on]');
+    if (on) on.onclick = async () => {
+      const input = body.querySelector('input'), err = body.querySelector('[data-err]');
+      if (!NAME_RE.test(input.value.trim())) { err.textContent = 'Nama 3-16 huruf/angka (boleh spasi, titik, strip).'; return; }
+      on.disabled = true; err.textContent = 'Masuk...';
+      try { const p2 = await setName(input.value); enter(); toast(`HALO, ${p2.name}!`); }
+      catch (e) { err.textContent = errText(e); on.disabled = false; }
+    };
+  }
+  body.querySelector('[data-lg-go]').onclick = enter;
+  el.hidden = false;
+}
+loginScreen();
