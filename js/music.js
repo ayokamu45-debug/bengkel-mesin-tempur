@@ -64,10 +64,10 @@ const TRACKS = {
   },
 };
 
-const VOL = 1.6; // master level (was 0.5: too quiet next to the effects)
+const VOL = 0.7; // master level (0.5 was too quiet, 1.6 too loud)
 
 export function createMusic() {
-  let ctx = null, master = null, noise = null;
+  let ctx = null, master = null, noise = null, bus = null;
   const waves = {};
   let track = null, want = null, step = 0, nextT = 0, timer = null;
 
@@ -76,7 +76,7 @@ export function createMusic() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return false;
     ctx = new AC();
-    master = ctx.createGain(); master.gain.value = 0;
+    master = ctx.createGain(); master.gain.value = VOL;
     // a gentle compressor so the louder mix never clips on phone speakers
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.005; comp.release.value = 0.15;
@@ -98,13 +98,13 @@ export function createMusic() {
     set(o); o.frequency.setValueAtTime(f, t);
     g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.008);
     g.gain.setValueAtTime(vol * 0.8, t + Math.max(0.01, dur - 0.03)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.02);
+    o.connect(g).connect(bus); o.start(t); o.stop(t + dur + 0.02);
   }
   function hit(t, dur, vol, filter, freq) {
     const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = noise; f.type = filter; f.frequency.value = freq;
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f).connect(g).connect(master); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
+    s.connect(f).connect(g).connect(bus); s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
   }
   // voice helpers bound to one bar starting at time t0 with 16th length st
   function voices(t0, st) {
@@ -118,7 +118,7 @@ export function createMusic() {
         const t = at(s), o = ctx.createOscillator(), g = ctx.createGain();
         o.type = 'sine'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.12);
         g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
-        o.connect(g).connect(master); o.start(t); o.stop(t + 0.2);
+        o.connect(g).connect(bus); o.start(t); o.stop(t + 0.2);
       },
     };
   }
@@ -134,11 +134,21 @@ export function createMusic() {
       step += 16; nextT += st * 16;
     }
   }
+  // Each track plays into its own bus. Switching fades the old bus out and unplugs it, so notes
+  // that were already queued (long lead notes ring for ~2 s) can never pile on the next track.
+  function fadeBus(sec) {
+    if (!bus) return;
+    const old = bus, now = ctx.currentTime;
+    bus = null;
+    old.gain.cancelScheduledValues(now); old.gain.setValueAtTime(old.gain.value, now); old.gain.linearRampToValueAtTime(0.0001, now + sec);
+    setTimeout(() => old.disconnect(), sec * 1000 + 100);
+  }
   function start(name) {
+    fadeBus(0.3);
     track = name; step = 0; nextT = ctx.currentTime + 0.1;
-    master.gain.cancelScheduledValues(ctx.currentTime);
-    master.gain.setValueAtTime(0.0001, ctx.currentTime);
-    master.gain.linearRampToValueAtTime(VOL, ctx.currentTime + 0.6);
+    bus = ctx.createGain(); bus.connect(master);
+    bus.gain.setValueAtTime(0.0001, ctx.currentTime);
+    bus.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.6);
     clearInterval(timer); timer = setInterval(tick, 60); tick();
   }
   return {
@@ -150,14 +160,14 @@ export function createMusic() {
       if (!ctx || want === track) return;
       if (!want) { this.stop(); return; }
       if (!track) { start(want); return; }
-      const now = ctx.currentTime, next = want;
-      master.gain.cancelScheduledValues(now); master.gain.setValueAtTime(master.gain.value, now); master.gain.linearRampToValueAtTime(0.0001, now + 0.35);
+      const next = want;
+      fadeBus(0.35);
       track = null; clearInterval(timer);
       setTimeout(() => { if (want === next) start(next); }, 380);
     },
     stop() {
       want = null; track = null; clearInterval(timer);
-      if (ctx) { const now = ctx.currentTime; master.gain.cancelScheduledValues(now); master.gain.setValueAtTime(master.gain.value, now); master.gain.linearRampToValueAtTime(0.0001, now + 0.3); }
+      if (ctx) fadeBus(0.3);
     },
     pause(on) { if (!ctx) return; on ? ctx.suspend() : ctx.resume(); },
   };

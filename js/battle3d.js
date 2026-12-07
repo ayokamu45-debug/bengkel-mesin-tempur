@@ -557,13 +557,18 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
   }
 
   // ---- engine events -> effects ----
+  // events that only need a sound here (the visuals are handled below)
+  const EV_SFX = { rail: 1, chain: 1, stun: 1, knock: 1, dash: 1, launch: 1, guard: 1, wave: 1 };
   function consume(now) {
     const ev = b.ev.splice(0);
     let hitsShown = 0;
+    if (!b.over) sfx.amb?.();
     for (const e of ev) {
+      if (EV_SFX[e.t]) sfx[e.t]?.(e);
       if (e.t === 'shot') {
         const s = unitById(e.from), d = unitById(e.to);
         if (!s || !d) continue;
+        sfx.shot?.({ ...e, side: s.side });
         if (e.melee) { lunges[s.id] = { t0: now, t1: now + 280, dx: d.x - s.x, dy: d.y - s.y }; continue; }
         const ally = s.side === 'ally';
         const a = muzzle(s), z = wpos(d, 0.45);
@@ -585,6 +590,7 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
         if (!d) continue;
         const z = wpos(d, 0.5);
         hitFlash(d);
+        sfx.hit?.(e);
         if (!e.thorn) glowAt(z, e.crit || e.big ? 1.6 : 0.8, e.crit ? '#ffd34a' : d.side === 'ally' ? '#ff6a5a' : '#ffe8b0', e.crit ? 220 : 120);
         if (e.melee) {
           burst(z, 12, ['#ffd34a', '#ffffff'], 2.4, 1, 0.35);
@@ -619,7 +625,7 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
         if (d.boss || d.obj) { camKick(z, 0.75); freeze = now + 140; }
         floatText(z.clone().add(new THREE.Vector3(0, 0.6, 0)), 'HANCUR', '#ff8a3a', true, 950);
         if (d.side === 'foe') callout(`${d.name} HANCUR`, '#ff8a3a'); else if (!d.summon) callout(`${d.name} RUSAK!`, '#ff6b6b');
-        sfx.boom?.();
+        sfx.boom?.(d.boss);
       } else if (e.t === 'skill' || e.t === 'role') {
         const s = unitById(e.from);
         if (!s) continue;
@@ -638,6 +644,7 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
         burst(p, e.big ? 36 : 16, e.t === 'emp' ? ['#ff6bd6', '#ffffff'] : ['#ffd34a', '#ff6a2a', '#ffffff'], 2.4);
         glowAt(p.clone().setY(0.6), e.r * (e.big ? 3.2 : 2.2), col, 260);
         if (e.t !== 'emp') for (let i = 0; i < (e.big ? 5 : 2); i++) puff(p, { life: 1.2, s0: 0.3, s1: 1 + e.r, vy: 0.5, spread: e.r, op: 0.45 });
+        if (e.t === 'emp') sfx.emp?.(); else sfx.blast?.();
         if (e.big) { shake = Math.max(shake, 0.25); flash.position.set(p.x, 1.2, p.z); flash.intensity = 25; sfx.boom?.(); }
       } else if (e.t === 'beam') {
         const s = unitById(e.from);

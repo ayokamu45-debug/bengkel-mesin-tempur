@@ -254,11 +254,13 @@ export const enemyPower = (i) => ENEMY[i];
 export const MISSIONS = RAW.map(([ch, name, type, kind, foes, story], i) => {
   const idx = RAW.slice(0, i).filter((r) => r[0] === ch).length + 1;
   const K = KIND[kind];
-  const cost = 3 + ch + K.cost;
+  // v1.3: energy cost cut (old 4..10 -> 3..6); rewards still follow the old scale (`base`)
+  const base = 3 + ch + K.cost;
+  const cost = 2 + Math.ceil(ch / 2) + K.cost / 2;
   return {
     i, id: `${ch}-${idx}`, ch, idx, name, type, kind, enemy: enemyPower(i), foes, story, cost,
-    coin: Math.round(cost * (8 + 3 * ch) * K.coin / 5) * 5,
-    exp: Math.round(cost * 15 * (1 + 0.5 * (ch - 1))),
+    coin: Math.round(base * (8 + 3 * ch) * K.coin / 5) * 5,
+    exp: Math.round(base * 15 * (1 + 0.5 * (ch - 1))),
     drop: K.drop, firstDiamond: K.firstDiamond,
     biome: CHAPTERS[ch - 1].biome,
   };

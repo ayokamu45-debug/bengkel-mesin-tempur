@@ -90,13 +90,43 @@ function beep(freq, dur, { type = 'square', vol = 0.04, at = 0, slide = 0 } = {}
   if (slide) o.frequency.linearRampToValueAtTime(freq + slide, t + dur);
   g.gain.setValueAtTime(vol, t);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g).connect(actx.destination);
+  o.connect(g).connect(sfxOut());
   o.start(t);
   o.stop(t + dur + 0.02);
 }
+// v1.3 war sfx: filtered white noise (gunfire, rocket whoosh, explosion rumble).
+// Every sound has a per-kind rate limit so a big firefight stays readable instead of a hiss.
+let noiseBuf = null;
+const sfxLast = {};
+function noise(dur, { vol = 0.05, at = 0, filter = 'lowpass', freq = 1000, to = 0, q = 1 } = {}) {
+  if (!state.sound) return;
+  actx ??= new (window.AudioContext || window.webkitAudioContext)();
+  if (!noiseBuf) {
+    noiseBuf = actx.createBuffer(1, actx.sampleRate, actx.sampleRate);
+    const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const t = actx.currentTime + at, src = actx.createBufferSource(), f = actx.createBiquadFilter(), g = actx.createGain();
+  src.buffer = noiseBuf; f.type = filter; f.Q.value = q;
+  f.frequency.setValueAtTime(freq, t); if (to) f.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(sfxOut());
+  src.start(t, Math.random() * 0.5); src.stop(t + dur + 0.02);
+}
+// all effects share one compressor so stacked explosions get loud without clipping
+let sfxBus = null;
+function sfxOut() {
+  if (sfxBus) return sfxBus;
+  const c = actx.createDynamicsCompressor();
+  c.threshold.value = -10; c.ratio.value = 6; c.attack.value = 0.003; c.release.value = 0.12;
+  c.connect(actx.destination);
+  return (sfxBus = c);
+}
+// true at most once per `gap` ms for a given key
+const sfxGate = (k, gap) => { const n = performance.now(); if (n - (sfxLast[k] || 0) < gap) return false; sfxLast[k] = n; return true; };
+
 // background music: HANGAR loop in the lobby, PERANG loop on the battle screen, silent in ARSIP
 const music = createMusic();
-const musicFor = () => (!state.music || document.hidden ? null : screen === 'tempur' ? 'war' : screen === 'arsip' ? null : 'lobby');
+const musicFor = () => (!state.music || document.hidden || loading ? null : screen === 'tempur' ? 'war' : screen === 'arsip' ? null : 'lobby');
 function syncMusic() { music.play(musicFor()); }
 addEventListener('pointerdown', () => { music.unlock(); syncMusic(); }, true);
 document.addEventListener('visibilitychange', () => { music.pause(document.hidden); syncMusic(); });
@@ -1432,8 +1462,12 @@ function missionPower(m) {
     return a + s.power * (1 + bonus);
   }, 0));
 }
+// v1.3: enemies never fall too far behind the squad. If the squad outgrew a mission, the enemy
+// is raised to at least squad power / ENEMY_FLOOR, so a rerun stays SEIMBANG instead of MUDAH.
+const ENEMY_FLOOR = 1.45;
+const enemyFor = (m) => Math.max(m.enemy, Math.round(missionPower(m) / ENEMY_FLOOR));
 function difficulty(m) {
-  const r = missionPower(m) / m.enemy;
+  const r = missionPower(m) / enemyFor(m);
   return r >= 1.7 ? ['MUDAH', '#5bff9b'] : r >= 1.3 ? ['SEIMBANG', '#ffd34a'] : r >= 1.05 ? ['SULIT', '#ff9a4a'] : ['BAHAYA', '#ff6b6b'];
 }
 let misiCh = 0;
@@ -1510,7 +1544,7 @@ function briefing(i) {
     <p class="brief-story">${m.story}</p>
     <div class="brief-goal"><small>TUJUAN</small><b>${GOAL[m.type].text}</b><small>RUTE: ${makeRoute(m).length} TITIK (MINI BOS DI TENGAH), LALU FINAL BOSS · TIAP TEMPUR 3 GELOMBANG · HP TERBAWA</small></div>
     <div class="brief-grid">
-      <div><small>MUSUH · POWER ${m.enemy}</small><div class="foes">${foes}</div><small>SKUADMU</small><b style="color:${dc}">${missionPower(m)} · ${dl}</b></div>
+      <div><small>MUSUH · POWER ${enemyFor(m)}</small><div class="foes">${foes}</div><small>SKUADMU</small><b style="color:${dc}">${missionPower(m)} · ${dl}</b></div>
       <div><small>HADIAH</small>
         <div class="rw">${IC.coin}${m.coin}${first ? ' <em>x2 PERTAMA</em>' : ''}</div>
         <div class="rw">EXP +${m.exp} / MESIN</div>
@@ -1596,33 +1630,152 @@ function doSweep(m, n) {
 // ---------------------------------------------------------------- tempur (route + turn-based)
 // bt = the running mission: route state + the current fight (run.b) when there is one.
 let bt = null;
+// v1.3 war sfx: every weapon has its own voice, enemies sound by type, each play is slightly
+// randomised (pitch/filter) so a firefight never repeats the exact same sample.
+const rv = (x, k = 0.12) => x * (1 - k + Math.random() * 2 * k);
+const W = {
+  crack: (v = 1, f = 1) => { noise(rv(0.07), { vol: 0.16 * v, filter: 'highpass', freq: rv(1500 * f) }); beep(rv(160 * f), 0.07, { type: 'square', vol: 0.05 * v, slide: -100 }); },
+  thump: (v = 1, f = 1, d = 0.35) => { noise(rv(d), { vol: 0.22 * v, filter: 'lowpass', freq: rv(900 * f), to: 70 }); beep(rv(95 * f), d, { type: 'sine', vol: 0.18 * v, slide: -55 }); },
+  whoosh: (v = 1, up = true, d = 0.3, at = 0) => noise(d, { vol: 0.12 * v, filter: 'bandpass', freq: up ? rv(500) : rv(3200), to: up ? rv(3200) : rv(400), q: 2, at }),
+  blast: (v = 1, at = 0, f = 1) => { noise(rv(0.6), { vol: 0.24 * v, filter: 'lowpass', freq: rv(1300 * f), to: 60, at }); beep(rv(70 * f), 0.45, { type: 'sine', vol: 0.15 * v, slide: -35, at }); },
+  clank: (v = 1) => { beep(rv(1400, 0.25), 0.12, { type: 'triangle', vol: 0.06 * v }); beep(rv(2300, 0.2), 0.09, { type: 'triangle', vol: 0.04 * v }); noise(0.04, { vol: 0.08 * v, filter: 'highpass', freq: 3000 }); },
+  zap: (v = 1, f = 1) => beep(rv(1800 * f), 0.1, { type: 'square', vol: 0.045 * v, slide: -1400 * f }),
+  crackle: (v = 1, n = 4) => { for (let i = 0; i < n; i++) noise(0.04, { vol: 0.12 * v, filter: 'bandpass', freq: rv(4500, 0.3), q: 8, at: i * rv(0.035) }); },
+  debris: (v = 1) => { for (let i = 0; i < 5; i++) noise(0.03, { vol: 0.05 * v, filter: 'highpass', freq: rv(3000, 0.3), at: 0.15 + Math.random() * 0.5 }); },
+};
+const ARM_SFX = {
+  gatling: (v) => [0, 0.045, 0.09].forEach((t) => noise(0.05, { vol: 0.14 * v, filter: 'highpass', freq: rv(1800), at: t })),
+  cannon: (v) => W.thump(v * 1.1, 1, 0.4),
+  shotgun: (v) => { noise(rv(0.22), { vol: 0.26 * v, filter: 'lowpass', freq: rv(3000), to: 300 }); beep(rv(120), 0.12, { type: 'square', vol: 0.06 * v, slide: -70 }); },
+  rail: (v) => { beep(rv(250), 0.16, { type: 'sawtooth', vol: 0.05 * v, slide: 3000 }); noise(0.12, { vol: 0.2 * v, filter: 'highpass', freq: 2500, at: 0.15 }); },
+  sniper: (v) => { noise(0.05, { vol: 0.24 * v, filter: 'highpass', freq: 2500 }); noise(0.4, { vol: 0.06 * v, filter: 'bandpass', freq: rv(1200), to: 400, q: 6, at: 0.03 }); },
+  grenade: (v) => { beep(rv(220), 0.08, { type: 'triangle', vol: 0.08 * v, slide: -120 }); W.blast(v * 0.6, 0.35, 1.3); },
+  rocket: (v) => { W.whoosh(v * 1.2, true, 0.28); W.blast(v * 0.5, 0.26, 1.4); },
+  missile: (v) => { beep(rv(900), 0.08, { type: 'square', vol: 0.03 * v, at: 0 }); W.whoosh(v * 1.3, true, 0.45, 0.05); W.blast(v * 0.55, 0.45, 1.2); },
+  flamer: (v) => { noise(rv(0.45), { vol: 0.18 * v, filter: 'lowpass', freq: rv(700), q: 2 }); W.crackle(v * 0.6, 3); },
+  beam: (v) => { beep(rv(1600), 0.25, { type: 'triangle', vol: 0.05 * v, slide: -1100 }); noise(0.25, { vol: 0.06 * v, filter: 'bandpass', freq: 3000, to: 900, q: 4 }); },
+  pulse: (v) => [0, 0.07].forEach((t) => beep(rv(2200), 0.07, { type: 'square', vol: 0.045 * v, slide: -1500, at: t })),
+  plasma: (v) => { beep(rv(500), 0.3, { type: 'sine', vol: 0.12 * v, slide: -380 }); beep(rv(1000), 0.2, { type: 'square', vol: 0.025 * v, slide: -700 }); },
+  arc: (v) => { W.crackle(v, 6); beep(rv(90), 0.25, { type: 'sawtooth', vol: 0.05 * v }); },
+  // melee
+  scythe: (v) => { W.whoosh(v, false, 0.22); W.clank(v * 0.6); },
+  blade: (v) => { W.whoosh(v, false, 0.18); beep(rv(2600), 0.15, { type: 'sine', vol: 0.05 * v, slide: -800 }); },
+  axe: (v) => { W.whoosh(v, false, 0.2); W.thump(v * 0.7, 1.6, 0.2); },
+  trident: (v) => { W.whoosh(v * 0.8, true, 0.12); W.clank(v * 0.7); },
+  lance: (v) => { W.whoosh(v * 0.8, true, 0.14); W.clank(v * 0.7); },
+  hammer: (v) => { W.thump(v * 1.3, 0.7, 0.45); W.debris(v); },
+  pile: (v) => { noise(0.06, { vol: 0.2 * v, filter: 'highpass', freq: 1200 }); W.thump(v * 1.2, 0.8, 0.35); },
+  chainsaw: (v) => { beep(rv(110), 0.3, { type: 'sawtooth', vol: 0.06 * v, slide: 40 }); noise(0.3, { vol: 0.08 * v, filter: 'bandpass', freq: rv(1800), q: 3 }); },
+  drill: (v) => { beep(rv(180), 0.3, { type: 'square', vol: 0.05 * v, slide: 260 }); W.crackle(v * 0.4, 3); },
+  claw: (v) => { W.clank(v); W.thump(v * 0.5, 1.5, 0.15); },
+  shield: (v) => W.clank(v * 1.1),
+  eshield: (v) => W.zap(v, 0.5),
+  junk: (v) => W.thump(v * 0.6, 1.8, 0.12),
+};
+const FOE_SFX = {
+  drone: (v) => W.zap(v * 0.8, 1.3),
+  trooper: (v) => W.crack(v, 1),
+  hover: (v) => W.crack(v, 1.2),
+  cmdr: (v) => { W.crack(v, 0.9); noise(0.05, { vol: 0.1 * v, filter: 'highpass', freq: 1500, at: 0.08 }); },
+  tank: (v) => W.thump(v * 1.2, 0.8, 0.5),
+  brute: (v) => W.thump(v * 1.1, 0.9, 0.4),
+  gunboat: (v) => W.thump(v, 1, 0.4),
+  frigate: (v) => { W.thump(v, 0.9, 0.45); W.thump(v * 0.7, 1, 0.35); },
+  arty: (v) => { beep(rv(1900), 0.45, { type: 'sine', vol: 0.05 * v, slide: -1300 }); W.blast(v * 0.6, 0.45); },
+  jet: (v) => [0, 0.04, 0.08, 0.12].forEach((t) => noise(0.04, { vol: 0.1 * v, filter: 'highpass', freq: rv(2200), at: t })),
+  heli: (v) => { W.whoosh(v, true, 0.25); W.whoosh(v, true, 0.25, 0.12); },
+  sniper: (v) => ARM_SFX.sniper(v),
+  mini: (v) => W.thump(v * 1.3, 0.7, 0.55),
+  boss: (v) => { W.thump(v * 1.5, 0.55, 0.7); W.debris(v * 0.6); },
+};
 const btSfx = {
   use: () => beep(660, 0.05, { vol: 0.025 }),
-  shot: (e, kind) => (kind === 'missile' ? beep(180, 0.18, { type: 'sawtooth', vol: 0.025, slide: -80 }) : kind === 'beam' ? beep(1400, 0.12, { type: 'triangle', vol: 0.03, slide: -900 }) : beep(900, 0.04, { vol: 0.02, slide: -400 })),
-  hit: (e) => beep(e.crit ? 90 : 140, e.crit ? 0.2 : 0.08, { type: 'sawtooth', vol: 0.035, slide: -40 }),
-  boom: () => { beep(70, 0.4, { type: 'sawtooth', vol: 0.05, slide: -40 }); beep(120, 0.25, { type: 'square', vol: 0.03, at: 0.05 }); },
+  shot: (e) => {
+    const ally = e.side !== 'foe', v = ally ? 1 : 0.7;
+    if (!ally) { const f = FOE_SFX[e.kind] || W.crack; if (sfxGate('foe:' + e.kind, 90)) f(v); return; }
+    const k = e.arm && ARM_SFX[e.arm] ? e.arm : e.melee ? 'junk' : e.dmgType === 'eng' ? 'pulse' : e.dmgType === 'ldk' ? 'rocket' : 'cannon';
+    if (sfxGate('arm:' + k, 70)) ARM_SFX[k](e.big ? v * 1.3 : v);
+  },
+  hit: (e) => {
+    if (e.crit) { if (sfxGate('crit', 80)) { W.thump(1.1, 1.4, 0.25); W.clank(0.8); } return; }
+    if (!sfxGate('hit', 55)) return;
+    Math.random() < 0.5 ? W.clank(0.5) : noise(0.06, { vol: 0.1, filter: 'bandpass', freq: rv(1500, 0.4), q: 2 });
+  },
+  // death explosion: three random flavours + flying debris; boss = huge
+  boom: (big) => {
+    if (!sfxGate('boom', 70)) return;
+    const f = [1, 0.7, 1.4][Math.floor(Math.random() * 3)];
+    W.blast(big ? 1.8 : 1.2, 0, big ? 0.6 : f);
+    noise(0.1, { vol: 0.14, filter: 'highpass', freq: 2500 });
+    if (big) W.blast(1.2, 0.25, 0.8);
+    W.debris(big ? 1.5 : 1);
+  },
+  blast: () => { if (sfxGate('blast', 90)) W.blast(0.9, 0, rv(1.1, 0.3)); },
   heal: () => [660, 880].forEach((f, i) => beep(f, 0.08, { at: i * 0.06, vol: 0.025 })),
-  ulti: () => [220, 330, 440, 660, 880].forEach((f, i) => beep(f, 0.12, { type: 'square', at: i * 0.07, vol: 0.03 })),
+  ulti: () => { [220, 330, 440, 660, 880].forEach((f, i) => beep(f, 0.12, { type: 'square', at: i * 0.07, vol: 0.03 })); W.whoosh(1.6, true, 0.9, 0.3); W.blast(1.6, 1.0, 0.7); },
   skill: () => beep(520, 0.09, { type: 'square', vol: 0.02, slide: 300 }),
-  beam: () => beep(1600, 0.3, { type: 'triangle', vol: 0.035, slide: -1200 }),
-  block: () => beep(1200, 0.05, { type: 'triangle', vol: 0.02, slide: 300 }),
-  charge: () => beep(200, 0.6, { type: 'sawtooth', vol: 0.02, slide: 900 }),
+  beam: () => { ARM_SFX.beam(1.4); noise(0.4, { vol: 0.08, filter: 'bandpass', freq: 3000, to: 800, q: 4 }); },
+  block: () => { if (sfxGate('block', 70)) W.clank(0.9); },
+  charge: () => beep(200, 0.6, { type: 'sawtooth', vol: 0.03, slide: 900 }),
+  emp: () => { beep(80, 0.5, { type: 'square', vol: 0.04, slide: 600 }); W.crackle(1, 5); },
+  rail: () => ARM_SFX.rail(1.3),
+  chain: () => ARM_SFX.arc(1.2),
+  stun: () => { if (sfxGate('stun', 120)) W.crackle(0.7, 3); },
+  knock: () => { if (sfxGate('knock', 100)) W.thump(0.9, 1.2, 0.25); },
+  dash: () => { if (sfxGate('dash', 100)) W.whoosh(0.9, false, 0.2); },
+  launch: () => { W.whoosh(1, true, 0.4); beep(400, 0.2, { type: 'square', vol: 0.02, slide: 400 }); },
+  guard: () => { if (sfxGate('guard', 150)) W.clank(0.8); },
+  // new wave: alarm; boss wave: low war horn
+  wave: (e) => {
+    if (e.boss) { beep(65, 1.4, { type: 'sawtooth', vol: 0.07, slide: 8 }); beep(98, 1.4, { type: 'sawtooth', vol: 0.05 }); return; }
+    for (let i = 0; i < 2; i++) { beep(600, 0.25, { type: 'square', vol: 0.03, slide: 300, at: i * 0.5 }); beep(900, 0.25, { type: 'square', vol: 0.03, slide: -300, at: i * 0.5 + 0.25 }); }
+  },
+  // distant war in the background: far explosions and gunfire every couple of seconds
+  amb: () => {
+    if (!sfxGate('amb', 1400 + Math.random() * 2600)) return;
+    const r = Math.random();
+    if (r < 0.45) { noise(rv(1.1), { vol: 0.07, filter: 'lowpass', freq: rv(260), to: 50 }); beep(rv(48), 0.8, { type: 'sine', vol: 0.06, slide: -15 }); }
+    else if (r < 0.8) { const n = 3 + Math.floor(Math.random() * 5); for (let i = 0; i < n; i++) noise(0.05, { vol: 0.035, filter: 'bandpass', freq: rv(900), q: 2, at: i * rv(0.11) }); }
+    else beep(rv(1500), 0.9, { type: 'sine', vol: 0.02, slide: -1000 });
+  },
 };
+
 const btScreen = () => $('.screen[data-screen="tempur"]');
 const setMode = (mode) => { btScreen().dataset.mode = mode; };
 
-function startBattle(i) {
+// v1.3: short loading screen before a mission. The lobby music fades out first so the war
+// track starts clean on the battle screen.
+const LOAD_TIPS = [
+  'RINGAN lemah KINETIK, LAPIS lemah LEDAK, BERAT lemah ENERGI.',
+  'OVERDRIVE penuh? Tekan tombol OD buat jurus pamungkas.',
+  'KOMANDO terisi pelan-pelan dan tiap musuh hancur.',
+  'BENGKEL di rute bisa menghidupkan lagi mesin yang rusak.',
+  'Sinergi role aktif kalau ada 2 mesin atau lebih dengan role yang sama.',
+  'Kartu dari ELIT dan MINI BOS berlaku sampai misi selesai.',
+];
+let loading = false;
+async function startBattle(i) {
   const m = MISSIONS[i];
   const units = squadUnits();
-  if (!missionOpen(m) || !units.length) return;
+  if (loading || !missionOpen(m) || !units.length) return;
   if (!spendEnergy(m.cost)) { toast(`ENERGI KURANG · BUTUH ${m.cost}`); return energySheet(); }
   endBattleScreen();
   save();
   renderTop();
   closeSheet();
+  loading = true;
+  const ld = $('#loading'), dur = state.fast ? 700 : 1300;
+  $('#ld-kicker').textContent = `MISI ${m.id} · ${m.type}`;
+  $('#ld-name').textContent = m.name;
+  $('#ld-tip').textContent = `TIPS: ${LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)]}`;
+  ld.style.setProperty('--ld', `${dur / 1000}s`);
+  ld.hidden = false;
+  music.play(null);
+  await sleep(dur);
+  loading = false;
   const max = Object.fromEntries(units.map((u) => [u.id, combatStats(u, m.type).hpMax]));
   const run = {
-    m, units, route: makeRoute(m), step: 0, choosing: false, atGoal: false,
+    m: { ...m, enemy: enemyFor(m) }, units, route: makeRoute(m), step: 0, choosing: false, atGoal: false,
     max, hp: { ...max }, dead: new Set(), od: 0, lost: 0, loot: { coin: 0, drop: 0 }, cards: [],
     auto: state.auto, tactic: TACTICS[state.tactic] ? state.tactic : 'serbu', cp: 2, aiming: null, speed: state.btSpeed || 1, target: null, resolve: null, pick: null, b: null, view: null,
   };
@@ -1635,6 +1788,7 @@ function startBattle(i) {
   run.mapView = createMapView(fresh, run, { portrait: portrait(sumU(units[0]).by, { yaw: 0.9, pitch: 0.5 }) });
   $('#bt-kicker').textContent = `MISI ${m.id} · ${m.type}${m.kind !== 'normal' ? ` · ${KIND_INFO[m.kind].label}` : ''}`;
   $('#bt-name').textContent = m.name;
+  ld.hidden = true;
   runMission(run);
 }
 
