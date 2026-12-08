@@ -833,8 +833,8 @@ export function createHangar(canvas) {
   let W = 1, H = 1;
 
   function resize() {
-    W = canvas.clientWidth || window.innerWidth;
-    H = canvas.clientHeight || window.innerHeight;
+    W = canvas.clientWidth || window.gameSize?.().w || window.innerWidth;
+    H = canvas.clientHeight || window.gameSize?.().h || window.innerHeight;
     renderer.setSize(Math.max(1, Math.ceil(W / PIXEL)), Math.max(1, Math.ceil(H / PIXEL)), false);
     camera.aspect = W / H;
     camera.fov = W / H < 0.8 ? 56 : 44;

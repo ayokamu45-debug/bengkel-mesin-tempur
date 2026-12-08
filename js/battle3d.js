@@ -1158,7 +1158,7 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
     look.z += ((mode === 'fight' ? 1.4 : 0.3) - look.z) * 0.06;
     if (mode !== 'fight') orbitGoal = 0;
     orbitYaw += (orbitGoal - orbitYaw) * 0.18;
-    const d = baseDist * (mode === 'fight' ? 1.3 : 1), lk = look.clone(); // v2.7: pulled back so big auras + machines fit
+    const d = baseDist * (mode === 'fight' ? 1.05 : 1), lk = look.clone(); // v2.10: closer again (1.3 felt too far on phones)
     camera.position.copy(lk).addScaledVector(camTmp.copy(camDir).applyAxisAngle(UP, orbitYaw), d);
     if (shake > 0.004) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake *= 0.86; }
     camera.lookAt(lk);
@@ -1294,7 +1294,7 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
   const ray = new THREE.Raycaster();
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   function groundAt(e) {
-    const r = canvas.getBoundingClientRect();
+    const r = (window.gameRect || ((el) => el.getBoundingClientRect()))(canvas);
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
     const hit = new THREE.Vector3();
     return ray.ray.intersectPlane(plane, hit) ? hit : null;

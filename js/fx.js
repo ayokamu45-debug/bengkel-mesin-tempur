@@ -18,8 +18,9 @@ export function createFx() {
   let raf = 0;
 
   function size() {
-    cv.width = Math.ceil(innerWidth / S);
-    cv.height = Math.ceil(innerHeight / S);
+    const g = window.gameSize?.() || { w: innerWidth, h: innerHeight };
+    cv.width = Math.ceil(g.w / S);
+    cv.height = Math.ceil(g.h / S);
   }
   addEventListener('resize', size);
   size();
@@ -55,7 +56,8 @@ export function createFx() {
   return {
     // rank: tier rank, color: tier colour, label: banner text, at: {x,y} in CSS px
     rarity(rank, color, label, at, sub = '') {
-      const x = at?.x ?? innerWidth / 2, y = at?.y ?? innerHeight / 2;
+      const g = window.gameSize?.() || { w: innerWidth, h: innerHeight };
+      const x = at?.x ?? g.w / 2, y = at?.y ?? g.h / 2;
       const RAINBOW = ['#ff4d6a', '#ffa133', '#ffd34a', '#5bff9b', '#45c8ff', '#c27dff', '#ffffff'];
       if (rank >= 2) burst(x, y, [0, 0, 40, 90, 150, 240, 320, 420][rank], rank >= 7 ? RAINBOW : [color, '#ffffff', color, '#ffd34a']);
       if (rank >= 6) setTimeout(() => burst(x, y, 160, rank >= 7 ? RAINBOW : [color, '#ffffff']), 450);
@@ -69,7 +71,7 @@ export function createFx() {
       if (rank >= 4) {
         flash.style.setProperty('--c', color);
         replay(flash, 'on');
-        setPixelText(banner.firstElementChild, label, { scale: rank >= 5 ? 9 : 7, color, shadow: '#000000', maxWidth: innerWidth - 20 });
+        setPixelText(banner.firstElementChild, label, { scale: rank >= 5 ? 9 : 7, color, shadow: '#000000', maxWidth: (window.gameSize?.().w || innerWidth) - 20 });
         banner.querySelector('small').textContent = sub;
         replay(banner, 'on');
       }

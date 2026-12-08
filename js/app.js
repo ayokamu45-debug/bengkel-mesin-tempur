@@ -42,7 +42,7 @@ const blank = () => ({
   units: [], slots: Array(SLOTS).fill(null), unlocked: 1, showcase: null, draft: null,
   coin: START.coin, diamond: START.diamond, energy: ENERGY_MAX, energyAt: Date.now(),
   inv: [], invSeq: 0, stars: {}, starClaim: {}, pity: { part: 0, pilot: 0 }, daily: { day: '', wins: 0, refills: 0 },
-  seen: { intro: false, coach: false, misi: false }, sound: true, music: true, fast: false, auto: false, btSpeed: 1,
+  seen: { intro: false, coach: false, misi: false, tut: false }, sound: true, music: true, fast: false, auto: false, btSpeed: 1,
   inf: { best: 0, bestWave: 0, week: '', weekBest: 0, weekWave: 0, weekKills: 0, runs: 0 },
   avatar: null,
   train: { lv: 1, bays: [], at: Date.now(), carry: 0 }, feed: {},
@@ -52,6 +52,8 @@ let state = blank();
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));
   if (saved && Array.isArray(saved.units)) state = { ...blank(), ...saved, seen: { ...blank().seen, ...saved.seen } };
+  // v2.10: players who already won a mission skip the new guided tutorial
+  if (saved && saved.seen?.tut === undefined && Object.values(saved.stars || {}).some((n) => n > 0)) state.seen.tut = true;
 } catch { /* fresh start */ }
 // v0.9: ranks, stat points and accessory levels on existing machines
 for (const u of state.units) { u.rank ??= rankOfLv(u.lv || 1); u.sp ??= {}; u.accLv ??= {}; }
@@ -213,7 +215,53 @@ const IC = { coin: '<i class="ic coin"></i>', gem: '<i class="ic gem"></i>', bol
 const FACE = ['....yyyy....', '..yyyyyyyy..', '.yyyyyyyyyy.', '.dddddddddd.', '.dccddddccd.', '.dccssssccd.', '.ssssssssss.', '.ssmmmmmmss.', '.ssmssssmss.', '..ssssssss..', '...ssssss...', '....oooo....'];
 
 const px = (el, text, opts) => setPixelText(el, text, opts);
-const LAND = () => matchMedia('(orientation: landscape)').matches;
+// v2.10 forced landscape: a phone stuck in portrait (iPhone rotation lock; Safari has no orientation lock API)
+// can turn the whole game 90deg. Then body is rotated, the orientation media queries are rewritten and
+// pointer coordinates are mapped back into game space before any other listener sees them.
+const ORI = { forced: false };
+const realLand = () => matchMedia('(orientation: landscape)').matches;
+const LAND = () => ORI.forced || realLand();
+const gameW = () => (ORI.forced ? innerHeight : innerWidth), gameH = () => (ORI.forced ? innerWidth : innerHeight);
+function gameRect(el) {
+  const r = el.getBoundingClientRect();
+  if (!ORI.forced) return r;
+  const left = r.top, top = innerWidth - r.right;
+  return { left, top, width: r.height, height: r.width, right: left + r.height, bottom: top + r.width };
+}
+window.gameRect = gameRect;
+window.gameSize = () => ({ w: gameW(), h: gameH() });
+const mediaOrig = new Map();
+const flipMedia = (t) => t.split(',').map((q) => (/orientation:\s*portrait/.test(q) ? 'not all'
+  : q.replace(/(min|max)-(width|height)/g, (m, a, b) => `${a}-${b === 'width' ? 'height' : 'width'}`).replace(/\(orientation:\s*landscape\)/g, '(min-width: 0px)'))).join(', ');
+function rewriteMedia(on) {
+  const walk = (rules) => {
+    for (const r of rules) {
+      if (r.media && r.cssRules) {
+        if (!mediaOrig.has(r)) mediaOrig.set(r, r.media.mediaText);
+        r.media.mediaText = on ? flipMedia(mediaOrig.get(r)) : mediaOrig.get(r);
+      }
+      if (r.cssRules) walk(r.cssRules);
+    }
+  };
+  for (const sh of document.styleSheets) { try { walk(sh.cssRules); } catch { /* cross-origin sheet */ } }
+}
+function applyForced() {
+  const want = localStorage.getItem('bmt.rot') === '1' && !realLand();
+  if (want !== ORI.forced) { ORI.forced = want; document.body.classList.toggle('forced', want); rewriteMedia(want); }
+  const bs = document.body.style;
+  if (want) { bs.width = `${innerHeight}px`; bs.height = `${innerWidth}px`; document.documentElement.style.setProperty('--gh', `${innerWidth / 100}px`); }
+  else bs.width = bs.height = '';
+}
+for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click', 'dblclick']) {
+  addEventListener(t, (e) => {
+    if (!ORI.forced) return;
+    const x = e.clientY, y = innerWidth - e.clientX;
+    Object.defineProperty(e, 'clientX', { value: x, configurable: true });
+    Object.defineProperty(e, 'clientY', { value: y, configurable: true });
+  }, { capture: true });
+}
+addEventListener('resize', applyForced);
+applyForced();
 
 // ---------------------------------------------------------------- 3D hangar + fx
 let hangar = null;
@@ -221,7 +269,7 @@ try { hangar = createHangar($('#scene')); } catch (e) { console.warn('3D hangar 
 const fx = createFx();
 
 function focusOf(el) {
-  const r = el.getBoundingClientRect();
+  const r = gameRect(el);
   return { x: r.left + r.width / 2, y: r.top + r.height / 2, h: Math.max(80, r.height), w: Math.max(80, r.width) };
 }
 
@@ -1171,7 +1219,7 @@ async function spinOnce(quick) {
   sfx.land(t.rank);
   const wrap = $('.wheel-wrap');
   wrap.classList.remove('flash'); void wrap.offsetWidth; wrap.classList.add('flash');
-  const r = wrap.getBoundingClientRect();
+  const r = gameRect(wrap);
   fx.rarity(t.rank, t.color, `${t.label}!`, { x: r.left + r.width / 2, y: r.top + r.height / 2 }, `${w.title} · ${it.name.toUpperCase()}`);
   await sleep(state.fast || quick ? 250 : 450 + t.rank * 280);
   if (screen !== 'gacha' || state.draft !== d || d.ack !== stage) return;
@@ -1313,7 +1361,7 @@ function recolorSheet(u) {
     const after = sumU(u), t = TIER[it.tier];
     if (screen === 'card') renderCard(u.id); else showHomeUnit();
     sfx.land(t.rank);
-    fx.rarity(t.rank, t.color, `${t.label}!`, { x: innerWidth / 2, y: innerHeight / 2 }, `SKEMA CAT · ${it.name.toUpperCase()}`);
+    fx.rarity(t.rank, t.color, `${t.label}!`, { x: gameW() / 2, y: gameH() / 2 }, `SKEMA CAT · ${it.name.toUpperCase()}`);
     toast(after.grade === s.grade ? `CAT BARU: ${it.name.toUpperCase()}` : `CAT BARU: ${it.name.toUpperCase()} · GRADE ${s.grade} → ${after.grade}`);
   }));
 }
@@ -3427,7 +3475,7 @@ async function chestReveal(c, got) {
   drawChest(cv, c.key, true);
   stage.classList.add('opened');
   sfx.land(bt2.rank);
-  const r = stage.getBoundingClientRect();
+  const r = gameRect(stage);
   fx.rarity(bt2.rank, bt2.color, `${bt2.label}!`, { x: r.left + r.width / 2, y: r.top + r.height / 2 }, `${SLOT_TITLE[ITEM[best.id].slot]} · ${ITEM[best.id].name.toUpperCase()}`);
   await sleep(state.fast ? 200 : 500 + bt2.rank * 150);
   const grid = body.querySelector('.drop-grid');
@@ -3974,21 +4022,80 @@ function dialog(lines, done) {
   show();
 }
 
+// v2.10 guided tutorial: an arrow + ring on the one thing to tap next, with a short instruction bubble.
+// Steps are read from the live game state (first match wins), so it follows the player wherever they are
+// until the first mission is won; then a closing dialog explains what the game is about.
+const vis = (el) => { if (!el || el.disabled) return false; const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && !el.closest('[hidden]'); };
+const sheetOpen = () => !$('#sheet').hidden;
+const GUIDE = [
+  { k: '1/6 · RAKIT', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet .lk-opt'), text: 'Pilih <b>RAKIT BIASA</b>. Mesin pertama <b>GRATIS</b>.' },
+  { k: '1/6 · RAKIT', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet [data-ok]'), text: 'Nama udah ada. Tap tombol ini buat mulai ngerakit!' },
+  { k: '1/6 · KASIH NAMA', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet .name-in'), text: 'Ketik nama mesinmu di sini, atau tap <b>ACAK NAMA</b>.' },
+  { k: '2/6 · PUTAR RODA', when: () => screen === 'gacha' && !state.units.length && !sheetOpen(), el: () => $('#g-spin'), text: `Tap terus tombol ini. Tiap roda = <b>1 part</b>, ${WHEELS.length} roda = mesin jadi. Warna makin langka = makin sakti!` },
+  { k: '1/6 · RAKIT', when: () => !state.units.length && !state.draft && !sheetOpen(), el: () => $('.dock .dock-main'), text: 'Tap <b>RAKIT</b> buat bikin mesin tempur pertamamu.' },
+  { k: '1/6 · RAKIT', when: () => !state.units.length && state.draft && screen !== 'gacha' && !sheetOpen(), el: () => $('.dock .dock-main'), text: 'Rakitanmu belum selesai. Tap <b>RAKIT</b> buat lanjut muter roda.' },
+  { k: '3/6 · OPERASI', when: () => state.units.length && !['misi', 'tempur', 'gacha'].includes(screen) && !sheetOpen(), el: () => $('.dock [data-go="misi"]'), text: 'Mesin jadi! Tap <b>OPERASI</b> buat kirim mesinmu ke misi.' },
+  { k: '3/6 · PILIH MISI', when: () => screen === 'misi' && !sheetOpen(), el: () => $$('.mi-row').find((b) => !b.disabled), text: 'Pilih <b>misi pertama</b>. Menang misi = dapet koin, diamond dan part.' },
+  { k: '3/6 · MULAI', when: () => sheetOpen(), el: () => $('#sheet [data-start]'), text: 'Tap <b>MULAI MISI</b>. Misi makan energi ⚡ yang ngisi sendiri tiap waktu.' },
+  { k: 'HADIAH', when: () => sheetOpen() && screen === 'tempur', el: () => $('#sheet [data-rw-spin]'), text: 'MENANG! Tiap <b>bintang</b> = 1 putaran <b>RODA HADIAH</b>. Tap buat muter.' },
+  { k: 'HADIAH', when: () => sheetOpen() && screen === 'tempur', el: () => $('#sheet [data-back]'), text: 'Hadiah udah masuk. Tap <b>KE MISI</b> buat lanjut.' },
+  { k: '4/6 · CARA TEMPUR', when: () => sheetOpen() && screen === 'tempur', el: () => $('#sheet [data-ok]'), text: 'Baca bentar cara tempurnya, terus tap <b>SIAP</b>.' },
+  { k: '4/6 · PILIH JALUR', when: () => screen === 'tempur', el: () => $('#bt-fork .fk-pk'), text: 'Tiap babak pilih <b>jalur</b>. Liat hadiah dan kekuatan musuhnya, terus tap salah satu.' },
+  { k: '5/6 · ATUR POSISI', when: () => screen === 'tempur', el: () => $('#bp-go'), text: 'Geser mesin di petak biru kalau mau (tank di depan). Terus tap <b>MULAI TEMPUR</b>.' },
+  { k: '6/6 · TEMPUR', when: () => screen === 'tempur' && bt?.b && !bt.b.over && (bt.b.t || 0) < 8, el: () => $('#bt-units > *'), text: 'Mesin nyerang sendiri. Tap <b>kartu mesin</b> pas skill SIAP biar lebih sakit, tekan <b>OVERDRIVE</b> pas penuh!' },
+];
+let guideStep = null;
+function guideTick() {
+  const g = $('#guide');
+  const on = state.seen.intro && !state.seen.tut && $('#dialog').hidden && $('#login').hidden && $('#loading').hidden;
+  let step = null, el = null;
+  if (on) for (const s of GUIDE) { if (!s.when()) continue; const e = s.el(); if (vis(e)) { step = s; el = e; break; } }
+  if (!step) { g.hidden = true; guideStep = null; return; }
+  g.hidden = false;
+  if (guideStep !== step) { guideStep = step; el.scrollIntoView?.({ block: 'nearest' }); g.querySelector('small').textContent = `TUTORIAL ${step.k}`; g.querySelector('p').innerHTML = step.text; g.classList.remove('pop'); void g.offsetWidth; g.classList.add('pop'); }
+  const r = gameRect(el), W = gameW(), H = gameH(), pad = 5;
+  const ring = g.querySelector('.gd-ring'), arrow = g.querySelector('.gd-arrow'), tip = g.querySelector('.gd-tip');
+  Object.assign(ring.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
+  const tw = tip.offsetWidth, th = tip.offsetHeight, cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+  let side = r.right < W * 0.18 ? 'right' : cy > H * 0.5 ? 'up' : 'down';
+  if (side === 'up' && r.top - th - 34 < 4) side = r.left > W / 2 ? 'left' : 'right';
+  let ax, ay, tx, ty;
+  if (side === 'right') { ax = r.right + 8; ay = cy - 14; tx = ax + 34; ty = cy - th / 2; }
+  else if (side === 'left') { ax = r.left - 36; ay = cy - 14; tx = ax - tw - 4; ty = cy - th / 2; }
+  else if (side === 'up') { ax = cx - 14; ay = r.top - 36; tx = cx - tw / 2; ty = ay - th - 2; }
+  else { ax = cx - 14; ay = r.bottom + 8; tx = cx - tw / 2; ty = ay + 32; }
+  g.dataset.side = side;
+  Object.assign(arrow.style, { left: `${ax}px`, top: `${ay}px` });
+  Object.assign(tip.style, { left: `${Math.max(6, Math.min(W - tw - 6, tx))}px`, top: `${Math.max(6, Math.min(H - th - 6, ty))}px` });
+}
+setInterval(guideTick, 200);
+// first mission won: say what the whole game is about, then the tutorial is over
+function guideOutro() {
+  if (state.seen.tut || !clearedCount() || !$('#dialog').hidden || sheetOpen() || !['hangar', 'misi'].includes(screen)) return;
+  state.seen.tut = true; save();
+  dialog([
+    'MANTAP, Komandan! Misi pertama beres. Sekarang gw jelasin <b>tujuan</b> lu di sini.',
+    '<b>TUJUAN UTAMA:</b> menangin semua misi <b>KAMPANYE</b> (tiap bab makin susah) dan jadi komandan paling kuat di <b>LEADERBOARD</b>.',
+    'Caranya: <b>RAKIT</b> lebih banyak mesin (skuad maks 5), <b>naikin level</b> lewat misi, dan pasang <b>part/aksesoris</b> dari GUDANG & TOKO biar POWER naik.',
+    'Kejar <b>GRADE</b> tinggi: SSS → EX → EX+ → GOD. Part makin langka (UNREAL, UNBOUND) = grade makin gede.',
+    'Tiap hari: beresin <b>OPS HARIAN</b> (diamond), keroyok <b>WORLD BOSS</b> bareng pemain lain, dan pecahin rekor di <b>INFINITE</b>. Gas!',
+  ]);
+}
+setInterval(guideOutro, 700);
 function updateCoach() {
-  const want = state.seen.intro && !state.seen.coach && !state.units.length && !state.draft && screen !== 'gacha';
-  $('#coach').hidden = !want;
-  document.body.classList.toggle('coaching', want);
-  $('.dock-main').classList.toggle('pulse', want);
-  $('.dock [data-go="misi"]').classList.toggle('hint', state.units.length > 0 && !state.seen.misi && screen !== 'misi');
+  // v2.10: the old "MULAI DI SINI" bubble is replaced by the guided tutorial (guideTick)
+  $('#coach').hidden = true;
+  document.body.classList.remove('coaching');
+  $('.dock-main').classList.toggle('pulse', !state.seen.tut && !state.units.length && screen !== 'gacha');
+  $('.dock [data-go="misi"]').classList.remove('hint');
 }
 
 function intro() {
   dialog([
-    'Komandan! <b>Perang Dunia III</b> sudah pecah, dan Bay 02 masih kosong. Kita butuh mecha, cepat.',
-    `Mesin dirakit lewat <b>${WHEELS.length} roda</b>: CLASS (mecha, landship, hovercraft, pesawat, kapal, carrier), FAKSI, ROLE, lalu LEGS, BODY, CORE, TURRET, lengan, sampai pilot. Namanya kamu yang kasih.`,
-    'Ada <b>8 rarity</b>: makin kecil dan gelap irisannya, makin langka. Paling sakti: <b>UNREAL</b> dan <b>UNBOUND</b>.',
-    'Habis itu kirim mechamu ke <b>MISI</b>: pilih skill tiap giliran, kumpulkan bintang, koin dan diamond.',
-    'Tekan <b>RAKIT</b> di bawah buat merakit mecha pertamamu. Semoga hoki!',
+    'Komandan! <b>Perang Dunia III</b> udah pecah dan bengkel kita masih kosong. Kita butuh mesin tempur, cepat!',
+    '<b>Intinya game ini:</b> lu <b>RAKIT</b> mesin tempur dari part acak, terus kirim ke <b>MISI</b> buat perang. Menang = dapet koin, diamond dan part buat bikin mesin makin kuat.',
+    `Mesin dirakit dengan muter <b>${WHEELS.length} roda</b>: jenis mesin, faksi, role, kaki, badan, senjata sampai pilot. Makin langka hasilnya, makin sakti mesinnya.`,
+    'Tenang, gw <b>tunjukin pakai panah</b> apa yang harus lu tap. Ikutin aja sampe misi pertama menang!',
   ], () => { state.seen.intro = true; save(); updateCoach(); });
 }
 
@@ -4039,7 +4146,7 @@ function dockCenter(el, smooth) {
 }
 // landscape UI is designed at 844x390 (phone on its side); bigger screens scale the whole UI up like a console game
 function uiZoom() {
-  const z = LAND() ? Math.max(0.8, Math.min(2.2, innerHeight / 390, innerWidth / 844)) : 1;
+  const z = LAND() ? Math.max(0.6, Math.min(2.2, gameH() / 390, gameW() / 844)) : 1;
   document.documentElement.style.setProperty('--uiz', z.toFixed(3));
 }
 addEventListener('resize', uiZoom);
@@ -4047,6 +4154,7 @@ uiZoom();
 // landscape only: try to lock the screen on the first tap (works in fullscreen / installed app; elsewhere the rotate overlay covers portrait)
 addEventListener('pointerdown', () => window.screen.orientation?.lock?.('landscape').catch(() => {}), { once: true });
 matchMedia('(orientation: landscape)').addEventListener('change', () => { requestAnimationFrame(() => dispatchEvent(new Event('resize'))); });
+$('#rot-go').onclick = () => { localStorage.setItem('bmt.rot', '1'); applyForced(); dispatchEvent(new Event('resize')); };
 go('hangar');
 tintIcons();
 requestAnimationFrame(() => dockCenter($('.dock .dock-main'), false));

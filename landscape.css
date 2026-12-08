@@ -1,7 +1,7 @@
 /* =================== LANDSCAPE: nav on the left, wide app area =================== */
 /* Portrait keeps the original layout from style.css; everything here only applies when the screen is wider than tall. */
 @media (orientation: landscape) {
-  :root { --nav-w: 74px; --top-h: 44px; --safe-l: env(safe-area-inset-left, 0px); }
+  :root { --nav-w: 74px; --top-h: 44px; --safe-l: env(safe-area-inset-left, 0px); --safe-r: env(safe-area-inset-right, 0px); }
   /* whole UI scales with the screen (--uiz set in app.js); the 3D scene and fx stay full-res */
   .topbar, .dock, #app, .chat-fab, .clean-bar, .aura-lab, .sheet, .dialog, .toast, .loading, .login, .coach { zoom: var(--uiz, 1); }
 
@@ -18,8 +18,8 @@
   .dock .dock-donate { font-size: 8px; }
   .dock .dock-donate span { line-height: 1.1; }
 
-  .topbar { left: calc(var(--nav-w) + var(--safe-l)); right: 0; max-width: none; margin: 0; padding: 6px 12px 0; }
-  #app { inset: var(--top-h) 0 var(--safe-b) calc(var(--nav-w) + var(--safe-l)); max-width: none; margin: 0; border: 0 !important; }
+  .topbar { left: calc(var(--nav-w) + var(--safe-l)); right: var(--safe-r); max-width: none; margin: 0; padding: 6px 12px 0; }
+  #app { inset: var(--top-h) var(--safe-r) var(--safe-b) calc(var(--nav-w) + var(--safe-l)); max-width: none; margin: 0; border: 0 !important; }
   body[data-screen="tempur"] #app { inset: 0; }
   .screen { padding: 8px 12px 10px; }
   .chat-fab { left: 8px; top: 8px; }
@@ -163,6 +163,20 @@
   [data-screen="gacha"] .g-actions { grid-area: act; margin: 0; display: flex; gap: 5px; }
   [data-screen="gacha"] .g-actions .btn-skip { flex: 0 0 58px !important; font-size: 11px; padding: 6px 2px; }
   [data-screen="gacha"] .g-actions .btn-big { flex: 1; font-size: 13px; padding: 10px 6px; min-height: 52px; }
+  /* v2.10 roomier RAKIT: bigger wheel, no clipped side labels, 2-column part list with readable text */
+  [data-screen="gacha"].screen.active { grid-template-columns: 262px minmax(0, 1fr) 272px; }
+  [data-screen="gacha"] .strip { grid-template-columns: 1fr; margin: 0 0 4px; }
+  [data-screen="gacha"] .strip-side { display: none; }
+  [data-screen="gacha"] .strip-main { min-width: 0; }
+  [data-screen="gacha"] .wheel-wrap { margin-top: 10px; align-self: center; }
+  [data-screen="gacha"] #wheel { width: 236px; height: 236px; }
+  /* the wheel already shows the part name + spin count: the roll box only took room from the part list */
+  [data-screen="gacha"] .roll-head { display: none; }
+  [data-screen="gacha"] .g-pity > small { display: none; }
+  [data-screen="gacha"] .g-picks { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+  [data-screen="gacha"] .gp { padding: 3px 6px; }
+  [data-screen="gacha"] .gp small { font-size: 9px; }
+  [data-screen="gacha"] .gp b { font-size: 12px; }
   .btn-auto.on { background: #3a1418; color: #ff8a8a; box-shadow: inset -3px -3px 0 #22090c, inset 3px 3px 0 #6a2a30; }
 }
 
@@ -189,6 +203,9 @@
   .sheet { align-items: center; padding: 10px 12px calc(10px + var(--safe-b)) calc(var(--nav-w) + var(--safe-l) + 12px); }
   body[data-screen="tempur"] .sheet { padding-left: 12px; }
   .sheet-box { max-width: 640px; }
+  /* v2.10: the main buttons of every sheet stay on screen on short phones */
+  .sheet-body:has(> .actions:last-child) { padding-bottom: 0; }
+  .sheet-body > .actions:last-child { position: sticky; bottom: 0; z-index: 3; margin: 8px -12px 0; padding: 8px 12px 10px; background: var(--panel-solid); border-top: 2px solid #1d2833; }
   .sheet-body:has(> .brief-art) { display: grid; grid-template-columns: 260px minmax(0, 1fr); column-gap: 12px; align-items: start; }
   .sheet-body:has(> .brief-art) > * { grid-column: 2; }
   .sheet-body:has(> .brief-art) > .brief-art { grid-column: 1; grid-row: 1 / span 6; margin: 0; position: sticky; top: 0; }
@@ -219,7 +236,24 @@
   .rotate-phone { width: 46px; height: 78px; border: 4px solid var(--cyan); border-radius: 8px; position: relative; box-shadow: 0 0 14px #45e3ff55; animation: rotPhone 2s steps(8) infinite; }
   .rotate-phone::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 10px; height: 4px; margin-left: -5px; background: var(--cyan); }
   @keyframes rotPhone { 0%, 30% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+  .rot-go { display: grid; gap: 3px; margin-top: 8px; padding: 12px 18px; font-size: 14px; }
+  .rot-go small { font-size: 10px; color: #3a2a08; letter-spacing: 0.04em; max-width: none; }
+  .rotate .rot-tip { font-size: 10px; max-width: 280px; }
+  .rotate .rot-tip b { font-size: inherit; letter-spacing: 0; color: var(--ink); }
 }
+/* v2.10 forced landscape: phone stuck in portrait (iPhone rotation lock) -> the whole game is turned 90deg.
+   app.js sizes body to the swapped viewport and rewrites the orientation media queries. */
+body.forced { position: fixed; top: 0; left: 0; transform-origin: 0 0; transform: rotate(90deg) translateY(-100%); }
+body.forced #scene { width: 100%; height: 100%; }
+/* turned 90deg: the portrait notch (top) sits on the game's left, the home bar (bottom) on its right */
+body.forced { --safe-l: env(safe-area-inset-top, 0px); --safe-r: env(safe-area-inset-bottom, 0px); --safe-b: 0px; }
+body.forced .toast { max-width: calc(var(--gh) * 92); }
+body.forced .video video { max-height: calc(var(--gh) * 58); }
+body.forced .ch-art { max-height: calc(var(--gh) * 30); }
+body.forced .drop-grid { max-height: calc(var(--gh) * 44); }
+body.forced .lb, body.forced .fq-thread { max-height: calc(var(--gh) * 52); }
+body.forced .chat { height: calc(var(--gh) * 46); }
+body.forced .card-gap { min-height: calc(var(--gh) * 26); }
 
 .g-picks { display: none; }
 
@@ -254,6 +288,15 @@
   /* TOKO: featured chest banner on the left, chest picker + energy/gudang on the right */
   [data-screen="toko"].screen.active { overflow-y: auto; }
   [data-screen="toko"] .shop { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) 250px; align-items: stretch; }
+  /* v2.10: everything fits without scrolling: chest + pity + buy on the right, text + odds (2 columns) on the left */
+  [data-screen="toko"] .sh-feat { grid-template-rows: auto auto 1fr auto auto; grid-template-areas: 'h st' 'p st' 'o st' 'o pi' 'o b'; gap: 6px 12px; padding: 10px 12px; min-height: 0; }
+  [data-screen="toko"] .sh-feat > p { font-size: 11px; line-height: 1.4; }
+  [data-screen="toko"] .sh-stage { min-height: 0; overflow: hidden; }
+  [data-screen="toko"] .sh-stage .chest-big-ico { height: 110px; width: auto; max-width: 90%; }
+  [data-screen="toko"] .sh-odds { gap: 4px; }
+  [data-screen="toko"] .sh-legend { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; }
+  [data-screen="toko"] .sh-pity { align-self: end; }
+  [data-screen="toko"] .sh-buy .u-act { padding: 7px 8px; }
 }
 @media (orientation: landscape) {
   [data-screen="misi"] .ch-art { flex: 1; min-height: 0; max-height: none; aspect-ratio: auto; height: 100%; object-fit: cover; }
@@ -646,7 +689,28 @@
 .rs-got span { font-size: 9.5px; font-weight: 800; padding: 3px 6px; border: 1px solid var(--c); color: var(--c); background: #080c11; }
 @media (orientation: landscape) {
   .sheet-box:has(.rs-wheel) { max-width: 760px; }
-  .rs-wrap:has(.rs-wheel) { grid-template-columns: minmax(0, 1fr) 360px; align-items: start; }
+  .rs-wrap:has(.rs-wheel) { grid-template-columns: minmax(0, 1fr) 300px; align-items: start; }
+  /* v2.10 result sheet fits a phone without hunting for the buttons: title + stars on one row,
+     rewards in two columns, smaller prize wheel, actions stuck to the bottom */
+  .sheet-body:has(> .rs-wrap) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; padding: 8px 12px 0; }
+  .sheet-body:has(> .rs-wrap) > :not(.result):not(.rs-stars) { grid-column: 1 / -1; }
+  .sheet-body:has(> .rs-wrap) > .result { margin: 0; }
+  .sheet-body:has(> .rs-wrap) > .result canvas { height: 30px; width: auto; }
+  .sheet-body:has(> .rs-wrap) > .rs-stars { margin: 0; justify-content: flex-end; }
+  .sheet-body:has(> .rs-wrap) > .rs-stars span { width: 92px; padding: 3px 4px; }
+  .sheet-body:has(> .rs-wrap) > .rs-stars span b { font-size: 15px; }
+  .sheet-body:has(> .rs-wrap) > p { margin: 0; text-align: left !important; font-size: 11px; }
+  .sheet-body:has(> .rs-wrap) .rs-wrap { margin-top: 8px; gap: 8px; }
+  .sheet-body:has(> .rs-wrap) .loot { grid-template-columns: 1fr 1fr; gap: 3px; margin: 0; }
+  .sheet-body:has(> .rs-wrap) .loot div { padding: 4px 7px; font-size: 10.5px; gap: 4px; min-width: 0; }
+  .sheet-body:has(> .rs-wrap) .loot div span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .sheet-body:has(> .rs-wrap) .mvp { margin: 6px 0 0; padding: 6px; }
+  .sheet-body:has(> .rs-wrap) .rs-wheel { gap: 8px; padding: 6px; }
+  .sheet-body:has(> .rs-wrap) .rs-wbox { width: 130px; height: 130px; }
+  .sheet-body:has(> .rs-wrap) .rs-wbox canvas { width: 130px !important; height: 130px !important; }
+  .sheet-body:has(> .rs-wrap) .rs-side .btn { padding: 8px 6px; }
+  .sheet-body:has(> .rs-wrap) > .actions { position: sticky; bottom: 0; z-index: 3; margin: 6px -12px 0; padding: 6px 12px 8px; background: var(--panel-solid); border-top: 2px solid #1d2833; }
+  .sheet-body:has(> .rs-wrap) > .actions .btn { padding: 9px 8px; }
 }
 body[data-screen="tempur"]:has([data-mode="fork"]) .chat-fab { display: none; }
 
@@ -699,3 +763,23 @@ button.lk-opt:hover { border-color: #4fa8ff; }
 .lk-ticket small { color: var(--c); }
 .lk-ticket b { color: #fff; text-shadow: 0 0 10px var(--c); }
 .lk-pay .u-act { font-size: 11px; }
+
+/* v2.10 guided tutorial: pulsing ring on the target, a bouncing arrow and an instruction bubble (positioned by guideTick) */
+.guide { position: fixed; inset: 0; z-index: 19; pointer-events: none; }
+.guide[hidden] { display: none; }
+.gd-ring { position: absolute; border: 3px solid #ffd34a; box-shadow: 0 0 0 2000px #05080b55, 0 0 14px #ffd34a; animation: gdRing 1s ease-in-out infinite; transition: left 0.15s, top 0.15s, width 0.15s, height 0.15s; }
+.gd-arrow { position: absolute; width: 28px; height: 28px; background: #ffd34a; filter: drop-shadow(2px 2px 0 #000); clip-path: polygon(50% 100%, 0 45%, 30% 45%, 30% 0, 70% 0, 70% 45%, 100% 45%); animation: gdBounceDown 0.7s ease-in-out infinite; }
+.guide[data-side="up"] .gd-arrow { animation-name: gdBounceDown; }
+.guide[data-side="down"] .gd-arrow { transform: rotate(180deg); animation-name: gdBounceUp; }
+.guide[data-side="right"] .gd-arrow { transform: rotate(90deg); animation-name: gdBounceLeft; }
+.guide[data-side="left"] .gd-arrow { transform: rotate(-90deg); animation-name: gdBounceRight; }
+.gd-tip { position: absolute; width: max-content; max-width: min(300px, 70vw); padding: 7px 10px; background: #0b1016f2; border: 2px solid #ffd34a; clip-path: var(--notch); box-shadow: 0 0 16px #ffd34a55; font-size: calc(12px * var(--uiz, 1)); }
+.gd-tip small { display: block; font-size: 0.75em; font-weight: 900; letter-spacing: 0.1em; color: #ffd34a; margin-bottom: 2px; }
+.gd-tip p { margin: 0; line-height: 1.4; color: var(--ink); }
+.gd-tip p b { color: #ffd34a; }
+.guide.pop .gd-tip { animation: enter 0.25s steps(4); }
+@keyframes gdRing { 50% { border-color: #fff; box-shadow: 0 0 0 2000px #05080b55, 0 0 22px #ffd34a; } }
+@keyframes gdBounceDown { 50% { translate: 0 6px; } }
+@keyframes gdBounceUp { 50% { translate: 0 -6px; } }
+@keyframes gdBounceLeft { 50% { translate: -6px 0; } }
+@keyframes gdBounceRight { 50% { translate: 6px 0; } }
