@@ -404,6 +404,8 @@ export const infReward = (score, wave) => ({ coin: Math.round(score / 80), exp: 
 // v1.3: every 10th wave cleared pays a milestone (n = 1 for wave 10, 2 for wave 20...).
 // Coins, EXP and a part every run; the diamonds only once per milestone per week (no farming).
 export const INF_STEP = 10;
+// v2.9: +5 diamond for every 5 waves cleared, every run (on top of the weekly milestone diamonds)
+export const INF_GEM_EVERY = 5, INF_GEM = 5;
 // weekly leaderboard prizes, by final rank (claimed in-game the week after)
 export const LB_REWARDS = [
   { from: 1, to: 1, diamond: 600, perk: 'EPISODE SPESIAL: mesin lu dibikinin video' },

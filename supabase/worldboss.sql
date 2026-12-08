@@ -42,6 +42,8 @@ language sql stable security definer set search_path = public as $$
     'max', boss_max(),
     'dmg', coalesce((select sum(dmg) from per), 0),
     'mine', coalesce((select dmg from per where user_id = auth.uid()), 0),
+    'players', (select count(*) from per),
+    'rank', (select count(*) + 1 from per where dmg > (select dmg from per where user_id = auth.uid())),
     'top', coalesce((select json_agg(t) from (
       select per.user_id, p.name, p.avatar, per.dmg from per join profiles p on p.id = per.user_id
       order by per.dmg desc limit 10) t), '[]'::json)
@@ -49,7 +51,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 grant execute on function public.boss_state() to anon, authenticated;
 
--- One attack. Rejects numbers the game cannot produce (about 50 damage per squad power per fight;
+-- One attack. Rejects numbers the game cannot produce (about 160 damage per squad power per fight;
 -- the cap leaves room for cards and lucky crits) and a 4th attack on the same day.
 create or replace function public.boss_hit(p_dmg bigint, p_power int) returns json
 language plpgsql security definer set search_path = public as $$
@@ -61,7 +63,7 @@ begin
   if uid is null then raise exception 'not signed in'; end if;
   if not exists (select 1 from profiles where id = uid and not banned) then raise exception 'no profile or banned'; end if;
   if p_power < 1 or p_power > 200000 or p_dmg < 0 then raise exception 'bad numbers'; end if;
-  if p_dmg > p_power::bigint * 150 + 20000 then raise exception 'damage rejected'; end if;
+  if p_dmg > p_power::bigint * 400 + 50000 then raise exception 'damage rejected'; end if;
   select count(*) into today_n from boss_hits
     where user_id = uid and (created_at at time zone 'Asia/Jakarta')::date = (now() at time zone 'Asia/Jakarta')::date;
   if today_n >= 3 then raise exception 'tiket habis'; end if;

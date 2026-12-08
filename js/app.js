@@ -10,7 +10,7 @@ import {
   GOAL, FOES, CHAPTERS, STAR_GOALS, KIND_INFO, MISSIONS, missionsOf,
   rollWeighted, STAR_FAST, ACTS, ROUTE, routePicks, actFight, PRIZE, roleOf, BOARD, ROLES, SYNERGY, synergyOf, CARDS, drawCards, skillCost,
   TRAIN, trainRate, trainCost, trainBays, FEED, feedOfCh, feedDrop,
-  ARMS, FAM, waterCols, CARD_TIERS, CARD_ODDS, SWEEP_STARS, SWEEP_MAX, INF, infWave, infPower, infReward, weekId, INF_STEP, infMilestone, LB_REWARDS, lbPrize,
+  ARMS, FAM, waterCols, CARD_TIERS, CARD_ODDS, SWEEP_STARS, SWEEP_MAX, INF, infWave, infPower, infReward, weekId, INF_STEP, INF_GEM_EVERY, INF_GEM, infMilestone, LB_REWARDS, lbPrize,
 } from './rules.js';
 import { createBattle, combatStats, odReady, OD_MAX, defaultPlace, requestUlti, timeLeft, timeLimit, CP_MAX, SUPPORT, TACTICS, applyTactic, requestRole, requestSupport } from './combat.js';
 import { drawIllustration, lookOf } from './battle.js';
@@ -2194,7 +2194,7 @@ function renderInfScreen() {
       <li><b>POIN</b>: musuh hancur (makin dalam makin gede) + bonus tiap gelombang selesai.</li>
       <li>Waktu tiap gelombang 75 detik. Kehabisan waktu = run selesai.</li>
       <li>Hadiah: koin dari poin + EXP buat skuad. Skor terbaik minggu ini masuk <b>LEADERBOARD</b>.</li>
-      <li><b>Tiap ${INF_STEP} gelombang</b>: koin (150 × ke-n), EXP (100 × ke-n per mesin) dan 1 part (part bagus tiap 30 gelombang). <b>+10 diamond</b> per hadiah, sekali seminggu.</li></ul></details>`;
+      <li><b>Tiap ${INF_STEP} gelombang</b>: koin (150 × ke-n), EXP (100 × ke-n per mesin) dan 1 part (part bagus tiap 30 gelombang). <b>+${infMilestone(1).diamond} diamond</b> per hadiah, sekali seminggu.</li><li><b>Tiap ${INF_GEM_EVERY} gelombang</b>: +${INF_GEM} diamond, tiap run.</li></ul></details>`;
   pxIn(box);
   const bs = box.querySelector('[data-istart]');
   if (bs) bs.onclick = () => { sfx.click(); startInfinite(); };
@@ -2266,8 +2266,9 @@ function finishInfinite(run, b) {
     msLines.push(`<div class="drop" style="--c:${TC(it.tier)}"><span>GEL ${n * INF_STEP} · PART ${it.short} · ${TIER[it.tier].label}${sold ? ' (GUDANG PENUH, DIJUAL)' : ''}</span><b>${SLOT_TITLE[it.slot]}</b></div>`);
   }
   if (msN > (I.weekMs || 0)) I.weekMs = msN;
+  const waveGem = Math.floor(wave / INF_GEM_EVERY) * INF_GEM;
   state.coin += R.coin + msCoin;
-  state.diamond += msDia;
+  state.diamond += msDia + waveGem;
   const units = run.units.map((u) => unitById(u.id)).filter(Boolean);
   const gain = R.exp + msExp;
   const lines = units.map((u) => {
@@ -2284,6 +2285,7 @@ function finishInfinite(run, b) {
       <div><span>REKOR MINGGU INI</span><b>${I.weekBest}</b></div>
       <div><span>REKOR SEPANJANG MASA</span><b>${I.best}</b></div>
       <div><span>KOIN DARI POIN</span><b>${IC.coin}+${R.coin}</b></div>
+      <div><span>BONUS ${INF_GEM} DIAMOND TIAP ${INF_GEM_EVERY} GELOMBANG</span><b>${waveGem ? `${IC.gem}+${waveGem}` : `${INF_GEM_EVERY - wave} gel lagi`}</b></div>
       ${msN ? `<div class="inf-ms-h"><span>HADIAH ${msN}x KELIPATAN ${INF_STEP} GELOMBANG</span><b>${IC.coin}+${msCoin}${msDia ? ` · ${IC.gem}+${msDia}` : ''}</b></div>${msLines.join('')}` : `<div><span>HADIAH GELOMBANG ${INF_STEP}</span><b>${INF_STEP - wave} gel lagi</b></div>`}
       ${lines.join('')}
     </div>
@@ -2830,7 +2832,7 @@ function renderBattle() {
   } else if (run.inf) {
     const obj = b.foes.find((f) => (f.obj || f.boss) && (f.alive || b.wave === b.waveN));
     const cleared = b.wave - 1;
-    if (cleared >= INF_STEP && cleared % INF_STEP === 0 && run.msShown !== cleared) { run.msShown = cleared; toast(`GELOMBANG ${cleared} TEMBUS! HADIAH KEKUMPUL`); sfx.coin(); }
+    if (cleared >= INF_GEM_EVERY && cleared % INF_GEM_EVERY === 0 && run.msShown !== cleared) { run.msShown = cleared; toast(`GELOMBANG ${cleared} TEMBUS! +${INF_GEM} DIAMOND${cleared % INF_STEP === 0 ? ' · HADIAH KEKUMPUL' : ''}`); sfx.coin(); }
     // progress bar: the 10 waves up to the next reward, the current one filling as its enemies fall
     const alive = b.foes.filter((f) => f.alive && !f.summon).length;
     if (run.barWave !== b.wave) { run.barWave = b.wave; run.barTotal = Math.max(1, alive); }
@@ -3028,26 +3030,51 @@ function renderBoss() {
   const B = bossMe(), C = bossCache, has = squadUnits().length > 0, tk = bossTickets();
   const left = C ? Math.max(0, C.max - C.dmg) : null;
   const box = $('#boss-screen');
+  const off = !onlineReady() || bossErr;
+  const pct = C ? (left / C.max) * 100 : 100;
+  const mine = C?.mine || 0, share = C && C.dmg ? (mine / C.dmg) * 100 : 0;
+  const top = C?.top || [], meIn = top.some((r) => r.user_id === myId());
+  const nextT = BOSS_TIERS.findIndex((t) => B.dmg < t.dmg);
+  const row = (r, k) => `<div class="wb-row ${r.user_id === myId() ? 'me' : ''}"><i>${k + 1}</i>${avaHtml(r.name, r.avatar, 'lb-ava')}<b>${escH(r.name)}</b><em>${fmtBig(r.dmg)}</em><span class="wb-rbar"><u style="width:${top[0]?.dmg ? Math.max(3, (r.dmg / top[0].dmg) * 100).toFixed(1) : 0}%"></u></span></div>`;
+  const pod = (r, k) => r ? `<div class="wb-pod p${k + 1} ${r.user_id === myId() ? 'me' : ''}"><small>#${k + 1}</small>${avaHtml(r.name, r.avatar, 'wb-pava')}<b>${escH(r.name)}</b><em>${fmtBig(r.dmg)}</em><span>${IC.gem}${bossTopGem(k + 1)}</span></div>`
+    : `<div class="wb-pod p${k + 1} empty"><small>#${k + 1}</small><b>KOSONG</b><span>${IC.gem}${bossTopGem(k + 1)}</span></div>`;
+  const board = off ? '<p class="wb-empty">Papan global lagi offline.</p>' : !C ? '<p class="wb-empty">MEMUAT...</p>'
+    : `${top.length ? `<div class="wb-podium">${pod(top[1], 1)}${pod(top[0], 0)}${pod(top[2], 2)}</div>` : ''}
+      <div class="wb-list">${top.slice(3).map((r, k) => row(r, k + 3)).join('') || (top.length ? '' : '<div class="wb-empty"><b>PAPAN MASIH KOSONG</b>Belum ada yang nyerang minggu ini.<br>Serang duluan, ambil posisi #1!</div>')}</div>
+      ${!meIn ? `<div class="wb-row me pin"><i>${mine && C.rank ? `#${C.rank}` : '-'}</i>${avaHtml(cachedProfile()?.name || 'KAMU', myAvatar(), 'lb-ava')}<b>KAMU</b><em>${mine ? fmtBig(mine) : 'BELUM TERCATAT'}</em></div>` : ''}`;
+  const lastT = BOSS_TIERS[BOSS_TIERS.length - 1].dmg;
   box.innerHTML = `<section class="panel wb-hero"><canvas class="wb-art px"></canvas>
       <div class="wb-hd"><span class="ev-k"><i class="live">LIVE</i> WORLD BOSS · ${weekId()}</span><div data-t></div>
-        <small>Semua komandan ngeroyok satu boss. HP-nya dibagi rame-rame, reset tiap Senin 00:00 WIB.</small></div>
-      <div class="wb-hp"><span class="ev-bar"><i style="width:${C ? ((left / C.max) * 100).toFixed(1) : 100}%"></i></span>
-        <b>${C ? `HP ${fmtBig(left)} / ${fmtBig(C.max)}` : bossErr || !onlineReady() ? 'HP GLOBAL LAGI OFFLINE · DAMAGE TETAP KEHITUNG' : 'MEMUAT HP GLOBAL...'}</b>${C && left <= 0 ? '<em>TUMBANG!</em>' : ''}</div>
+        <small>Semua komandan ngeroyok satu boss. HP dibagi rame-rame, reset tiap Senin 00:00 WIB.</small></div>
+      <div class="wb-hp">
+        <div class="wb-hpline"><b>${C ? `HP ${fmtBig(left)} <em>/ ${fmtBig(C.max)}</em>` : off ? 'HP GLOBAL LAGI OFFLINE' : 'MEMUAT HP GLOBAL...'}${C && left <= 0 ? ' <u>TUMBANG!</u>' : ''}</b>
+          <small>${C ? `${C.players != null ? `${C.players} KOMANDAN · ` : ''}TOTAL ${fmtBig(C.dmg)}` : 'DAMAGE TETAP KEHITUNG DI HP INI'}</small></div>
+        <div class="wb-hpbar"><i style="width:${pct.toFixed(1)}%"></i><span>${C ? `${pct.toFixed(1)}%` : ''}</span></div>
+      </div>
+      <div class="wb-stats">
+        <div class="main"><small>DAMAGE KAMU MINGGU INI</small><b>${fmtBig(B.dmg)}</b></div>
+        <div><small>DI SERVER</small><b>${C ? fmtBig(mine) : '-'}</b></div>
+        <div><small>PERINGKAT</small><b>${C && mine && C.rank ? `#${C.rank}<em>/${C.players}</em>` : '-'}</b></div>
+        <div><small>KONTRIBUSI</small><b>${C && mine ? `${share < 0.1 ? '<0.1' : share.toFixed(1)}%` : '-'}</b></div>
+        <div><small>REKOR</small><b>${fmtBig(B.best)}</b></div>
+      </div>
     </section>
-    <section class="panel wb-me"><h4>DAMAGE KAMU MINGGU INI<b>${fmtBig(B.dmg)}</b></h4>
-      <div class="wb-tiers">${BOSS_TIERS.map((t, i) => {
+    <section class="panel wb-me">
+      <div class="wb-me-h"><b>TARGET DAMAGE</b><small>${nextT < 0 ? 'SEMUA TARGET TEMBUS ✓' : `KURANG ${fmtBig(BOSS_TIERS[nextT].dmg - B.dmg)} KE TARGET ${nextT + 1}`}</small></div>
+      <div class="wb-track"><span class="wb-line"><i style="width:${Math.min(100, (B.dmg / lastT) * 100).toFixed(1)}%"></i></span>${BOSS_TIERS.map((t, i) => {
         const ok = B.dmg >= t.dmg, got = B.got[i];
-        return `<button class="wb-tier ${ok ? 'ok' : ''} ${got ? 'got' : ''}" data-wb-tier="${i}" ${ok && !got ? '' : 'disabled'}><b>${fmtBig(t.dmg)}</b><small>${IC.gem}${t.gem}</small><small>${IC.coin}${t.coin}</small><em>${got ? 'DIAMBIL' : ok ? 'AMBIL!' : 'TARGET'}</em></button>`;
+        return `<button class="wb-tier ${ok ? 'ok' : ''} ${got ? 'got' : ''}" data-wb-tier="${i}" ${ok && !got ? '' : 'disabled'}><b>${fmtBig(t.dmg)}</b><small>${IC.gem}${t.gem} ${IC.coin}${t.coin}</small><em>${got ? '✓' : ok ? 'AMBIL!' : ''}</em></button>`;
       }).join('')}</div>
-      <p class="note">Rekor sekali serang ${fmtBig(B.best)}. TOP 10 minggu ini dapat bonus minggu depan: #1 ${IC.gem}100 · #2-3 ${IC.gem}60 · #4-10 ${IC.gem}30.</p>
     </section>
-    <section class="panel wb-top"><h4>TOP DAMAGE</h4><div class="lb" data-wb-lb>${!onlineReady() || bossErr ? '<small>Papan global lagi offline.</small>' : !C ? '<small>MEMUAT...</small>'
-      : C.top.length ? C.top.map((r, k) => `<div class="lb-row ${k < 3 ? `top t${k + 1}` : ''} ${r.user_id === myId() ? 'me' : ''}"><i>${k + 1}</i>${avaHtml(r.name, r.avatar, 'lb-ava')}<b>${escH(r.name)}</b><em>${fmtBig(r.dmg)}</em></div>`).join('')
-      : '<small>Belum ada yang nyerang minggu ini. Jadi yang pertama!</small>'}</div></section>
+    <section class="panel wb-top"><h4>TOP DAMAGE<button class="wb-ref" data-wb-ref title="Muat ulang">⟳</button></h4>
+      <small class="wb-prize">Bonus minggu depan · #1 ${IC.gem}100 · #2-3 ${IC.gem}60 · #4-10 ${IC.gem}30</small>
+      ${board}</section>
     <button class="h-go wb-go" data-wb-go ${has && tk ? '' : 'disabled'}>${!has ? 'RAKIT MESIN DULU' : tk ? 'SERANG!' : 'TIKET HABIS'}<small>${tk}/${BOSS.tickets} TIKET HARI INI · 75 DETIK</small></button>`;
+  const ref = box.querySelector('[data-wb-ref]');
+  if (ref) ref.onclick = () => { sfx.click(); ref.disabled = true; refreshBoss(); };
   const art = MISSIONS.filter((m) => m.kind === 'boss').pop();
   drawIllustration(box.querySelector('canvas'), art, { foes: ['boss'], squad: squadLooks() });
-  px(box.querySelector('[data-t]'), BOSS.name, { scale: 3, color: '#ff4d6a', maxWidth: 300 });
+  px(box.querySelector('[data-t]'), BOSS.name, { scale: 4, color: '#ff4d6a', maxWidth: 420 });
   box.querySelector('[data-wb-go]').onclick = () => { sfx.click(); startBoss(); };
   box.querySelectorAll('[data-wb-tier]').forEach((b) => b.addEventListener('click', () => {
     const i = Number(b.dataset.wbTier), t = BOSS_TIERS[i], M = bossMe();
