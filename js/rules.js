@@ -3,7 +3,7 @@
 import { TIER, TIERS, WHEELS, ITEM, hash, ACC_SLOTS, ACC_ITEMS } from './data.js';
 
 // ---- currencies & energy -------------------------------------------------------------
-export const START = { coin: 300, diamond: 60 };
+export const START = { coin: 300, diamond: 150 }; // v2.8: diamonds easier to get (was 60)
 export const ENERGY_MAX = 40;
 export const ENERGY_MS = 6 * 60 * 1000; // +1 energy every 6 minutes (240/day)
 // v1.0: energy grows with the campaign. Every fully cleared chapter: +20 max energy and 20% faster regen.
@@ -13,10 +13,14 @@ export const ENERGY_BUY = { step: 10, cost: (n) => 300 + 150 * n };
 export const energyMaxOf = (chDone, bought = 0) => Math.min(ENERGY_CAP, ENERGY_MAX + 20 * chDone + bought * ENERGY_BUY.step);
 export const energyMsOf = (chDone) => Math.round(ENERGY_MS * Math.max(0.4, 1 - 0.2 * chDone));
 export const REFILL = { diamond: 40, energy: 40, perDay: 2 };
-export const DAILY_WIN_DIAMOND = 5; // first 3 wins each day
-export const DAILY_WIN_COUNT = 3;
+export const DAILY_WIN_DIAMOND = 10; // first wins each day (v2.8: was 5)
+export const DAILY_WIN_COUNT = 5; // v2.8: was 3
 export const REROLL_COST = 500;
-export const INV_MAX = 60;
+export const BUILD_COST = 500; // v2.8: a normal (non-lucky) new build; the first machine is free
+// v2.2 SUPER LUCKY RAKIT: a paid build where every part wheel uses these tier odds (% of the wheel,
+// sum 100) instead of the normal table. Still a gamble, just a much luckier one.
+export const LUCKY = { diamond: 150, coin: 3000, pct: { UNBOUND: 1.5, UNREAL: 4, MITOS: 8, LEGENDA: 14, EPIK: 20, LANGKA: 22, BIASA: 20, RONGSOK: 10.5 } };
+export const INV_MAX = 150;
 // Passive totals are capped so stacking a squad of the same class can't run away.
 export const CAP = { coin: 50, exp: 100 };
 
@@ -214,18 +218,29 @@ export const FOES = {
   hover: { name: 'HOVER SERBU', hp: 0.8, atk: 0.95, dodge: 0.15, size: 8, armor: 'ringan', row: 0 },
 };
 // extra enemies that can show up in any route fight of a chapter (on top of the mission's own)
-export const CH_FOES = { 1: ['trooper', 'jet', 'brute', 'hover'], 2: ['gunboat', 'sniper', 'hover', 'heli', 'brute'], 3: ['sniper', 'brute', 'hover', 'frigate', 'jet', 'heli'] };
+export const CH_FOES = { 1: ['trooper', 'jet', 'brute', 'hover'], 2: ['gunboat', 'sniper', 'hover', 'heli', 'brute'], 3: ['sniper', 'brute', 'hover', 'frigate', 'jet', 'heli'],
+  4: ['hover', 'tank', 'sniper', 'jet', 'brute'], 5: ['gunboat', 'sniper', 'heli', 'hover', 'brute'], 6: ['gunboat', 'frigate', 'jet', 'heli', 'tank'],
+  7: ['hover', 'sniper', 'jet', 'brute', 'heli'], 8: ['brute', 'tank', 'arty', 'heli', 'jet'], 9: ['brute', 'hover', 'sniper', 'tank', 'frigate', 'jet'],
+  10: ['brute', 'tank', 'frigate', 'sniper', 'jet', 'heli'] };
 export const CHAPTERS = [
   { no: 1, name: 'GERBANG HANGAR', biome: 'concrete', blurb: 'Musuh mulai menyusup ke sekitar pangkalan. Bersihkan jalur pasokan.' },
   { no: 2, name: 'SELAT KOTA MATI', biome: 'ruins', blurb: 'Kota pesisir jadi puing. Rebut jembatan dan putus jalur bahan bakar musuh.' },
   { no: 3, name: 'FRONT ARKTIK', biome: 'snow', blurb: 'Pertempuran terakhir di utara beku. Matikan satelit dan rebut benteng orbit.' },
+  // v2.2: the war goes on. Gerhana's remnants regroup across 7 more fronts.
+  { no: 4, name: 'GURUN BESI', biome: 'desert', blurb: 'Perang belum selesai. Sisa armada Gerhana kabur ke gurun dan menghidupkan pabrik mecha bawah tanah.' },
+  { no: 5, name: 'HUTAN HUJAN', biome: 'jungle', blurb: 'Jejak pabrik mengarah ke hutan hujan. Di bawah kanopi, musuh menunggu dalam diam.' },
+  { no: 6, name: 'PELABUHAN BAJA', biome: 'ruins', blurb: 'Armada utama Gerhana berlabuh di pelabuhan tua. Putus jalur lautnya.' },
+  { no: 7, name: 'KOTA NEON', biome: 'neon', blurb: 'Ibukota baru Gerhana berdiri di kota neon yang tak pernah tidur.' },
+  { no: 8, name: 'KAWAH API', biome: 'ash', blurb: 'Gerhana menyalakan pembangkit di kawah gunung api. Panasnya cukup buat menghidupkan mecha raksasa.' },
+  { no: 9, name: 'ZONA MERAH', biome: 'toxic', blurb: 'Hulu ledak nuklir dicuri. Jejaknya berakhir di zona radiasi.' },
+  { no: 10, name: 'TAKHTA GERHANA', biome: 'snow', blurb: 'Markas pusat Gerhana di kutub selatan. Ini pertempuran penentu.' },
 ];
 // Diamonds for collecting stars in a chapter (max 15 per chapter).
-export const STAR_GOALS = [{ need: 5, diamond: 20 }, { need: 10, diamond: 30 }, { need: 15, diamond: 50 }];
+export const STAR_GOALS = [{ need: 5, diamond: 40 }, { need: 10, diamond: 60 }, { need: 15, diamond: 100 }]; // v2.8: doubled
 const KIND = {
-  normal: { label: 'NORMAL', cost: 0, coin: 1, drop: 0.12, firstDiamond: 10 },
-  elite: { label: 'ELIT', cost: 2, coin: 1.3, drop: 0.35, firstDiamond: 15 },
-  boss: { label: 'BOS', cost: 4, coin: 1.6, drop: 0.5, firstDiamond: 30 },
+  normal: { label: 'NORMAL', cost: 0, coin: 1, drop: 0.12, firstDiamond: 20 },
+  elite: { label: 'ELIT', cost: 2, coin: 1.3, drop: 0.35, firstDiamond: 30 },
+  boss: { label: 'BOS', cost: 4, coin: 1.6, drop: 0.5, firstDiamond: 60 }, // v2.8: first-clear diamonds doubled
 };
 export const KIND_INFO = KIND;
 // [name, type, kind, enemy power, foes, story line]
@@ -245,11 +260,48 @@ const RAW = [
   [3, 'Matikan Satelit Gerhana', 'SABOTASE', 'elite', ['tank', 'gen', 'frigate', 'jet'], 'Satelit Gerhana memandu rudal musuh. Matikan stasiun buminya.'],
   [3, 'Rebut Ibukota', 'SERBU', 'normal', ['tank', 'heli', 'arty', 'gunboat', 'trooper'], 'Ibukota utara. Bendera kita harus berkibar di sana.'],
   [3, 'Benteng Orbit Terakhir', 'SERBU', 'boss', ['tank', 'boss', 'frigate', 'heli'], 'Benteng terakhir Gerhana. Akhiri perang ini.'],
+  [4, 'Jejak di Pasir Panas', 'SERBU', 'normal', ['trooper', 'hover', 'drone', 'tank'], 'Jejak rantai tank menuju selatan. Kejar sebelum badai pasir menutupnya.'],
+  [4, 'Oasis Terkepung', 'BERTAHAN', 'normal', ['hover', 'jet', 'trooper', 'arty'], 'Desa oasis jadi tempat berlindung terakhir pengungsi. Tahan sampai evakuasi beres.'],
+  [4, 'Radar Fatamorgana', 'INTAI', 'elite', ['sniper', 'cmdr', 'hover', 'jet'], 'Komandan pengacau sinyal sembunyi di balik fatamorgana. Temukan dia.'],
+  [4, 'Rel Kereta Lapis Baja', 'SERBU', 'normal', ['tank', 'brute', 'trooper', 'heli'], 'Kereta lapis baja bawa suku cadang mecha. Hentikan di jembatan rel.'],
+  [4, 'Pabrik Bawah Pasir', 'SABOTASE', 'boss', ['brute', 'gen', 'boss', 'tank'], 'Pabrik mecha Gerhana ada di bawah bukit pasir. Ledakkan reaktornya.'],
+  [5, 'Sungai Berkabut', 'SERBU', 'normal', ['gunboat', 'hover', 'trooper', 'drone'], 'Kapal patroli musuh menyusuri sungai berkabut. Tenggelamkan semuanya.'],
+  [5, 'Kanopi Bertaring', 'INTAI', 'normal', ['sniper', 'cmdr', 'heli', 'hover'], 'Penembak jitu bersarang di kanopi. Komandannya mengatur dari bawah.'],
+  [5, 'Jembatan Akar', 'BERTAHAN', 'elite', ['brute', 'tank', 'heli', 'arty', 'trooper'], 'Jembatan akar raksasa satu-satunya jalan keluar. Jangan sampai direbut.'],
+  [5, 'Lab Daun Hitam', 'SABOTASE', 'normal', ['trooper', 'gen', 'sniper', 'gunboat'], 'Lab rahasia ini meracik bahan bakar mecha. Ledakkan generatornya.'],
+  [5, 'Raja Hutan Besi', 'SERBU', 'boss', ['boss', 'brute', 'heli', 'gunboat'], 'Mecha raksasa penguasa hutan menunggu di kuil tua. Tumbangkan.'],
+  [6, 'Dermaga Karat', 'SERBU', 'normal', ['gunboat', 'trooper', 'jet', 'tank'], 'Dermaga karat penuh kapal patroli. Bersihkan buat jalan masuk.'],
+  [6, 'Mercusuar Mati', 'BERTAHAN', 'normal', ['frigate', 'heli', 'trooper', 'sniper'], 'Mercusuar tua jadi pos pengamat kita. Tahan dari serbuan laut.'],
+  [6, 'Kapal Induk Bayangan', 'SERBU', 'elite', ['frigate', 'gunboat', 'jet', 'jet', 'heli'], 'Kapal induk siluman meluncurkan jet tanpa henti. Hancurkan armadanya.'],
+  [6, 'Gudang Torpedo', 'SABOTASE', 'normal', ['gunboat', 'gen', 'arty', 'hover'], 'Gudang torpedo mengisi seluruh armada. Ledakkan sebelum mereka berlayar.'],
+  [6, 'Laksamana Gerhana', 'INTAI', 'boss', ['frigate', 'cmdr', 'boss', 'gunboat'], 'Laksamana Gerhana memimpin dari kapal komando. Tangkap atau tenggelamkan.'],
+  [7, 'Jalan Layang Neon', 'SERBU', 'normal', ['hover', 'jet', 'trooper', 'sniper'], 'Hover musuh kebut-kebutan di jalan layang. Hentikan konvoinya.'],
+  [7, 'Menara Siaran', 'SABOTASE', 'normal', ['trooper', 'gen', 'heli', 'sniper'], 'Menara siaran menyebar propaganda Gerhana. Matikan pemancarnya.'],
+  [7, 'Pasar Gelap Senjata', 'INTAI', 'elite', ['brute', 'cmdr', 'hover', 'sniper', 'drone'], 'Bandar senjata Gerhana bersembunyi di pasar gelap. Buru dia.'],
+  [7, 'Stasiun Bawah Tanah', 'BERTAHAN', 'normal', ['brute', 'tank', 'trooper', 'arty'], 'Warga berlindung di stasiun bawah tanah. Tahan pintu masuknya.'],
+  [7, 'Wali Kota Baja', 'SERBU', 'boss', ['boss', 'hover', 'jet', 'sniper'], 'Penguasa kota neon turun langsung pakai mecha raksasanya.'],
+  [8, 'Lereng Abu', 'SERBU', 'normal', ['tank', 'brute', 'drone', 'arty'], 'Lereng gunung api penuh tank musuh. Buka jalan ke kawah.'],
+  [8, 'Sungai Lava Beku', 'BERTAHAN', 'normal', ['brute', 'heli', 'tank', 'jet'], 'Pos kita di atas lava beku diserbu dari segala arah. Bertahan.'],
+  [8, 'Pembangkit Magma', 'SABOTASE', 'elite', ['brute', 'gen', 'arty', 'tank', 'heli'], 'Pembangkit magma mengisi daya mecha raksasa. Ledakkan intinya.'],
+  [8, 'Celah Belerang', 'INTAI', 'normal', ['sniper', 'cmdr', 'brute', 'jet'], 'Komandan musuh mengintai dari celah belerang. Cari dan habisi.'],
+  [8, 'Titan Kawah', 'SERBU', 'boss', ['boss', 'brute', 'tank', 'heli'], 'Titan kawah bangun dari magma. Padamkan sebelum dia turun ke kota.'],
+  [9, 'Pagar Radiasi', 'SERBU', 'normal', ['hover', 'drone', 'brute', 'sniper'], 'Pagar radiasi dijaga patroli hover. Terobos masuk.'],
+  [9, 'Bunker Hulu Ledak', 'BERTAHAN', 'normal', ['tank', 'arty', 'jet', 'trooper', 'heli'], 'Kita nemu bunker hulu ledak. Tahan sampai tim penjinak tiba.'],
+  [9, 'Konvoi Bayangan', 'SERBU', 'elite', ['tank', 'brute', 'hover', 'gunboat', 'jet'], 'Konvoi bayangan bawa hulu ledak curian. Jangan biarkan lolos.'],
+  [9, 'Ilmuwan Pembelot', 'INTAI', 'normal', ['cmdr', 'sniper', 'hover', 'heli'], 'Ilmuwan pembelot tahu kode peluncuran. Komandan pengawalnya harus jatuh.'],
+  [9, 'Silo Kiamat', 'SABOTASE', 'boss', ['boss', 'gen', 'brute', 'frigate'], 'Silo rudal siap meluncur. Ledakkan generatornya sebelum hitungan habis.'],
+  [10, 'Gerbang Es Selatan', 'SERBU', 'normal', ['tank', 'jet', 'hover', 'frigate'], 'Gerbang es selatan, pintu masuk markas pusat Gerhana. Dobrak.'],
+  [10, 'Lift Orbit', 'BERTAHAN', 'normal', ['brute', 'heli', 'sniper', 'arty', 'trooper'], 'Lift orbit jadi jalan kita ke atas. Tahan sampai kabinnya siap.'],
+  [10, 'Pengawal Takhta', 'SERBU', 'elite', ['brute', 'tank', 'jet', 'heli', 'sniper'], 'Pasukan elit terakhir menjaga lorong takhta. Lewati mereka.'],
+  [10, 'Jantung Server Gerhana', 'SABOTASE', 'normal', ['trooper', 'gen', 'frigate', 'jet'], 'Server pusat mengendalikan semua mecha Gerhana. Matikan jantungnya.'],
+  [10, 'Takhta Gerhana', 'SERBU', 'boss', ['boss', 'brute', 'frigate', 'jet'], 'Pemimpin Gerhana menunggu di takhtanya. Akhiri perang ini, kali ini beneran.'],
 ];
 // v0.9: enemy power follows the expected squad power at that point of the campaign
 // (more machines unlocked, higher levels), so every new mission is a real fight.
 // Tuned with the balance sim (scratch sim9): an "expected" squad at that point wins about 2 of 3 first tries.
-const ENEMY = [120, 135, 330, 350, 400, 560, 590, 650, 870, 960, 990, 1300, 1380, 1450, 1600];
+const ENEMY = [120, 135, 330, 350, 400, 560, 590, 650, 870, 960, 990, 1300, 1380, 1450, 1600,
+  // v2.2 chapters 4-10: each chapter starts ~25% above the last boss, its boss ~40% above its first mission
+  ...[1750, 2300, 2950, 3700, 4600, 5600, 6800].flatMap((b) => [1, 1.08, 1.25, 1.18, 1.4].map((k) => Math.round(b * k / 10) * 10))];
 export const enemyPower = (i) => ENEMY[i];
 export const MISSIONS = RAW.map(([ch, name, type, kind, foes, story], i) => {
   const idx = RAW.slice(0, i).filter((r) => r[0] === ch).length + 1;
@@ -267,74 +319,70 @@ export const MISSIONS = RAW.map(([ch, name, type, kind, foes, story], i) => {
 });
 export const missionsOf = (ch) => MISSIONS.filter((m) => m.ch === ch);
 
-// ---- mission route (map) -----------------------------------------------------------------
-// A mission is a short route: at every fork the player picks one of two nodes, then the
-// objective battle waits at the end. HP and OVERDRIVE carry over. Loot is only paid on a win.
-export const NODE = {
-  fight: { name: 'PATROLI MUSUH', short: 'PATROLI', desc: '3 gelombang musuh. Loot +8% koin.', col: '#ff6b6b', power: 0.26, size: 2, coin: 0.08 },
-  elite: { name: 'SERGAPAN ELIT', short: 'ELIT', desc: '3 gelombang musuh kuat. Loot +20% koin, +15% peluang part, lalu pilih KARTU.', col: '#c27dff', power: 0.4, size: 3, coin: 0.2, drop: 0.15 },
-  crate: { name: 'PETI SUPLAI', short: 'PETI', desc: 'Loot +10% koin atau amunisi OVERDRIVE +50.', col: '#ffd34a', coin: 0.1, od: 50 },
-  repair: { name: 'BENGKEL LAPANGAN', short: 'BENGKEL', desc: 'Perbaiki semua mesin +35% HP. Mesin rusak hidup lagi.', col: '#5bff9b', heal: 0.35 },
-  mini: { name: 'MINI BOS', short: 'MINI BOS', desc: '2 gelombang pengawal, lalu mini bos. Loot +30% koin, +20% peluang part, lalu pilih KARTU (lebih langka).', col: '#ff4d6a', power: 0.35, coin: 0.3, drop: 0.2 },
-};
-// v0.8b: every fight is a run of waves; HP and wrecks stay between waves (no reset).
-export const WAVES = { fight: 3, elite: 3 };
-export const FINAL_POWER = 1; // mission power the final-boss fight is built from
-// v0.8: the route is spun, not chosen. Weights of the route wheel per mission kind.
-export const ROUTE_WHEEL = {
-  normal: [['fight', 40], ['crate', 20], ['elite', 18], ['repair', 16]],
-  elite: [['fight', 34], ['elite', 24], ['crate', 20], ['repair', 16]],
-  boss: [['fight', 30], ['elite', 28], ['crate', 20], ['repair', 16]],
-};
-export const routeWheel = (m) => ROUTE_WHEEL[m.kind] || ROUTE_WHEEL.normal;
-// Route of a mission: N waypoints, unknown (null) until spun. The route grows with the
-// campaign: missions 1-3 have 4 waypoints (+ final boss = 5 stops), every 3 missions add one.
-// The middle waypoint is always a mini boss (set, not spun).
-export const routeLength = (m) => Math.min(8, 4 + Math.floor(m.i / 3));
-export function makeRoute(m) {
-  const r = Array(routeLength(m)).fill(null);
-  r[Math.floor(r.length / 2)] = 'mini';
-  return r;
-}
-// Enemies get a little stronger the deeper the squad gets into the route.
-export const depthK = (step) => 1 + 0.05 * step;
+// ---- mission helpers ---------------------------------------------------------------------
 export function rollWeighted(rows, r = rand) {
   const total = rows.reduce((a, x) => a + (x.w ?? x[1]), 0);
   let v = r() * total;
   for (let i = 0; i < rows.length; i++) { v -= rows[i].w ?? rows[i][1]; if (v < 0) return i; }
   return rows.length - 1;
 }
-// Enemy line-up of a route fight: mission's regular enemies (no objective, no boss) plus drones.
-export function skirmishFoes(m, kind, r = rand) {
+// Enemy line-up of a babak: mission's regular enemies (no objective, no boss) plus drones.
+export function skirmishFoes(m, kind, r = rand, n = 4) {
   const pool = m.foes.filter((k) => !FOES[k].target && !FOES[k].boss);
   const list = [];
-  const n = NODE[kind].size;
   const extra = CH_FOES[m.ch] || CH_FOES[1];
   for (let i = 0; i < n; i++) { const v = r(); list.push(pool.length && v < 0.55 ? pool[Math.floor(r() * pool.length)] : v < 0.82 ? extra[Math.floor(r() * extra.length)] : 'drone'); }
   if (kind === 'elite' && !list.includes('tank')) list[0] = m.ch > 1 ? 'tank' : 'trooper';
   return list;
 }
 
-// Waves of a route fight: [{ foes, enemy, type }]. The first wave is fought, the rest follow.
-export function nodeWaves(m, kind, step = 0, r = rand) {
-  const N = NODE[kind];
-  const enemy = Math.round(m.enemy * N.power * depthK(step));
-  if (kind === 'mini') {
-    const esc = () => ({ foes: skirmishFoes(m, 'fight', r), enemy: Math.round(enemy * 0.8), type: 'SERBU' });
-    return [esc(), esc(), { foes: ['mini', r() < 0.5 ? 'drone' : 'trooper'], enemy: Math.round(m.enemy * 0.6 * depthK(step)), type: 'SERBU' }];
+// ---- v2.2 mission acts ------------------------------------------------------------------------
+// A mission is 5 BABAK. Before every babak after the first the player picks 1 of 3 routes; each route
+// is a fight with its own perk. Babak 5 is the 2-phase BOSS. HP, OD and cards carry.
+export const ACTS = 5;
+export const actPow = (act) => 0.42 + 0.08 * act; // enemy power of a babak, x mission power
+export const ROUTE = {
+  serbu: { name: 'JALUR SERBUAN', tag: 'AMAN', col: '#5bd0ff', ic: '»', pow: 1, size: 4, coin: 0.1, desc: 'Pasukan biasa. Jalan paling cepet ke benteng.', gain: 'LOOT +10%' },
+  elite: { name: 'SERGAPAN ELIT', tag: 'BERISIKO', col: '#ff7a3a', ic: '!', pow: 1.35, size: 5, elite: true, coin: 0.2, card: 'mini', desc: 'Pasukan elit, lebih tebel dan lebih galak.', gain: 'KARTU LANGKA · LOOT +20%' },
+  ammo: { name: 'GUDANG AMUNISI', tag: 'AMAN', col: '#ffa133', ic: '✦', pow: 1, size: 4, coin: 0.05, atk: 0.1, desc: 'Rebut gudang, peluru skuad makin tajem.', gain: 'DAMAGE +10% PERMANEN' },
+  repair: { name: 'BENGKEL LAPANGAN', tag: 'AMAN', col: '#57e08a', ic: '+', pow: 0.85, size: 4, coin: 0.05, heal: 0.4, desc: 'Mesin diperbaiki dulu sebelum tempur.', gain: 'HP +40% · YANG HANCUR HIDUP' },
+  supply: { name: 'PETI SUPLAI', tag: 'AMAN', col: '#3fd8ff', ic: '⚡', pow: 0.9, size: 4, coin: 0.05, od: 40, desc: 'Ambil peti amunisi skill di tengah jalan.', gain: 'OVERDRIVE +40 · KOMANDO PENUH' },
+  intel: { name: 'POS INTEL', tag: 'AMAN', col: '#c27dff', ic: '◆', pow: 1, size: 4, coin: 0.05, card: 'elite', desc: 'Bobol pos musuh, curi rencana tempurnya.', gain: 'PILIH 1 KARTU TAKTIK' },
+};
+// 3 route cards for babak `act`. Before a boss only the prep routes are offered (the fight is fixed).
+export function routePicks(act, hurt, r = rand) {
+  const boss = act === ACTS;
+  const keys = boss ? [] : [r() < 0.6 ? 'elite' : 'serbu'];
+  if (hurt) keys.push('repair');
+  const pool = (boss ? ['ammo', 'repair', 'supply'] : ['serbu', 'ammo', 'supply', 'intel', 'repair', 'elite']).filter((k) => !keys.includes(k));
+  while (keys.length < 3) keys.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+  return keys.sort(() => r() - 0.5);
+}
+// The waves of babak `act` on route `key`: { foes, enemy, type, waves: [...] }.
+// v2.3 bigger battles: every wave has ~1.75x the machines (a 12-column arena needs a real enemy
+// line) and 1.3x the power pool, so each foe is a bit tougher than before, not just more of them.
+export const WAVE_N = 1.75, WAVE_POW = 1.3;
+const nOf = (n) => Math.round(n * WAVE_N);
+export function actFight(m, act, key, r = rand) {
+  const R = ROUTE[key] || ROUTE.serbu, p = m.enemy * actPow(act) * WAVE_POW;
+  const pack = (n, k = 1, elite = false) => ({ foes: skirmishFoes(m, elite ? 'elite' : 'fight', r, nOf(n)), enemy: Math.round(p * 0.6 * k), type: 'SERBU' });
+  if (act === 1) {
+    const own = m.foes.filter((k) => !FOES[k].boss);
+    // the mission's own line-up, topped up with its regular troops to the bigger wave size
+    const first = own.length ? own.concat(skirmishFoes(m, 'fight', r, Math.max(0, nOf(own.length) - own.length))) : ['trooper', 'drone', 'trooper', 'drone'];
+    return { foes: first, enemy: Math.round(p * 0.7), type: m.type, waves: [pack(4)] };
   }
-  return Array.from({ length: WAVES[kind] }, (_, i) => ({ foes: skirmishFoes(m, kind, r), enemy: Math.round(enemy * (1 + i * 0.1)), type: 'SERBU' }));
+  if (act === ACTS) return { ...pack(5, 1, true), waves: [{ foes: ['boss', r() < 0.5 ? 'trooper' : 'drone', 'drone', 'drone', 'trooper', r() < 0.5 ? 'tank' : 'brute'], enemy: Math.round(m.enemy * 1.05 * WAVE_POW), type: 'SERBU' }] };
+  return { ...pack(R.size, R.pow, R.elite), waves: [pack(R.size + 1, R.pow * 1.1, R.elite)] };
 }
-// Final fight: the mission's own objective, a second line, then the FINAL BOSS.
-export function finalWaves(m, r = rand) {
-  const p = m.enemy * FINAL_POWER * depthK(routeLength(m));
-  const own = m.foes.filter((k) => !FOES[k].boss);
-  return [
-    { foes: own.length ? own : ['trooper', 'drone'], enemy: Math.round(p * 0.55), type: m.type },
-    { foes: skirmishFoes(m, 'elite', r), enemy: Math.round(p * 0.4), type: 'SERBU' },
-    { foes: ['boss', r() < 0.5 ? 'trooper' : 'drone', 'drone'], enemy: Math.round(p * 0.85), type: 'SERBU' },
-  ];
-}
+// Reward wheel after a win: 1 spin per star.
+export const PRIZE = [
+  { key: 'coin', short: 'KOIN', w: 35, col: '#6fdc7e', fill: '#1f4a2a' },
+  { key: 'junk', short: 'PART', w: 27, col: '#4fa8ff', fill: '#173a5c' },
+  { key: 'gem', short: 'DIAMOND', w: 18, col: '#3fd8ff', fill: '#124050' },
+  { key: 'energy', short: 'ENERGI', w: 12, col: '#ffd34a', fill: '#4a3a12' },
+  { key: 'good', short: 'PART+', w: 8, col: '#c27dff', fill: '#3a1f52' },
+];
 
 // ---- MODE INFINITE (v1.3) ------------------------------------------------------------------
 // One long fight, waves never stop. Enemy power follows a fixed curve (not the squad's power), so
@@ -367,7 +415,7 @@ export const LB_REWARDS = [
   { from: 21, to: 30, diamond: 60 },
 ];
 export const lbPrize = (rank) => LB_REWARDS.find((r) => rank >= r.from && rank <= r.to) || null;
-export const infMilestone = (n) => ({ coin: 150 * n, exp: 100 * n, diamond: 10, part: n % 3 === 0 ? 'good' : 'junk' });
+export const infMilestone = (n) => ({ coin: 150 * n, exp: 100 * n, diamond: 20, part: n % 3 === 0 ? 'good' : 'junk' }); // v2.8: was 10
 // Monday-based week id, e.g. "2026-W49" (the weekly leaderboard key)
 export function weekId(d = new Date()) {
   const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
@@ -381,9 +429,11 @@ export const TIER_KEYS = TIERS.map((t) => t.key);
 
 // ---- auto-battle board (v0.6) ------------------------------------------------------------
 // 6x8 board. The player deploys on the bottom three rows; enemies start on the top three.
-export const BOARD = { cols: 6, rows: 8, deploy: [5, 6, 7] };
+export const BOARD = { cols: 12, rows: 8, deploy: [5, 6, 7] }; // v2.3: 8 -> 12 columns (5 of them sea)
 // Battle clock (seconds). BERTAHAN = survive, SABOTASE = destroy the generator in time.
 export const TIME = { limit: 75, hold: 40, sabotage: 45 };
+// v2.7 3rd star: clear the BOSS babak (both its waves) within this many seconds of battle time
+export const STAR_FAST = 45; // sim (2026-12-08, lv10-40 squad, full HP): ch7 ~20 s, ch9 ~30 s, ch10 ~40 s
 // Real-time numbers per enemy: range in cells, attacks per second, cells per second.
 export const FOE_RT = {
   drone: { range: 2, aspd: 1.1, move: 1.7, r: 0.3, air: true },
@@ -422,10 +472,9 @@ export const CLASS_RT = {
 };
 // Water columns of a mission board: always 2 columns (canal / strait / river), left or right
 // side per mission, so a full squad of ships (5) always fits the 6 water deploy cells.
-export function waterCols(m) {
-  const n = 2;
-  const left = hash(`w${m.id}`) % 2 === 0;
-  return Array.from({ length: n }, (_, i) => (left ? i : BOARD.cols - n + i));
+// v2.2: the sea always runs along the far long side of the arena (columns 0-1), away from the camera.
+export function waterCols() {
+  return [0, 1, 2, 3, 4]; // v2.3: a real sea lane (was 2 columns)
 }
 // Can a unit of this domain stand in this column?
 export const canStand = (domain, col, water) => (domain === 'sea' ? water.includes(col) : domain === 'land' ? !water.includes(col) : true);
@@ -525,3 +574,27 @@ export function drawCards(have, kind = 'elite', r = rand) {
 // EXP and part chance (no first-clear bonus, no daily diamonds, no route loot).
 export const SWEEP_STARS = 3;
 export const SWEEP_MAX = 20;
+
+// ---- v2.4 LATIHAN: training simulator + feed --------------------------------------------
+// Machines parked in the simulator earn EXP every second (also while the game is closed, up to
+// TRAIN.offlineH hours). Coins upgrade the simulator: more EXP/s, more bays at some levels.
+export const TRAIN = { maxLv: 20, offlineH: 8, bayLv: [1, 1, 5, 10, 15] }; // bay k opens at simulator LV bayLv[k]
+export const trainRate = (lv) => 0.1 * 1.2 ** (lv - 1); // EXP per second per machine (LV20 ~ 3.2/s)
+export const trainCost = (lv) => Math.round(150 * 1.32 ** (lv - 1) / 10) * 10; // coins for lv -> lv+1
+export const trainBays = (lv) => TRAIN.bayLv.filter((need) => lv >= need).length;
+// Feed: every chapter drops its own scrap; later chapters drop richer scrap (more EXP each).
+export const FEED = [
+  { ch: 1, key: 'baut', name: 'BAUT BEKAS', exp: 20 },
+  { ch: 2, key: 'kabel', name: 'KABEL PUTUS', exp: 32 },
+  { ch: 3, key: 'sirkuit', name: 'SIRKUIT BEKU', exp: 50 },
+  { ch: 4, key: 'gir', name: 'GIR GURUN', exp: 75 },
+  { ch: 5, key: 'lensa', name: 'LENSA OPTIK', exp: 110 },
+  { ch: 6, key: 'piston', name: 'PISTON KAPAL', exp: 160 },
+  { ch: 7, key: 'chip', name: 'CHIP NEON', exp: 230 },
+  { ch: 8, key: 'magma', name: 'INTI MAGMA', exp: 320 },
+  { ch: 9, key: 'isotop', name: 'SEL ISOTOP', exp: 440 },
+  { ch: 10, key: 'kepala', name: 'KEPALA ROBOT', exp: 600 },
+];
+export const feedOfCh = (ch) => FEED[Math.min(FEED.length, Math.max(1, ch)) - 1];
+// Scrap dropped by one mission run (win: by mission kind; loss: a little)
+export const feedDrop = (m, win, r = rand) => (win ? { normal: 3, elite: 5, boss: 8 }[m.kind] + Math.floor(r() * 3) : 1);

@@ -34,7 +34,7 @@ async function session() {
   if (sess?.refresh_token) {
     try {
       const s = await req('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: sess.refresh_token } });
-      keep({ ...s, expires_at: now + s.expires_in });
+      keep({ ...s, expires_at: now + s.expires_in, profile: sess.profile || null });
       return sess;
     } catch { /* refresh token gone: fall through to a new account */ }
   }
@@ -89,6 +89,22 @@ export const myId = () => uid();
 // TOP 30 prizes of finished weeks not claimed yet: [{ week, rank }], each returned only once
 export async function claimRewards() {
   return req('/rest/v1/rpc/claim_rewards', { method: 'POST', body: {} });
+}
+// REDEEM CODE (v2.8, supabase/redeem.sql): the reward JSON, or throws with the server's message
+export async function redeemCode(code) {
+  return req('/rest/v1/rpc/redeem_code', { method: 'POST', body: { p_code: code } });
+}
+// ---- WORLD BOSS (v2.0, supabase/worldboss.sql): one shared HP pool per week ----
+// { week, max, dmg, mine, top: [{ user_id, name, avatar, dmg }] }
+export async function bossState() {
+  return req('/rest/v1/rpc/boss_state', { method: 'POST', body: {}, auth: !!sess?.access_token });
+}
+export async function bossHit(dmg, power) {
+  return req('/rest/v1/rpc/boss_hit', { method: 'POST', body: { p_dmg: Math.round(dmg), p_power: Math.max(1, Math.round(power)) } });
+}
+// TOP 10 bonus of finished weeks not claimed yet: [{ week, rank }]
+export async function bossClaim() {
+  return req('/rest/v1/rpc/boss_claim', { method: 'POST', body: {} });
 }
 // nickname saved on this device (no network): null until the player picks one
 export const cachedProfile = () => sess?.profile || null;

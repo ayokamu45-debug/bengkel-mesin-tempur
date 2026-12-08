@@ -5,10 +5,11 @@
 // the same kit in a hostile paint scheme. Rendered at half resolution for the pixel look.
 import * as THREE from '../vendor/three.module.js';
 import { buildMecha } from './mecha3d.js';
+import { prewarmRem } from './mecha3d_rem.js';
 import { makeAura } from './aura.js';
 import { envFor } from './env.js';
 import { WHEELS, hash } from './data.js';
-import { step, DT } from './combat.js';
+import { step, DT, legalCell, cellsOf, spotFor } from './combat.js';
 import { ROLES, skillCost, canStand, BOARD } from './rules.js';
 import { BIOME } from './battle.js';
 import { drawText, measure } from './pixfont.js';
@@ -31,6 +32,85 @@ function renderer(canvas) {
   r.outputColorSpace = THREE.SRGBColorSpace;
   R = { canvas, r };
   return R;
+}
+
+// Disposing the last material that uses a shader program frees it, so every new round
+// recompiled the same ~12 shaders (a visible stall). Before a board is torn down, one stand-in
+// per program is compiled into a hidden scene that lives with the renderer and holds the
+// program for the next board.
+const KEEP_GEO = new THREE.BufferGeometry();
+KEEP_GEO.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+function keepPrograms(gl, scene, camera) {
+  if (!R || R.r !== gl) return;
+  const k = (R.keep ??= { scene: new THREE.Scene(), progs: new Set() });
+  let added = false;
+  scene.traverse((o) => {
+    if (!o.material || Array.isArray(o.material) || !(o.isMesh || o.isSprite || o.isLine || o.isPoints)) return;
+    const p = gl.properties.get(o.material).currentProgram;
+    if (!p || k.progs.has(p) || k.progs.size > 64) return;
+    k.progs.add(p);
+    const c = o.material.clone();
+    c.onBeforeCompile = o.material.onBeforeCompile;
+    c.customProgramCacheKey = o.material.customProgramCacheKey;
+    let st;
+    try { st = o.isInstancedMesh ? new THREE.InstancedMesh(KEEP_GEO, c, 1) : o.isSprite ? new THREE.Sprite(c) : new o.constructor(KEEP_GEO, c); } catch { return; }
+    if (o.isInstancedMesh && o.instanceColor) st.setColorAt(0, new THREE.Color());
+    k.scene.add(st);
+    added = true;
+  });
+  if (added) gl.compile(k.scene, camera, scene);
+}
+
+// The arena is ~550 separate scenery meshes (tiles, crates, buildings): one draw call each,
+// the bulk of a battle frame. Nothing in it moves after it is built, so every mesh added since
+// `from` is baked into one mesh per material (world transforms written into the vertices).
+const _mv = new THREE.Vector3(), _mn = new THREE.Matrix3();
+function mergeStatic(scene, from, skip, keep) {
+  scene.updateMatrixWorld(true);
+  const buckets = new Map();
+  const tops = scene.children.slice(from);
+  for (const top of tops) {
+    if (top === skip || top.isLight) continue;
+    top.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || o === skip || Array.isArray(o.material) || o.children.length) return;
+      const g = o.geometry;
+      if (!g.attributes.normal) return;
+      let bk = buckets.get(o.material);
+      if (!bk) buckets.set(o.material, (bk = { list: [], n: 0, uv: true }));
+      const n = g.index ? g.index.count : g.attributes.position.count;
+      bk.list.push({ o, n });
+      bk.n += n;
+      if (!g.attributes.uv) bk.uv = false;
+    });
+  }
+  for (const [mat, bk] of buckets) {
+    if (bk.list.length < 2) continue;
+    const pos = new Float32Array(bk.n * 3), nor = new Float32Array(bk.n * 3), uv = bk.uv ? new Float32Array(bk.n * 2) : null;
+    let w = 0;
+    for (const { o, n } of bk.list) {
+      const mtx = o.matrixWorld, G = o.geometry, P = G.attributes.position, N = G.attributes.normal, U = G.attributes.uv, I = G.index;
+      _mn.getNormalMatrix(mtx);
+      const flip = mtx.determinant() < 0;
+      for (let t = 0; t < n; t++) {
+        const tt = flip ? t - (t % 3) + [0, 2, 1][t % 3] : t;
+        const i = I ? I.getX(tt) : tt, o3 = (w + t) * 3;
+        _mv.fromBufferAttribute(P, i).applyMatrix4(mtx); pos[o3] = _mv.x; pos[o3 + 1] = _mv.y; pos[o3 + 2] = _mv.z;
+        _mv.fromBufferAttribute(N, i).applyMatrix3(_mn).normalize(); nor[o3] = _mv.x; nor[o3 + 1] = _mv.y; nor[o3 + 2] = _mv.z;
+        if (uv) { uv[(w + t) * 2] = U.getX(i); uv[(w + t) * 2 + 1] = U.getY(i); }
+      }
+      w += n;
+      o.parent.remove(o);
+    }
+    const geo = keep(new THREE.BufferGeometry());
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    if (uv) geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.computeBoundingSphere();
+    const m = new THREE.Mesh(geo, mat);
+    m.renderOrder = bk.list[0].o.renderOrder;
+    scene.add(m);
+  }
+  for (const top of tops) if (top.isGroup && !top.children.length) scene.remove(top);
 }
 
 // ---- enemy looks: built from the parts kit, painted hostile -----------------------------
@@ -71,6 +151,12 @@ function foeBy(k, ch = 1) {
 }
 const lam = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, flatShading: true, ...o });
 const BOX = new THREE.BoxGeometry(1, 1, 1);
+const MECH_K = 1.35; // v2.2: enemy machines drawn 1.35x bigger
+const ALLY_K = 1.12; // our own machines a bit smaller than the enemy's
+// grade reads at a glance: each step up the ladder is a clearly bigger machine
+// SS / S match their 2x2 / 2x1 deploy footprint; below that a smaller step per grade
+const GRADE_K = { GOD: 3.1, 'EX+': 2.8, EX: 2.6, 'SSS+': 2.3, SSS: 2.15, SS: 1.95, S: 1.55, A: 1.12, B: 1, C: 0.94, D: 0.9, E: 0.86, F: 0.82 };
+const SHIP_K = 1.8; // warships drawn larger (long hulls lose out to the footprint rule)
 function box(p, mat, w, h, d, x, y, z) { const m = new THREE.Mesh(BOX, mat); m.scale.set(w, h, d); m.position.set(x, y, z); p.add(m); return m; }
 // Small quadcopter drone (enemy drones and allied summons).
 function droneModel(col, body = '#2a3038') {
@@ -135,7 +221,16 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
   const B = BIOME[b.m.biome] || BIOME.concrete;
   const snow = b.m.biome === 'snow';
   scene.background = new THREE.Color(snow ? '#7e8e9a' : '#0a0f14');
-  scene.fog = new THREE.Fog(scene.background, 16, 34);
+  scene.fog = new THREE.Fog(snow ? '#7e8e9a' : '#16181c', 26, 80); // v2.7: camera sits further back
+  // v2.1: smoky war sky with a warm glow low down (seen from the lower fight camera)
+  if (!snow) {
+    const sc = document.createElement('canvas'); sc.width = 2; sc.height = 128;
+    const sg = sc.getContext('2d'), gr = sg.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0, '#05080c'); gr.addColorStop(0.3, '#121a22'); gr.addColorStop(0.5, '#2e2622'); gr.addColorStop(0.62, '#16181c'); gr.addColorStop(1, '#0a0f14');
+    sg.fillStyle = gr; sg.fillRect(0, 0, 2, 128);
+    const st = new THREE.CanvasTexture(sc); st.colorSpace = THREE.SRGBColorSpace;
+    scene.background = st;
+  }
   scene.environment = envFor(gl);
   scene.environmentIntensity = 0.7;
   const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
@@ -154,7 +249,9 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
   const keep = (x) => { disposables.push(x); return x; };
   let waterMesh = null;
   const fires = [];
+  const arenaFrom = scene.children.length;
   buildArena();
+  mergeStatic(scene, arenaFrom, waterMesh, keep);
 
   // ---- layers ----
   const fxLayer = new THREE.Group(); scene.add(fxLayer);
@@ -187,15 +284,29 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
   const unitById = (id) => b.allies.find((x) => x.id === id) || b.foes.find((x) => x.id === id);
   let sfx = {};
   let drag = null, sel = null;
+  // Foe looks are rolled up front (2 per kind) and their machines built a little at a time
+  // while the board idles, so a new wave reuses a cached machine instead of stalling the frame.
+  const looks = new Map(), warmQ = [];
+  function lookFor(k) {
+    let a = looks.get(k);
+    if (!a) {
+      a = (k === 'boss' || k === 'mini' ? [foeBy(k, b.m.ch)] : [foeBy(k, b.m.ch), foeBy(k, b.m.ch)]).filter(Boolean);
+      looks.set(k, a);
+      warmQ.push(...a);
+    }
+    return a.length ? a[Math.floor(Math.random() * a.length)] : null;
+  }
+  for (const w of [{ foes: b.foes.map((f) => f.k) }, ...(b.waves || [])]) for (const k of w.foes || []) lookFor(k);
+  const warmStep = () => { if (warmQ.length) prewarmRem([warmQ.shift()]); };
 
   function viewOf(u) {
     let v = views.get(u.id);
     if (v) return v;
-    let mech;
-    if (u.side === 'ally') mech = u.summon ? droneModel('#45e3ff', '#3a4a55') : buildMecha({ ...u.look });
+    let mech, by0 = u.side === 'ally' ? u.look : null;
+    if (u.side === 'ally') mech = u.summon ? droneModel('#45e3ff', '#3a4a55') : buildMecha({ ...u.look }, { whole: true });
     else if (u.k === 'drone') mech = droneModel('#ff3a3a');
     else if (u.k === 'gen') mech = genModel();
-    else mech = buildMecha(foeBy(u.k, b.m.ch) || {});
+    else mech = buildMecha((by0 = lookFor(u.k)) || {}, { whole: true });
     const holder = new THREE.Group();
     const body = new THREE.Group();
     holder.add(body);
@@ -204,23 +315,26 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
     const bb = new THREE.Box3().setFromObject(mech.root);
     const sz = bb.getSize(new THREE.Vector3());
     const foot = u.summon ? 0.5 : u.side === 'ally' ? 1.02 : Math.max(0.75, (u.r || 0.4) * 2.4);
+    // warships are long and low, so the footprint rule shrank them: draw them bigger
+    const kls = by0?.kelas?.key;
+    const MK = (u.side === 'ally' ? ALLY_K * (u.summon ? 1 : GRADE_K[u.grade] || 1) : MECH_K) * (!u.summon && (kls === 'WARSHIP' || (kls === 'CARRIER' && u.domain === 'sea')) ? SHIP_K : 1);
     const k = Math.min(foot / Math.max(0.01, Math.max(sz.x, sz.z)), (u.k === 'boss' ? 2.6 : u.boss ? 2.1 : u.summon ? 0.55 : 1.65) / Math.max(0.01, sz.y));
-    mech.root.scale.setScalar(k);
-    mech.root.position.y = -bb.min.y * k;
+    mech.root.scale.setScalar(k * MK);
+    mech.root.position.y = -bb.min.y * k * MK;
     const air = u.domain === 'air';
     const sea = u.domain === 'sea';
     // allies: rank aura (always on); bosses: a hostile red one
-    const look = u.side === 'ally' ? u.aura : u.boss ? { rank: u.k === 'boss' ? 3 : 2, col: '#ff3a2a', col2: '#ffb020' } : null;
-    const aura = look && !u.summon ? makeAura(look, foot * 0.62, Math.min(u.boss ? 2.6 : 1.65, sz.y * k), { mech: mech.root }) : null;
+    const look = u.side === 'ally' ? u.aura : u.boss ? { grade: u.k === 'boss' ? 'SSS' : 'S', col: '#ff3a2a', hostile: true } : null;
+    const aura = look && !u.summon ? makeAura(look, foot * 0.62 * MK, Math.min(u.boss ? 2.6 : 1.65, sz.y * k) * MK, { mech: mech.root, minimal: true }) : null; // battlefield: minimal aura (hex ring + a few lines / sparks)
     if (aura) holder.add(aura.obj);
     const shadow = new THREE.Mesh(SHADOW_GEO, shadowMat);
     shadow.rotation.x = -Math.PI / 2;
-    shadow.scale.setScalar(foot * 0.75);
+    shadow.scale.setScalar(foot * 0.75 * MK);
     shadow.position.y = 0.03;
     holder.add(shadow);
     // floating bars + role tag (sprites always face the camera)
     const bars = new THREE.Group();
-    const top = sz.y * k + (air ? 1.1 : 0) + 0.25;
+    const top = sz.y * k * MK + (air ? 1.1 : 0) + 0.25;
     bars.position.y = top;
     const bw = u.boss ? 1.3 : u.summon ? 0.45 : 0.8;
     const bg = sprite('#05080b', bw + 0.06, 0.13); bg.renderOrder = 8; bars.add(bg);
@@ -237,7 +351,7 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
     }
     holder.add(bars);
     scene.add(holder);
-    v = { u, mech, aura, holder, body, shadow, bars, hp, en, air, sea, top, yaw: u.side === 'ally' ? Math.PI : 0, flash: 0, dead: false, shield: null, bubble: null, born: mode === 'fight' && u.side === 'foe' ? performance.now() : 0 };
+    v = { u, mech, mk: MK, aura, holder, body, shadow, bars, hp, en, air, sea, top, yaw: u.side === 'ally' ? Math.PI : 0, flash: 0, dead: false, shield: null, bubble: null, born: mode === 'fight' && u.side === 'foe' ? performance.now() : 0 };
     if (u.shield) {
       const g = new THREE.CylinderGeometry(0.62, 0.62, 0.9, 14, 1, true, -0.95, 1.9);
       v.shield = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: u.shield.fast ? '#45e3ff' : '#c9d3d8', side: THREE.DoubleSide, ...ADD, opacity: 0.4 }));
@@ -264,6 +378,8 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
     const mA = keep(lam(B.base)), mB = keep(lam(B.tile)), mEdge = keep(lam(B.dark));
     const ground = new THREE.Mesh(keep(new THREE.PlaneGeometry(60, 60)), keep(lam(B.dark)));
     ground.rotation.x = -Math.PI / 2; ground.position.y = -0.16;
+    // land ground stops at the quay: under the sea it poked through the wave troughs as dark blobs
+    if (water.length) ground.position.x = wx(Math.max(...water) + 1) + 30;
     scene.add(ground);
     const frame = new THREE.Mesh(keep(new THREE.BoxGeometry(COLS + 0.5, 0.3, ROWS + 0.5)), mEdge);
     frame.position.y = -0.46; scene.add(frame);
@@ -278,20 +394,8 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
     for (let x = 0; x < COLS; x++) if (!water.includes(x)) for (let i = 0; i < 3; i++) box(scene, lineMat, 0.18, 0.02, 0.05, wx(x + 0.2 + i * 0.3), 0.01, wz(4));
     const tintE = keep(new THREE.MeshBasicMaterial({ color: '#ff3a2a', transparent: true, opacity: 0.05, depthWrite: false }));
     const te = new THREE.Mesh(keep(new THREE.PlaneGeometry(COLS, 3)), tintE); te.rotation.x = -Math.PI / 2; te.position.set(0, 0.005, wz(1.5)); scene.add(te);
-    // water channel
-    if (water.length) {
-      const x0 = Math.min(...water), x1 = Math.max(...water) + 1;
-      const bed = new THREE.Mesh(keep(new THREE.BoxGeometry(x1 - x0, 0.1, ROWS)), keep(lam('#0c2a38')));
-      bed.position.set(wx((x0 + x1) / 2), -0.45, 0); scene.add(bed);
-      waterMesh = new THREE.Mesh(keep(new THREE.PlaneGeometry(x1 - x0, ROWS + 6, 12, 28)), keep(new THREE.MeshLambertMaterial({ color: snow ? '#3d7f9a' : '#1d5a78', transparent: true, opacity: 0.85, flatShading: true })));
-      waterMesh.rotation.x = -Math.PI / 2; waterMesh.position.set(wx((x0 + x1) / 2), -0.1, 0);
-      scene.add(waterMesh);
-      const bank = keep(lam('#4a535c'));
-      for (const xe of [x0, x1]) if (xe > 0 && xe < COLS) { const m = box(scene, bank, 0.08, 0.32, ROWS + 6, wx(xe), -0.12, 0); void m; }
-      // the channel keeps going beyond the board
-      for (const s of [-1, 1]) { const ext = new THREE.Mesh(keep(new THREE.BoxGeometry(x1 - x0, 0.1, 8)), keep(lam('#0c2a38'))); ext.position.set(wx((x0 + x1) / 2), -0.45, s * (ROWS / 2 + 4)); scene.add(ext); }
-    }
-    // ---- v0.9: dressed-up battlefield ----
+    // ---- v0.9 / v2.2 dressing. v2.2: the sea runs along the LEFT long side (water columns + open water
+    // beyond) with a quay wall, foam, buoys and a city across the bay; a second skyline stands behind the enemy.
     const M = {
       dark: keep(lam(B.dark)), speck: keep(lam(B.speck)), wood: keep(lam('#5a4a3a')), snowcap: keep(lam('#e9f1f6')),
       sand: keep(lam(snow ? '#c9d3da' : '#8a7a58')), sand2: keep(lam(snow ? '#b4c0c8' : '#76684a')), concrete: keep(lam(snow ? '#9aa8b4' : '#5a636b')),
@@ -299,9 +403,37 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
       hazY: keep(new THREE.MeshBasicMaterial({ color: '#e2ad2b', toneMapped: false })), hazK: keep(lam('#15181c')),
       red: keep(new THREE.MeshBasicMaterial({ color: '#ff3a2a', toneMapped: false })), cyan: keep(new THREE.MeshBasicMaterial({ color: '#45e3ff', toneMapped: false })),
       warm: keep(new THREE.MeshBasicMaterial({ color: '#ffd38a', toneMapped: false })), pine: keep(lam('#2d4a3a')), trunk: keep(lam('#4a3a2a')),
+      quay: keep(lam(snow ? '#8796a2' : '#4a525a')), foam: keep(new THREE.MeshBasicMaterial({ color: '#d8f4ff', transparent: true, opacity: 0.55, depthWrite: false })),
     };
-    const avoidWater = (x) => water.length && Math.abs(x - wx((Math.min(...water) + Math.max(...water) + 1) / 2)) < 1.4;
-    // tile wear: scorch marks, cracks and oil stains on the board itself (flat, never in the way)
+    const near = COLS / 2, LEN = ROWS + 34;              // +x edge of the board, length of the coast
+    const shore = water.length ? wx(Math.max(...water) + 1) : -COLS / 2; // where land meets water
+    const far = -COLS / 2 - 15;                           // far shore of the bay
+    const landW = near - shore, landC = (near + shore) / 2;
+    // the sea: bed + animated wave surface from the board's water columns out to the far shore
+    {
+      const seaW = shore - far, cx = (shore + far) / 2;
+      const bed = new THREE.Mesh(keep(new THREE.BoxGeometry(seaW, 0.1, LEN)), keep(lam(snow ? '#123848' : '#0b2633')));
+      bed.position.set(cx, -0.55, 0); scene.add(bed);
+      waterMesh = new THREE.Mesh(keep(new THREE.PlaneGeometry(seaW, LEN, 28, 44)), keep(new THREE.MeshLambertMaterial({ color: snow ? '#4a90ad' : '#3a8ab0', emissive: snow ? '#16404e' : '#123e56', transparent: true, opacity: 0.94, flatShading: true, fog: false })));
+      waterMesh.rotation.x = -Math.PI / 2; waterMesh.position.set(cx, -0.12, 0);
+      waterMesh.userData.base = Float32Array.from(waterMesh.geometry.attributes.position.array);
+      scene.add(waterMesh);
+      // quay wall where the land stops: concrete blocks with a hazard edge and bollards
+      for (let z = -LEN / 2; z < LEN / 2; z += 1) {
+        box(scene, M.quay, 0.34, 0.62, 0.98, shore + 0.17, -0.3, z + 0.5);
+        box(scene, (Math.floor(z) & 1) ? M.hazY : M.hazK, 0.36, 0.05, 0.98, shore + 0.17, 0.02, z + 0.5);
+        if ((Math.floor(z) % 3 + 3) % 3 === 0) box(scene, M.steel, 0.14, 0.2, 0.14, shore + 0.24, 0.13, z + 0.5);
+      }
+      box(scene, M.foam, 0.3, 0.02, LEN, shore - 0.12, -0.08, 0);
+      // buoys and a few distant hulls out on the water
+      for (let i = 0; i < 6; i++) { const bz = (r() - 0.5) * 24, bx = shore - 3 - r() * 9; box(scene, i % 2 ? M.red : M.hazY, 0.16, 0.3, 0.16, bx, 0, bz); }
+      for (let i = 0; i < 3; i++) {
+        const g = new THREE.Group(), hx = far + 3 + r() * 5, hz = (r() - 0.5) * 30;
+        box(g, M.steel, 0.9, 0.5, 3.2, 0, 0, 0); box(g, M.dark, 0.6, 0.7, 0.9, 0, 0.55, 0.4); box(g, M.dark, 0.1, 0.8, 0.1, 0, 1, -0.4);
+        g.position.set(hx, 0.05, hz); g.rotation.y = (r() - 0.5) * 0.5; scene.add(g);
+      }
+    }
+    // tile wear: scorch marks and cracks on the land tiles (flat, never in the way)
     const discGeo = keep(new THREE.CircleGeometry(0.5, 10));
     for (let i = 0; i < 9; i++) {
       const x = Math.floor(r() * COLS), y = Math.floor(r() * ROWS);
@@ -315,77 +447,100 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
       if (water.includes(x)) continue;
       box(scene, M.dark, 0.04, 0.012, 0.3 + r() * 0.4, wx(x + 0.5 + (r() - 0.5) * 0.6), 0.004, wz(y + 0.5)).rotation.y = r() * Math.PI;
     }
-    // hazard-striped rails along both long edges of the board
-    for (const sx of [-1, 1]) for (let z = 0; z < ROWS * 2; z++) {
-      const xx = sx * (COLS / 2 + 0.14);
-      if (water.length && ((sx < 0 && water.includes(0)) || (sx > 0 && water.includes(COLS - 1)))) continue;
-      box(scene, z % 2 ? M.hazY : M.hazK, 0.12, 0.12, 0.5, xx, -0.02, wz(0) + 0.25 + z * 0.5);
-    }
-    // sandbag walls just outside the board, with gaps
+    // right edge: low hazard rail + a broken sandbag line
+    for (let z = 0; z < ROWS * 2; z++) box(scene, z % 2 ? M.hazY : M.hazK, 0.12, 0.12, 0.5, near + 0.14, -0.02, wz(0) + 0.25 + z * 0.5);
     const bagGeo = keep(new THREE.BoxGeometry(0.42, 0.18, 0.26));
-    for (const sx of [-1, 1]) {
-      if (water.length && ((sx < 0 && water.includes(0)) || (sx > 0 && water.includes(COLS - 1)))) continue;
-      for (let z = 0; z < ROWS; z++) {
-        if (r() < 0.3) continue;
-        for (let lyr = 0; lyr < 2 + (r() < 0.4 ? 1 : 0); lyr++) {
-          const bag = new THREE.Mesh(bagGeo, lyr % 2 ? M.sand2 : M.sand);
-          bag.position.set(sx * (COLS / 2 + 0.55), 0.09 + lyr * 0.17, wz(z + 0.25 + (lyr % 2) * 0.25));
-          bag.rotation.y = Math.PI / 2 + (r() - 0.5) * 0.2;
-          scene.add(bag);
-          const bag2 = bag.clone(); bag2.position.z += 0.45; scene.add(bag2);
-        }
+    for (let z = 0; z < ROWS; z++) {
+      if (r() < 0.35) continue;
+      for (let lyr = 0; lyr < 2; lyr++) {
+        const bag = new THREE.Mesh(bagGeo, lyr % 2 ? M.sand2 : M.sand);
+        bag.position.set(near + 0.55, 0.09 + lyr * 0.17, wz(z + 0.25 + (lyr % 2) * 0.25));
+        bag.rotation.y = Math.PI / 2 + (r() - 0.5) * 0.2;
+        scene.add(bag);
+        const bag2 = bag.clone(); bag2.position.z += 0.45; scene.add(bag2);
       }
     }
-    // enemy side: concrete barricade line with a red-lit gate; our side: hangar wall with lights
+    // enemy end: concrete barricade with a red-lit gate. Our end: hangar wall.
     const back = -(ROWS / 2 + 0.9), front = ROWS / 2 + 0.9;
-    for (let x = -COLS / 2 - 3; x <= COLS / 2 + 3; x += 1.1) {
-      if (avoidWater(x)) continue;
-      if (Math.abs(x) < 0.8) continue; // gate gap
+    for (let x = shore + 0.6; x <= near + 3; x += 1.1) {
+      if (Math.abs(x - landC) < 0.8) continue; // gate gap
       const blk = box(scene, M.concrete, 0.95, 0.55 + r() * 0.15, 0.4, x, 0.28, back - r() * 0.1);
       blk.rotation.y = (r() - 0.5) * 0.15;
       if (r() < 0.3) box(scene, M.hazY, 0.95, 0.06, 0.41, x, 0.42, back);
     }
-    for (const sx of [-1, 1]) { box(scene, M.steel, 0.25, 1.6, 0.25, sx * 0.85, 0.8, back); box(scene, M.red, 0.18, 0.18, 0.18, sx * 0.85, 1.7, back); }
-    box(scene, M.steel, 1.95, 0.18, 0.2, 0, 1.5, back);
-    if (!avoidWater(0)) for (let x = -COLS / 2 - 2; x <= COLS / 2 + 2; x += 2.2) {
-      if (avoidWater(x)) continue;
+    for (const sx of [-1, 1]) { box(scene, M.steel, 0.25, 1.6, 0.25, landC + sx * 0.85, 0.8, back); box(scene, M.red, 0.18, 0.18, 0.18, landC + sx * 0.85, 1.7, back); }
+    box(scene, M.steel, 1.95, 0.18, 0.2, landC, 1.5, back);
+    for (let x = shore + 1.1; x <= near + 2.5; x += 2.2) {
       box(scene, M.dark, 2.1, 1.2, 0.5, x, 0.6, front + 1.4);
       box(scene, M.cyan, 0.5, 0.06, 0.05, x, 1.0, front + 1.14);
     }
-    // lamp posts at the four corners (glowing bulbs + a soft light)
-    for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-      const x = sx * (COLS / 2 + 1.1), z = sz * (ROWS / 2 + 0.4);
-      if (avoidWater(x)) continue;
+    // lamp posts on the quay and the right corners
+    for (const [x, z] of [[shore + 0.4, -(ROWS / 2 + 0.4)], [shore + 0.4, ROWS / 2 + 0.4], [near + 1.1, -(ROWS / 2 + 0.4)], [near + 1.1, ROWS / 2 + 0.4]]) {
+      const sx = x > 0 ? 1 : -1;
       box(scene, M.steel, 0.1, 2.4, 0.1, x, 1.2, z);
       box(scene, M.steel, 0.5, 0.08, 0.1, x - sx * 0.2, 2.4, z);
       box(scene, M.warm, 0.22, 0.1, 0.16, x - sx * 0.4, 2.33, z);
-      const L = new THREE.PointLight('#ffd38a', 1.4, 4.5, 1.6); L.position.set(x - sx * 0.4, 2.1, z); scene.add(L);
+      // perf: no PointLight here; every point light is paid per pixel on every lit material
     }
-    // czech hedgehogs, craters, wrecks, crates, barrels, ruins, trees
+    // props: low ones on the right side, any size behind the enemy line
     const hedge = (x, z) => { for (let k = 0; k < 3; k++) { const m = box(scene, M.rust, 0.08, 0.08, 0.9, x, 0.28, z); m.rotation.set(k === 0 ? 0.8 : 0, k * Math.PI / 3, k === 2 ? 0.8 : 0); } };
     const crater = (x, z, k) => { const d = new THREE.Mesh(discGeo, M.scorch); d.rotation.x = -Math.PI / 2; d.position.set(x, -0.15, z); d.scale.setScalar(k); scene.add(d); for (let j = 0; j < 6; j++) { const a = (j / 6) * Math.PI * 2; box(scene, M.speck, 0.2, 0.1, 0.2, x + Math.cos(a) * k * 0.5, -0.1, z + Math.sin(a) * k * 0.5).rotation.y = a; } };
     const wreckHull = (x, z) => { const g = new THREE.Group(); box(g, M.rust, 1.2, 0.4, 0.8, 0, 0.2, 0); box(g, M.dark, 0.6, 0.3, 0.6, 0.1, 0.55, 0); box(g, M.dark, 0.9, 0.08, 0.08, 0.6, 0.6, 0).rotation.z = -0.4; g.position.set(x, -0.05, z); g.rotation.set(0.1, r() * 6, 0.12); scene.add(g); };
     for (let i = 0; i < 70; i++) {
-      const side = r() < 0.5 ? -1 : 1;
-      let x = side * (COLS / 2 + 1.2 + r() * 7), z = (r() - 0.5) * 22;
-      if (r() < 0.3) { x = (r() - 0.5) * 16; z = -(ROWS / 2 + 2 + r() * 6); }
-      if (avoidWater(x)) continue;
+      const atEnd = r() < 0.55;
+      const x = atEnd ? shore + 0.5 + r() * (landW + 6) : near + 1.3 + r() * 5;
+      const z = atEnd ? -(ROWS / 2 + 2.2 + r() * 9) : (r() - 0.5) * (ROWS + 6); // never between the board and the camera
       const kind = r();
-      if (snow && kind < 0.35) { const tr = new THREE.Mesh(keep(new THREE.ConeGeometry(0.5 + r() * 0.4, 1.6 + r(), 6)), M.pine); tr.position.set(x, 0.7, z); scene.add(tr); box(scene, M.snowcap, 0.6, 0.15, 0.6, x, 1.5, z); continue; }
-      if (kind < 0.3) box(scene, r() < 0.5 ? M.dark : M.speck, 0.8 + r() * 2.2, 0.4 + r() * 2.6, 0.8 + r() * 2.2, x, 0.5, z).rotation.y = r() * 0.4;
+      if (snow && atEnd && kind < 0.35) { const tr = new THREE.Mesh(keep(new THREE.ConeGeometry(0.5 + r() * 0.4, 1.6 + r(), 6)), M.pine); tr.position.set(x, 0.7, z); scene.add(tr); box(scene, M.snowcap, 0.6, 0.15, 0.6, x, 1.5, z); continue; }
+      if (kind < 0.3) { if (atEnd) box(scene, r() < 0.5 ? M.dark : M.speck, 0.8 + r() * 2.2, 0.4 + r() * 2.6, 0.8 + r() * 2.2, x, 0.5, z).rotation.y = r() * 0.4; else crater(x, z, 0.6 + r() * 0.6); }
       else if (kind < 0.45) hedge(x, z);
       else if (kind < 0.55) crater(x, z, 0.8 + r() * 0.9);
       else if (kind < 0.62) wreckHull(x, z);
-      else if (kind < 0.8) { const c = box(scene, M.wood, 0.6, 0.6, 0.6, x, 0.15, z); c.rotation.y = r(); if (r() < 0.5) box(scene, M.wood, 0.5, 0.5, 0.5, x + 0.1, 0.7, z).rotation.y = r(); }
+      else if (kind < 0.8) { const c = box(scene, M.wood, 0.6, 0.6, 0.6, x, 0.15, z); c.rotation.y = r(); if (atEnd && r() < 0.5) box(scene, M.wood, 0.5, 0.5, 0.5, x + 0.1, 0.7, z).rotation.y = r(); }
       else { const br = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.22, 0.22, 0.6, 8)), r() < 0.5 ? M.rust : keep(lam('#3a5a4a'))); br.position.set(x, 0.15, z); scene.add(br); }
     }
-    // distant fires: glowing embers with smoke (animated in the frame loop)
-    for (let i = 0; i < 3; i++) {
-      const x = (i - 1) * 6 + (r() - 0.5) * 3, z = -(ROWS / 2 + 5 + r() * 4);
-      if (avoidWater(x)) continue;
+    // fires: embers behind both ends, burning wrecks right past the board's ends
+    for (const sz of [-1, 1]) {
+      const x = landC + (r() - 0.5) * 3, z = sz * (ROWS / 2 + 5 + r() * 3);
       const ember = box(scene, M.warm, 0.5, 0.25, 0.5, x, 0.1, z);
       const L = new THREE.PointLight('#ff7a2a', 2, 6, 1.5); L.position.set(x, 0.8, z); scene.add(L);
       fires.push({ x, z, L, ember, ph: r() * 6 });
+      const wxn = near + 0.8, wzn = sz * (ROWS / 2 + 1.6);
+      wreckHull(wxn, wzn);
+      const L2 = new THREE.PointLight('#ff7a2a', 2, 5, 1.5); L2.position.set(wxn, 0.9, wzn); scene.add(L2);
+      fires.push({ x: wxn, z: wzn, L: L2, ember: null, ph: r() * 6, near: true });
+    }
+    // ruined city skyline across the bay, lit windows facing us (one instanced mesh)
+    const bld = [keep(lam('#1c242c')), keep(lam('#242e38')), keep(lam('#161d24'))];
+    const wins = [];
+    for (let i = 0; i < 26; i++) {
+      const z = -27 + i * 2.1 + (r() - 0.5) * 0.8, x = far - 1 - r() * 7;
+      const w = 1.3 + r() * 1.5, h = 2.5 + r() * 8, d = 1.4 + r() * 2;
+      box(scene, bld[i % 3], w, h, d, x, h / 2 - 0.2, z);
+      if (r() < 0.6) box(scene, bld[(i + 1) % 3], w * 0.8, h * 0.22, d * 0.55, x, h + h * 0.06, z + (r() - 0.5) * d * 0.3).rotation.x = (r() - 0.5) * 0.6;
+      for (let k = 0; k < h * 2; k++) if (r() < 0.3) wins.push([x + w / 2 + 0.02, 0.6 + r() * (h - 1), z + (r() - 0.5) * (d - 0.4)]);
+      // smoke only: a light per random skyline fire made the light count (and so every lit
+      // shader) differ from board to board, recompiling all of them each round
+      if (r() < 0.18) fires.push({ x: x + w / 2 + 0.4, z, L: null, ember: null, ph: r() * 6, big: true });
+    }
+    const winsZ = [];
+    for (let i = 0; i < 14; i++) {
+      const x = shore + 1 + i * 1.9 + (r() - 0.5) * 0.6, z = -(ROWS / 2 + 10 + r() * 8);
+      const w = 1.4 + r() * 1.6, h = 2.5 + r() * 7, d = 1.3 + r() * 1.5;
+      box(scene, bld[i % 3], w, h, d, x, h / 2 - 0.2, z);
+      for (let k = 0; k < h * 2; k++) if (r() < 0.3) winsZ.push([x + (r() - 0.5) * (w - 0.4), 0.6 + r() * (h - 1), z + d / 2 + 0.02]);
+    }
+    if (winsZ.length) {
+      const wm = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(0.14, 0.18, 0.02)), keep(new THREE.MeshBasicMaterial({ color: '#ffb35a', toneMapped: false, fog: false })), winsZ.length);
+      const mt = new THREE.Matrix4();
+      winsZ.forEach(([x, y, z], i) => { mt.makeTranslation(x, y, z); wm.setMatrixAt(i, mt); });
+      scene.add(wm);
+    }
+    if (wins.length) {
+      const wm = new THREE.InstancedMesh(keep(new THREE.BoxGeometry(0.02, 0.18, 0.14)), keep(new THREE.MeshBasicMaterial({ color: '#ffb35a', toneMapped: false, fog: false })), wins.length);
+      const mt = new THREE.Matrix4();
+      wins.forEach(([x, y, z], i) => { mt.makeTranslation(x, y, z); wm.setMatrixAt(i, mt); });
+      scene.add(wm);
     }
   }
   // ---- effects ----
@@ -452,6 +607,41 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
     const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(arr), new THREE.LineBasicMaterial({ color: col, ...ADD }));
     addFx(l, ms, (k) => { l.material.opacity = 1 - k; });
   }
+  // a glowing streak of length `len` that flies from a to z (gun rounds read as tracers, not dots)
+  function tracer(a, z, col, ms, { len = 0.55, w = 0.05, delay = 0 } = {}) {
+    const m = new THREE.Mesh(cylGeo, matOf(col, 1));
+    const dir = z.clone().sub(a), D = dir.length() || 1;
+    dir.divideScalar(D);
+    m.quaternion.setFromUnitVectors(UPV, dir);
+    m.scale.set(w, Math.min(len, D), w);
+    m.visible = false;
+    const t0 = performance.now() + delay;
+    addFx(m, ms + delay, () => {
+      const k = Math.max(0, Math.min(1, (performance.now() - t0) / ms));
+      m.visible = performance.now() >= t0;
+      m.position.copy(a).addScaledVector(dir, Math.max(len / 2, k * D - len / 2));
+    });
+  }
+  // explosive rounds: an elongated body on an arc with a smoke trail (trail off = cannon shell / grenade)
+  function shell(a, z, col, ms, { arc = 0, delay = 0, size = 0.13, trail = true } = {}) {
+    const m = new THREE.Mesh(ballGeo, matOf(col, 1));
+    m.scale.set(size, size, size * 2.6);
+    m.visible = false;
+    const t0 = performance.now() + delay;
+    const prev = a.clone();
+    addFx(m, ms + delay, () => {
+      const k = Math.max(0, Math.min(1, (performance.now() - t0) / ms));
+      m.visible = performance.now() >= t0;
+      const p = a.clone().lerp(z, k);
+      p.y += Math.sin(k * Math.PI) * arc;
+      if (m.visible) {
+        m.lookAt(p.clone().add(p.clone().sub(prev)));
+        if (trail && parts.length < NP) parts.push({ x: p.x, y: p.y, z: p.z, vx: (Math.random() - 0.5) * 0.1, vy: 0.15, vz: (Math.random() - 0.5) * 0.1, life: 0.6, max: 0.6, c: new THREE.Color(Math.random() < 0.3 ? '#ffb23a' : '#9aa3aa'), g: 0 });
+      }
+      prev.copy(p);
+      m.position.copy(p);
+    });
+  }
   const recent = [];
   function floatText(p, text, col, big = false, ms = 850) {
     if (!popText) return;
@@ -496,7 +686,7 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
     addFx(sp, ms, (k) => { sp.scale.setScalar(size * (0.6 + 0.6 * k)); sp.material.opacity = 1 - k; });
   }
   const smoke = [];
-  const SMOKE_N = 90;
+  const SMOKE_N = 150;
   for (let i = 0; i < SMOKE_N; i++) {
     const sp = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: SMOKE_TEX, color: '#5a5f66', transparent: true, depthWrite: false, opacity: 0 })));
     sp.visible = false; fxLayer.add(sp); smoke.push({ sp, life: 0, max: 1, vx: 0, vy: 0, vz: 0, s0: 0.3, s1: 1 });
@@ -505,11 +695,11 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
   // enemy weapon looks per type (a = muzzle, z = target)
   const FOE_SHOT = {
     sniper: (a, z, col) => { beamLine(a, z, col, 0.05, 220); glowAt(z, 1.2, col, 200); },
-    jet: (a, z, col) => { for (let i = 0; i < 4; i++) bolt(a, z.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 0, (Math.random() - 0.5) * 0.4)), col, 120, { delay: i * 40 }); },
-    heli: (a, z, col) => { bolt(a, z, col, 300, { kind: 'missile', arc: 0.4 }); bolt(a, z, col, 300, { kind: 'missile', arc: 0.7, delay: 120 }); },
-    gunboat: (a, z, col) => bolt(a, z, col, 260, { kind: 'missile', arc: 0.6 }),
-    frigate: (a, z, col) => { for (let i = 0; i < 3; i++) bolt(a, z.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, 0, (Math.random() - 0.5) * 0.8)), col, 420, { kind: 'missile', arc: 1.8, delay: i * 90 }); },
-    arty: (a, z, col) => bolt(a, z, col, 480, { kind: 'missile', arc: 2.4 }),
+    jet: (a, z, col) => { for (let i = 0; i < 4; i++) tracer(a, z.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 0, (Math.random() - 0.5) * 0.4)), col, 120, { len: 0.5, w: 0.04, delay: i * 40 }); },
+    heli: (a, z, col) => { shell(a, z, col, 300, { size: 0.1, arc: 0.4 }); shell(a, z, col, 300, { size: 0.1, arc: 0.7, delay: 120 }); },
+    gunboat: (a, z, col) => shell(a, z, col, 260, { size: 0.1, arc: 0.6 }),
+    frigate: (a, z, col) => { for (let i = 0; i < 3; i++) shell(a, z.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.8, 0, (Math.random() - 0.5) * 0.8)), col, 420, { size: 0.1, arc: 1.8, delay: i * 90 }); },
+    arty: (a, z, col) => shell(a, z, col, 480, { size: 0.1, arc: 2.4 }),
     hover: (a, z, col) => { for (let i = 0; i < 2; i++) setTimeout(() => beamLine(a, z, col, 0.05, 80), i * 80); },
     cmdr: (a, z, col) => bolt(a, z, col, 220, { kind: 'orb' }),
   };
@@ -577,24 +767,32 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
         const a = muzzle(s), z = wpos(d, 0.45);
         const kind = e.dmgType === 'eng' ? 'beam' : e.dmgType === 'ldk' || e.big ? 'missile' : 'bullet';
         const col = ally ? DMG_COL[e.dmgType] || '#ffe08a' : FOE_SHOT_COL[e.kind] || '#ff6a5a';
-        ball(a, 0.25, col, 90);
-        glowAt(a, 0.9, col, 110);
+        // small muzzle flash only: the round itself is the show
+        glowAt(a, 0.55, col, 90);
         if (!ally && FOE_SHOT[e.kind]) { FOE_SHOT[e.kind](a, z, col); continue; }
-        if (e.arm === 'shotgun') { for (let i = 0; i < 4; i++) bolt(a, z.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, 0, (Math.random() - 0.5) * 0.5)), col, 110); }
-        else if (e.arm === 'gatling') { for (let i = 0; i < 3; i++) bolt(a, z.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.2, (Math.random() - 0.5) * 0.3)), col, 130, { delay: i * 45 }); }
+        const jit = (r) => z.clone().add(new THREE.Vector3((Math.random() - 0.5) * r, (Math.random() - 0.5) * r * 0.5, (Math.random() - 0.5) * r));
+        if (e.arm === 'gatling') { for (let i = 0; i < 5; i++) tracer(a, jit(0.35), '#ffd34a', 110, { len: 0.5, w: 0.035, delay: i * 40 }); }
+        else if (e.arm === 'cannon') { ball(a, 0.3, '#ffb23a', 90); puff(a, { life: 0.8, s0: 0.2, s1: 0.8, vy: 0.3, spread: 0.15, op: 0.5 }); shell(a, z, '#ffe08a', 200, { size: 0.12, trail: false }); }
+        else if (e.arm === 'sniper') { tracer(a, z, '#fff4c0', 70, { len: 1.4, w: 0.03 }); beamLine(a, z, '#ffe08a', 0.015, 160); }
+        else if (e.arm === 'rocket') { for (let i = 0; i < 2; i++) shell(a, jit(0.4), '#ff8a3a', 300, { arc: 0.35 + i * 0.25, delay: i * 90, size: 0.09 }); }
+        else if (e.arm === 'missile') shell(a, z, '#ff6a3a', 420, { arc: 1.4, size: 0.11 });
+        else if (e.arm === 'grenade') shell(a, z, '#8a9a5a', 400, { arc: 1.6, size: 0.1, trail: false });
+        else if (e.arm === 'shotgun') { for (let i = 0; i < 6; i++) tracer(a, jit(0.6), '#ffe08a', 100, { len: 0.3, w: 0.03 }); }
         else if (e.arm === 'flamer') { for (let i = 0; i < 16; i++) { if (parts.length < NP) { const dv = z.clone().sub(a); parts.push({ x: a.x, y: a.y, z: a.z, vx: dv.x * 2 + (Math.random() - 0.5), vy: dv.y * 2 + Math.random() * 0.5, vz: dv.z * 2 + (Math.random() - 0.5), life: 0.45, max: 0.45, c: new THREE.Color(i % 2 ? '#ff8a3a' : '#ffd34a'), g: -1 }); } } }
         else if (e.arm === 'pulse') { for (let i = 0; i < 2; i++) setTimeout(() => beamLine(a, z, '#45e3ff', 0.06, 90), i * 70); }
         else if (e.arm === 'plasma') bolt(a, z, '#45e3ff', 240, { kind: 'orb' });
         else if (e.arm === 'arc' || e.arm === 'rail') { /* chain / rail events draw these */ }
-        else if (kind === 'beam') beamLine(a, z, col, 0.07, 110);
-        else bolt(a, z, col, e.lob ? 380 : kind === 'missile' ? 260 : 150, { kind, arc: e.lob ? 1.6 : kind === 'missile' ? 0.5 : 0 });
+        else if (kind === 'beam') beamLine(a, z, col, 0.09, 140);
+        else if (kind === 'missile' || e.lob) shell(a, z, col, e.lob ? 380 : 280, { arc: e.lob ? 1.6 : 0.5, size: 0.1 });
+        else tracer(a, z, col, 140, { len: 0.6, w: 0.045 });
       } else if (e.t === 'hit') {
         const d = unitById(e.to);
         if (!d) continue;
         const z = wpos(d, 0.5);
         hitFlash(d);
         sfx.hit?.(e);
-        if (!e.thorn) glowAt(z, e.crit || e.big ? 1.6 : 0.8, e.crit ? '#ffd34a' : d.side === 'ally' ? '#ff6a5a' : '#ffe8b0', e.crit ? 220 : 120);
+        if (!e.thorn) glowAt(z, e.crit || e.big ? 1.4 : 0.5, e.crit ? '#ffd34a' : d.side === 'ally' ? '#ff6a5a' : '#ffe8b0', e.crit ? 200 : 90);
+        if (e.dmgType === 'ldk' && !e.melee) ball(z, e.big ? 0.8 : 0.5, '#ff8a3a', 220); // only explosives burst
         if (e.melee) {
           burst(z, 12, ['#ffd34a', '#ffffff'], 2.4, 1, 0.35);
           ball(z, 0.4, '#ffd34a', 120);
@@ -740,6 +938,14 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
       else if (e.t === 'launch') {
         const s = unitById(e.from);
         if (s) { const p = wpos(s, 1); ring({ x: p.x, z: p.z }, 0.9, '#5bff9b', 320); floatText(p.add(new THREE.Vector3(0, 0.4, 0)), 'DRONE MELUNCUR', '#5bff9b'); }
+      } else if (e.t === 'phase') {
+        cutin('HINDARI ZONA MERAH · ATK BOSS +30%', '#ff4d6a', 'FASE 2 · NGAMUK');
+        freeze = now + 650; shake = 0.5; sfx.boom?.();
+        const f = unitById(e.to);
+        if (f) { const p = wpos(f, 0.5); glowAt(p, 4, '#ff3a2a', 600); burst(p, 40, ['#ff4d6a', '#ffd34a'], 3); }
+      } else if (e.t === 'combo') {
+        cutin('2 SKILL BARENGAN · DAMAGE x1.5', '#ffd34a', 'COMBO!');
+        callout(`COMBO x1.5`, '#ffd34a');
       } else if (e.t === 'mark') sfx.skill?.(e);
       else if (e.t === 'support') {
         // commander call-ins: jets streak over for the air strike, a crate drops for repairs
@@ -787,6 +993,9 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
   const tauntMat = keep(new THREE.MeshBasicMaterial({ color: '#ffd34a', ...ADD, opacity: 0.22 }));
   const zoneMat = keep(new THREE.MeshBasicMaterial({ color: '#ff3a2a', ...ADD, opacity: 0.5, side: THREE.DoubleSide }));
   const zoneMeshes = [];
+  const redFill = keep(new THREE.MeshBasicMaterial({ color: '#ff2a3a', ...ADD, opacity: 0.3 }));
+  const redRing = keep(new THREE.MeshBasicMaterial({ color: '#ff6a7a', ...ADD, opacity: 0.9, side: THREE.DoubleSide }));
+  const redMeshes = [];
   const aimLine = new THREE.Mesh(cylGeo, keep(matOf('#5bff9b', 0.6)));
   aimLine.visible = false; scene.add(aimLine);
 
@@ -804,6 +1013,7 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
   let sweepN = 0;
   function updateUnits(t, now, dt) {
     const sec = t / 1000;
+    warmStep();
     if (++sweepN % 30 === 0) { const ids = new Set(all().map((u) => u.id)); for (const [id, v] of views) if (!ids.has(id)) dropView(id, v); }
     for (const u of all()) {
       if (!u.alive && u.summon) { const v0 = views.get(u.id); if (v0 && !v0.gone) { v0.holder.visible = false; v0.gone = true; } continue; }
@@ -861,13 +1071,14 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
       if (v.born && drop === 0) { v.born = 0; const q = v.holder.position; burst(new THREE.Vector3(q.x, 0.1, q.z), 14, ['#8a7a66', '#ffd34a'], 1.6, 0.6); ring({ x: q.x, z: q.z }, 1.2, '#ff6a5a', 350); }
       v.body.position.y = air + bob + drop * drop * 6;
       v.body.rotation.z = u.domain === 'sea' ? Math.sin(sec * 1.7 + u.x) * 0.04 : v.air ? Math.sin(sec * 1.3) * 0.06 : 0;
-      v.shadow.scale.setScalar((v.air ? 0.5 : 0.75) * (u.summon ? 0.5 : u.side === 'ally' ? 1.02 : Math.max(0.75, (u.r || 0.4) * 2.4)));
+      v.shadow.scale.setScalar(v.mk * (v.air ? 0.5 : 0.75) * (u.summon ? 0.5 : u.side === 'ally' ? 1.02 : Math.max(0.75, (u.r || 0.4) * 2.4)));
       v.shadow.material = shadowMat;
       v.mech.animate?.(sec);
       v.aura?.setWeak(u.hp < u.hpMax * 0.25);
       v.aura?.animate(sec);
       // bars
       v.bars.position.y = v.top + (v.air ? 0.0 : 0) + bob;
+      v.bars.quaternion.copy(camera.quaternion); // bar segments run along the screen, whatever the view
       v.hp.scale.x = Math.max(0.001, (u.boss ? 1.3 : u.summon ? 0.45 : 0.8) * (u.hp / u.hpMax));
       if (u.side === 'ally' && !u.summon) {
         v.hp.material.color.set(u.hp / u.hpMax > 0.35 ? '#5bff9b' : '#ff8a3a');
@@ -937,9 +1148,18 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
   const ro = new ResizeObserver(resize);
   ro.observe(canvas);
   resize();
+  // v2.1: placement looks from high up (easy tapping); the fight drops to a lower 3/4 view
+  const CAM_PLACE = new THREE.Vector3(0, 0.86, 0.6).normalize(), CAM_FIGHT = new THREE.Vector3(0, 0.47, 0.88).normalize();
+  // v2.7d: in the fight the player can drag left/right to orbit the camera around the board
+  let orbitYaw = 0, orbitGoal = 0, orbit = null;
+  const ORBIT_MAX = 0.7, camTmp = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   function updateCamera(now) {
-    const d = baseDist, lk = look.clone();
-    camera.position.copy(lk).addScaledVector(camDir, d);
+    camDir.lerp(mode === 'fight' ? CAM_FIGHT : CAM_PLACE, 0.06).normalize();
+    look.z += ((mode === 'fight' ? 1.4 : 0.3) - look.z) * 0.06;
+    if (mode !== 'fight') orbitGoal = 0;
+    orbitYaw += (orbitGoal - orbitYaw) * 0.18;
+    const d = baseDist * (mode === 'fight' ? 1.3 : 1), lk = look.clone(); // v2.7: pulled back so big auras + machines fit
+    camera.position.copy(lk).addScaledVector(camTmp.copy(camDir).applyAxisAngle(UP, orbitYaw), d);
     if (shake > 0.004) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; shake *= 0.86; }
     camera.lookAt(lk);
   }
@@ -965,17 +1185,29 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
     deploy.visible = mode === 'place';
     if (mode === 'place') {
       const focusU = b.allies.find((a) => a.uid === (drag?.uid || sel));
+      // while dragging, light the whole footprint the machine would take
+      const fc = drag?.cell && place[drag.uid], fw = fc?.[2] || 1, fh = fc?.[3] || 1;
       for (const m of deployCells) {
         const [x, y] = m.userData.cell;
         const ok = !focusU || canStand(focusU.domain, x, water);
-        m.material = drag?.cell && drag.cell[0] === x && drag.cell[1] === y ? cellMatHi : ok ? cellMatOk : cellMatBad;
+        const hi = fc && x >= drag.cell[0] && x < drag.cell[0] + fw && y >= drag.cell[1] && y < drag.cell[1] + fh;
+        m.material = hi ? cellMatHi : ok ? cellMatOk : cellMatBad;
       }
       cellMatOk.opacity = 0.34 + 0.12 * Math.sin(now / 250);
     }
     // artillery zones
-    const zones = b.zones || [];
+    const zones = (b.zones || []).filter((z) => !z.foe), red = (b.zones || []).filter((z) => z.foe);
     while (zoneMeshes.length < zones.length) { const m = new THREE.Mesh(ringGeo, zoneMat); m.rotation.x = -Math.PI / 2; scene.add(m); zoneMeshes.push(m); }
     zoneMeshes.forEach((m, i) => { const z = zones[i]; m.visible = !!z; if (z) { m.position.set(wx(z.x), 0.04, wz(z.y)); m.scale.setScalar(z.r * (0.9 + 0.1 * Math.sin(now / 60))); } });
+    while (redMeshes.length < red.length) { const d = new THREE.Mesh(SHADOW_GEO, redFill), o = new THREE.Mesh(ringGeo, redRing); d.rotation.x = o.rotation.x = -Math.PI / 2; scene.add(d, o); redMeshes.push([d, o]); }
+    redMeshes.forEach(([d, o], i) => {
+      const z = red[i]; d.visible = o.visible = !!z;
+      if (!z) return;
+      const k = Math.max(0, Math.min(1, (z.at - b.t) / 1.8));
+      d.position.set(wx(z.x), 0.035, wz(z.y)); d.scale.setScalar(z.r * 2);
+      o.position.set(wx(z.x), 0.045, wz(z.y)); o.scale.setScalar(z.r * (1 + k * 0.8));
+    });
+    redFill.opacity = 0.22 + 0.18 * (Math.floor(now / 100) % 2);
     zoneMat.opacity = 0.35 + 0.3 * (Math.floor(now / 120) % 2);
     // channelled beam
     const bmId = Object.keys(beamOn)[0];
@@ -1040,17 +1272,25 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
       if (now >= f.t1) { fxLayer.remove(f.obj); f.obj.material?.dispose(); if (f.obj.isLine) f.obj.geometry.dispose(); if (f.obj.geometry && !f.obj.isSprite && f.obj.geometry !== debrisGeo && f.obj.geometry !== ringGeo && f.obj.geometry !== ballGeo && f.obj.geometry !== cylGeo && !f.obj.isLine) f.obj.geometry.dispose?.(); fx.splice(i, 1); }
     }
     flash.intensity *= 0.85;
-    if (waterMesh) waterMesh.position.y = -0.1 + Math.sin(now / 700) * 0.02;
+    if (waterMesh) {
+      const pa = waterMesh.geometry.attributes.position, base = waterMesh.userData.base, t = now / 900;
+      for (let i = 0; i < pa.count; i++) { const x = base[i * 3], y = base[i * 3 + 1]; pa.array[i * 3 + 2] = Math.sin(x * 1.1 + t * 1.3) * 0.05 + Math.cos(y * 0.7 - t) * 0.04; }
+      pa.needsUpdate = true;
+    }
     for (const f of fires) {
-      f.L.intensity = 1.6 + Math.sin(now / 90 + f.ph) * 0.5 + Math.random() * 0.3;
+      if (f.L) f.L.intensity = 1.6 + Math.sin(now / 90 + f.ph) * 0.5 + Math.random() * 0.3;
       if (Math.random() < 0.25 && parts.length < NP) parts.push({ x: f.x + (Math.random() - 0.5) * 0.4, y: 0.4, z: f.z, vx: (Math.random() - 0.5) * 0.1, vy: 0.9, vz: 0, life: 2.2, max: 2.2, c: new THREE.Color(Math.random() < 0.3 ? '#ff8a3a' : '#2a2e33'), g: -0.2 });
+      // v2.1: rising smoke columns over every fire, flame flicker on the near wrecks
+      if (Math.random() < (f.big ? 0.05 : 0.035) * dt * 60) puff(new THREE.Vector3(f.x, f.near ? 0.7 : 1, f.z), { life: f.big ? 6 : 4, s0: f.near ? 0.3 : 0.8, s1: f.big ? 5 : f.near ? 1.6 : 3, vy: f.big ? 1.1 : 0.7, spread: 0.5, op: 0.42, col: '#24282e' });
+      if (f.near && Math.random() < 0.5 && parts.length < NP) parts.push({ x: f.x + (Math.random() - 0.5) * 0.5, y: 0.5, z: f.z + (Math.random() - 0.5) * 0.4, vx: 0, vy: 0.8 + Math.random(), vz: 0, life: 0.6, max: 0.6, c: new THREE.Color(Math.random() < 0.5 ? '#ffb23a' : '#ff5a1a'), g: -0.5 });
     }
     updateCamera(now);
     gl.render(scene, camera);
   }
 
   // ---- placement input ----
-  function placePos(u) { const cl = place[u.uid]; return { x: cl[0] + 0.5, y: cl[1] + 0.5 }; }
+  const centreOf = (cl) => ({ x: cl[0] + (cl[2] || 1) / 2, y: cl[1] + (cl[3] || 1) / 2 });
+  function placePos(u) { return centreOf(place[u.uid]); }
   const ray = new THREE.Raycaster();
   const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   function groundAt(e) {
@@ -1060,22 +1300,48 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
     return ray.ray.intersectPlane(plane, hit) ? hit : null;
   }
   const cellAt = (h) => { if (!h) return null; const cx = Math.floor(h.x + COLS / 2), cy = Math.floor(h.z + ROWS / 2); return cx >= 0 && cx < COLS && BOARD.deploy.includes(cy) ? [cx, cy] : null; };
-  const uidAtCell = (cl) => Object.keys(place).find((id) => place[id][0] === cl[0] && place[id][1] === cl[1]);
   const allyOf = (uid) => b.allies.find((a) => a.uid === uid);
-  const legal = (uid, cl) => { const a = allyOf(uid); return !a || canStand(a.domain, cl[0], water); };
-  function moveTo(uid, cl) {
-    const other = uidAtCell(cl);
-    if (!legal(uid, cl) || (other && other !== uid && !legal(other, place[uid]))) { onPlace?.(place, { bad: allyOf(uid)?.domain }); return; }
-    if (other && other !== uid) place[other] = place[uid];
-    place[uid] = cl;
-    for (const a of b.allies) if (a.uid === uid || a.uid === other) { const c2 = place[a.uid]; a.x = c2[0] + 0.5; a.y = c2[1] + 0.5; a.row0 = c2[1]; }
+  const sync = (a) => { const cl = place[a.uid], c = centreOf(cl); a.x = c.x; a.y = c.y; a.row0 = cl[1]; a.row1 = cl[1] + (cl[3] || 1) - 1; };
+  // Move a machine so its footprint covers `cell`. Machines it lands on are pushed to the nearest
+  // free legal spot; if one of them has nowhere to go, the move is refused.
+  function moveTo(uid, cell) {
+    const a = allyOf(uid), cur = place[uid];
+    if (!a || !cur) return;
+    const w = cur[2] || 1, h = cur[3] || 1;
+    let to = null;
+    for (let dy = 0; dy < h && !to; dy++) for (let dx = 0; dx < w && !to; dx++) {
+      const cl = [cell[0] - dx, cell[1] - dy, w, h];
+      if (legalCell(a, cl, water)) to = cl;
+    }
+    if (!to) { onPlace?.(place, { bad: a.domain }); return; }
+    const mine = new Set(cellsOf(to));
+    const hit = Object.keys(place).filter((id) => id !== uid && cellsOf(place[id]).some((k) => mine.has(k)));
+    const next = { ...place, [uid]: to };
+    const taken = new Set(Object.entries(next).filter(([id]) => !hit.includes(id)).flatMap(([, cl]) => cellsOf(cl)));
+    for (const id of hit) {
+      const o = allyOf(id), cl = place[id];
+      // prefer the spot the dragged machine left, then anywhere near the pushed one's row
+      let spot = null;
+      const back = [cur[0], cur[1], cl[2] || 1, cl[3] || 1];
+      if (o && legalCell(o, back, water) && !cellsOf(back).some((k) => taken.has(k))) spot = back;
+      else if (o) spot = spotFor(o, [cl[2] || 1, cl[3] || 1], taken, water, cl[1]);
+      if (!spot) { onPlace?.(place, { bad: o?.domain || a.domain }); return; }
+      next[id] = spot;
+      cellsOf(spot).forEach((k) => taken.add(k));
+    }
+    Object.assign(place, next);
+    for (const x of b.allies) if (x.uid === uid || hit.includes(x.uid)) sync(x);
     onPlace?.(place);
   }
-  // pick a unit by the nearest placed cell to the pointer (models are taller than their cell)
+  // pick a unit by the nearest footprint centre to the pointer (models are taller than their cell)
   function unitNear(h) {
     if (!h) return null;
-    let best = null, bd = 0.75;
-    for (const [uid, cl] of Object.entries(place)) { const d = Math.hypot(h.x - wx(cl[0] + 0.5), h.z - wz(cl[1] + 0.5)); if (d < bd) { bd = d; best = uid; } }
+    let best = null, bd = Infinity;
+    for (const [uid, cl] of Object.entries(place)) {
+      const c = centreOf(cl), reach = 0.45 + 0.3 * Math.max(cl[2] || 1, cl[3] || 1);
+      const d = Math.hypot(h.x - wx(c.x), h.z - wz(c.y));
+      if (d < reach && d < bd) { bd = d; best = uid; }
+    }
     return best;
   }
   // ---- call-in aiming (fight mode): a ring follows the pointer, tap to drop ----
@@ -1092,6 +1358,7 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
     aimRing.visible = aimDisc.visible = true;
   }
   const onDown = (e) => {
+    if (mode === 'fight' && !aim) { orbit = { x: e.clientX, g: orbitGoal, id: e.pointerId }; canvas.setPointerCapture(e.pointerId); return; }
     if (aim && mode === 'fight') {
       const h = groundAt(e);
       if (!h) return;
@@ -1107,6 +1374,7 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
     else { const cl = cellAt(h); if (cl && sel) { moveTo(sel, cl); sel = null; } }
   };
   const onMove = (e) => {
+    if (orbit) { orbitGoal = Math.max(-ORBIT_MAX, Math.min(ORBIT_MAX, orbit.g - (e.clientX - orbit.x) * 0.006)); return; }
     if (aim) { aimAt(groundAt(e)); return; }
     if (!drag) return;
     const h = groundAt(e);
@@ -1115,6 +1383,7 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
     drag.cell = cellAt(h) || drag.cell;
   };
   const onUp = () => {
+    if (orbit) { orbit = null; return; }
     if (!drag) return;
     if (drag.moved) { if (drag.cell) moveTo(drag.uid, drag.cell); sel = null; }
     else sel = sel === drag.uid ? null : drag.uid;
@@ -1123,17 +1392,20 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
   canvas.addEventListener('pointerdown', onDown);
   canvas.addEventListener('pointermove', onMove);
   canvas.addEventListener('pointerup', onUp);
+  canvas.addEventListener('pointercancel', onUp);
+  const onDbl = () => { if (mode === 'fight') orbitGoal = 0; };
+  canvas.addEventListener('dblclick', onDbl);
   // selection marker
   const selMark = new THREE.Mesh(ringGeo, keep(new THREE.MeshBasicMaterial({ color: '#ffd34a', side: THREE.DoubleSide, toneMapped: false })));
   selMark.rotation.x = -Math.PI / 2; selMark.scale.setScalar(0.45); scene.add(selMark);
-  const selTick = setInterval(() => { selMark.visible = mode === 'place' && !!sel && !!place[sel]; if (selMark.visible) { const cl = place[sel]; selMark.position.set(wx(cl[0] + 0.5), 0.04, wz(cl[1] + 0.5)); } }, 50);
+  const selTick = setInterval(() => { selMark.visible = mode === 'place' && !!sel && !!place[sel]; if (selMark.visible) { const cl = place[sel], c = centreOf(cl); selMark.position.set(wx(c.x), 0.04, wz(c.y)); selMark.scale.setScalar(0.45 * Math.max(cl[2] || 1, cl[3] || 1)); } }, 50);
 
   raf = requestAnimationFrame(frame);
   return {
     start(fxs) { sfx = fxs || {}; mode = 'fight'; sel = null; drag = null; last = performance.now(); },
     setPlace(p) {
       for (const [uid, cl] of Object.entries(p)) place[uid] = cl;
-      for (const a of b.allies) if (place[a.uid]) { a.x = place[a.uid][0] + 0.5; a.y = place[a.uid][1] + 0.5; a.row0 = place[a.uid][1]; }
+      for (const a of b.allies) if (place[a.uid]) sync(a);
       onPlace?.(place);
     },
     setSpeed(s) { speed = s; },
@@ -1148,11 +1420,14 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
     },
     destroy() {
       cancelAnimationFrame(raf);
+      keepPrograms(gl, scene, camera);
       clearInterval(selTick);
       ro.disconnect();
       canvas.removeEventListener('pointerdown', onDown);
       canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerup', onUp);
+      canvas.removeEventListener('pointercancel', onUp);
+      canvas.removeEventListener('dblclick', onDbl);
       cut.remove(); feed.remove();
       for (const v of views.values()) { v.mech.dispose?.(); v.aura?.dispose(); v.holder.traverse((o) => { if (o.isSprite) o.material.dispose(); }); if (v.shield) { v.shield.geometry.dispose(); v.shield.material.dispose(); } }
       for (const f of fx) f.obj.material?.dispose();

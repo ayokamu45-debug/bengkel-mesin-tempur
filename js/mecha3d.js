@@ -7,6 +7,11 @@
 // glowing seams, and spark auras / energy shards on LEGENDA and above (see RARITY FINISH).
 import * as THREE from '../vendor/three.module.js';
 import { TIER, armFits, isMeleeKind } from './data.js';
+import { buildRemMecha, REM_CLASSES } from './mecha3d_rem.js';
+
+// Remotion part designs (mecha3d_rem.js) replace the procedural look for every class that has them.
+let remotionParts = true;
+export function setRemotionParts(v) { remotionParts = v; }
 
 const BOX = new THREE.BoxGeometry(1, 1, 1);
 const CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 8);
@@ -135,7 +140,9 @@ function circuitMap(role, rank) {
 }
 const GLOW_INT = { 3: 0.7, 4: 1.1, 5: 1.4, 6: 1.6, 7: 1.9 };
 
-export function buildMecha(by = {}) {
+// opts.whole (battle): bake the Remotion machine into one group for the fewest draw calls
+export function buildMecha(by = {}, opts = {}) {
+  if (remotionParts && REM_CLASSES.has(by.kelas?.key || 'MECHA')) return buildRemMecha(by, opts);
   const root = new THREE.Group();
   const parts = {};
   const anims = [];

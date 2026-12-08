@@ -138,34 +138,37 @@ export function createHangar(canvas) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#0a0f1a');
-  scene.fog = new THREE.Fog('#0c1322', 24, 56);
+  scene.fog = new THREE.Fog('#0c1322', 30, 82);
   scene.environment = envFor(renderer);
   scene.environmentIntensity = 0.55;
 
-  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 140);
+  const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 180);
 
   // ---- lights: cool base, coloured neon accents, warm work lights ----
   scene.add(new THREE.HemisphereLight('#a9bfdc', '#21161f', 1.0));
   const sun = new THREE.DirectionalLight('#d6e4ff', 1.1);
   sun.position.set(6, 18, 10);
   scene.add(sun);
-  const padLight = new THREE.PointLight('#3fd7ff', 20, 10, 1.5);
+  const padLight = new THREE.PointLight('#3fd7ff', 24, 14, 1.5);
   padLight.position.set(0, 1.4, 1);
   scene.add(padLight);
   const keyLight = new THREE.PointLight('#fff1d6', 26, 16, 1.4);
   keyLight.position.set(2, 9, 6);
   scene.add(keyLight);
-  const magenta = new THREE.PointLight('#ff2bd6', 30, 16, 1.5);
-  magenta.position.set(-7.5, 6, -1);
+  const magenta = new THREE.PointLight('#ff2bd6', 30, 22, 1.4);
+  magenta.position.set(-12, 6.5, -2);
   scene.add(magenta);
-  const cyan = new THREE.PointLight('#22e5ff', 30, 16, 1.5);
-  cyan.position.set(7.5, 6, -1);
+  const cyan = new THREE.PointLight('#22e5ff', 30, 22, 1.4);
+  cyan.position.set(12, 6.5, -2);
   scene.add(cyan);
+  const backWash = new THREE.PointLight('#ffb36b', 22, 20, 1.4); // warm wash on the blast door
+  backWash.position.set(0, 7, -11);
+  scene.add(backWash);
   const alarm = new THREE.PointLight('#ff6a1a', 0, 14, 1.5);
   alarm.position.set(0, 10.5, -2.5);
   scene.add(alarm);
   const weldLight = new THREE.PointLight('#bfe6ff', 0, 6, 1.5);
-  weldLight.position.set(-6.8, 5.8, -1.2);
+  weldLight.position.set(-19.3, 5.8, -3.6);
   scene.add(weldLight);
 
   // ---- instanced solid boxes and glowing boxes --------------------------------------
@@ -187,17 +190,42 @@ export function createHangar(canvas) {
     return m;
   };
 
-  // Back wall pillars and horizontal ribs, with neon accents.
-  for (let x = -12; x <= 12; x += 3) {
-    box([0.7, 22, 0.6], [x, 11, -9.4], STEEL);
-    for (let y = 1; y < 22; y += 1.2) box([0.9, 0.18, 0.75], [x, y, -9.35], STEEL_D);
-    if (Math.abs(x) >= 6) light([0.12, 7, 0.05], [x + 0.42, 4.5, -9.05], x < 0 ? '#ff3fb4' : '#2fe0ff');
-  }
-  for (let y = 3; y < 22; y += 4) box([26, 0.35, 0.4], [0, y, -9.5], STEEL_D);
+  // v2.5: the hall is much wider/deeper. RX = side wall x, BZ = back wall z, WH = wall height.
+  const RX = 22, BZ = -15.8, WH = 26;
+  const DOOR_W = 9, DOOR_H = 9.4;
 
-  // Lattice towers either side, with blinking tops.
+  // Back wall pillars and horizontal ribs, with neon accents; the blast door cuts through the middle.
+  for (let x = -21; x <= 21; x += 3) {
+    const inDoor = Math.abs(x) < DOOR_W / 2 + 0.4;
+    const y0 = inDoor ? DOOR_H + 0.6 : 0;
+    box([0.7, WH - y0, 0.6], [x, (WH + y0) / 2, BZ + 0.4], STEEL);
+    for (let y = y0 + 1; y < WH; y += 1.2) box([0.9, 0.18, 0.75], [x, y, BZ + 0.45], STEEL_D);
+    if (Math.abs(x) >= 6) light([0.12, 7, 0.05], [x + 0.42, 4.5, BZ + 0.75], x < 0 ? '#ff3fb4' : '#2fe0ff');
+  }
+  for (let y = 3; y < WH; y += 4) {
+    if (y < DOOR_H + 0.6) for (const sx of [-1, 1]) box([RX - DOOR_W / 2 - 0.6, 0.35, 0.4], [sx * (RX + DOOR_W / 2 + 0.6) / 2, y, BZ + 0.3], STEEL_D);
+    else box([2 * RX, 0.35, 0.4], [0, y, BZ + 0.3], STEEL_D);
+  }
+
+  // Blast door: two heavy leaves, cracked open with warm light leaking through.
+  const DZ = BZ + 0.55;
+  for (const sx of [-1, 1]) {
+    const cx = sx * (DOOR_W / 4 + 0.08);
+    box([DOOR_W / 2 - 0.1, DOOR_H, 0.5], [cx, DOOR_H / 2, DZ], '#4a5360');
+    for (let y = 1.2; y < DOOR_H; y += 1.6) box([DOOR_W / 2 - 0.5, 0.22, 0.12], [cx, y, DZ + 0.3], STEEL_D);
+    for (let i = 0; i < 6; i++) box([0.5, 0.9, 0.08], [cx - sx * 1.6 + sx * i * 0.66, 0.6, DZ + 0.3], i % 2 ? '#1b1d20' : YELLOW, [0, 0, sx * 0.6]);
+    box([0.9, DOOR_H + 1.2, 1.1], [sx * (DOOR_W / 2 + 0.5), (DOOR_H + 1.2) / 2, DZ + 0.1], YELLOW);
+    light([0.1, 0.1, 0.1], [sx * (DOOR_W / 2 + 0.5), DOOR_H + 0.3, DZ + 0.7], '#ff3030');
+  }
+  box([DOOR_W + 2, 1.1, 1.1], [0, DOOR_H + 0.6, DZ + 0.1], YELLOW);
+  box([DOOR_W + 2.2, 0.25, 1.2], [0, DOOR_H + 1.25, DZ + 0.1], DARK);
+  light([0.14, DOOR_H - 0.2, 0.08], [0, DOOR_H / 2, DZ + 0.2], '#ffc27a');
+  sprite([0, DOOR_H / 2, DZ + 0.6], '#ff9a4a', 6, 0.3);
+  sprite([0, 0.4, DZ + 1.2], '#ffb36b', 5, 0.35);
+
+  // Lattice towers in the back corners, with blinking tops.
   const tower = (cx, cz) => {
-    const s = 0.9, H = 20;
+    const s = 0.9, H = 22;
     const corners = [[-s, -s], [s, -s], [s, s], [-s, s]];
     for (const [dx, dz] of corners) beam([cx + dx, 0, cz + dz], [cx + dx, H, cz + dz], 0.22, STEEL);
     for (let y = 0; y < H; y += 2.2) {
@@ -209,94 +237,168 @@ export function createHangar(canvas) {
     }
   };
   const blinkers = [];
-  for (const side of [-1, 1]) for (const z of [-6.5, -1.5]) {
-    tower(side * 8.4, z);
-    blinkers.push(sprite([side * 8.4, 20.3, z], '#ff3030', 1.6, 0.9));
+  for (const side of [-1, 1]) for (const z of [-12.5, -7.6]) {
+    tower(side * 17, z);
+    blinkers.push(sprite([side * 17, 22.3, z], '#ff3030', 1.6, 0.9));
   }
 
-  // Gantry portal behind the pad.
+  // Gantry portal behind the pad (v2.5: wider, deeper and taller so auras/accessories have room).
+  const GX = 7.4, GZ = -6.6, GY = 11.6;
   for (const side of [-1, 1]) {
-    const x = side * 4.9;
-    box([1.1, 9.4, 1.3], [x, 4.7, -3.6], '#4a5360');
-    box([1.4, 0.5, 1.8], [x, 0.25, -3.6], DARK);
-    beam([x + side * 0.1, 0.6, -2.7], [x - side * 1.6, 6.4, -2.9], 0.42, ORANGE);
-    beam([x + side * 0.1, 0.6, -4.5], [x - side * 1.6, 6.4, -4.3], 0.42, ORANGE);
-    box([0.5, 1.2, 0.2], [x, 7.6, -2.9], ORANGE);
-    light([0.12, 2.2, 0.05], [x - side * 0.45, 5, -2.93], '#8fd8ff');
+    const x = side * GX;
+    box([1.2, GY, 1.4], [x, GY / 2, GZ], '#4a5360');
+    box([1.6, 0.5, 2], [x, 0.25, GZ], DARK);
+    beam([x + side * 0.1, 0.6, GZ + 0.9], [x - side * 1.8, 7.6, GZ + 0.7], 0.44, ORANGE);
+    beam([x + side * 0.1, 0.6, GZ - 0.9], [x - side * 1.8, 7.6, GZ - 0.7], 0.44, ORANGE);
+    box([0.5, 1.2, 0.2], [x, 8.8, GZ + 0.72], ORANGE);
+    light([0.12, 2.6, 0.05], [x - side * 0.5, 5.6, GZ + 0.72], '#8fd8ff');
   }
-  box([11, 1.4, 2], [0, 9.7, -3.6], '#4a5360');
-  box([11.4, 0.4, 2.3], [0, 10.5, -3.6], DARK);
-  light([9, 0.12, 0.3], [0, 8.96, -2.8], '#fff1d6');
-  light([9, 0.12, 0.3], [0, 8.96, -4.3], '#fff1d6');
-  for (let x = -4; x <= 4; x += 2) light([0.5, 0.25, 0.05], [x, 9.8, -2.58], '#8fd8ff');
+  box([2 * GX + 1.2, 1.4, 2], [0, GY + 0.3, GZ], '#4a5360');
+  box([2 * GX + 1.6, 0.4, 2.3], [0, GY + 1.1, GZ], DARK);
+  light([2 * GX - 2, 0.12, 0.3], [0, GY - 0.44, GZ + 0.8], '#fff1d6');
+  light([2 * GX - 2, 0.12, 0.3], [0, GY - 0.44, GZ - 0.7], '#fff1d6');
+  for (let x = -6; x <= 6; x += 2) light([0.5, 0.25, 0.05], [x, GY + 0.4, GZ + 1.02], '#8fd8ff');
 
-  // Catwalks at two levels, neon edge strips (magenta left, cyan right).
+  // Catwalks at two levels along both side walls, neon edge strips (magenta left, cyan right),
+  // and a bridge across the back at the upper level.
+  const CZ0 = -14.6, CZ1 = 3;
   for (const side of [-1, 1]) for (const y of [4.6, 9.6]) {
-    const xIn = side * 5.9, xOut = side * 9.6;
-    box([Math.abs(xOut - xIn), 0.22, 11], [(xIn + xOut) / 2, y, -3.5], STEEL_D);
-    light([0.08, 0.08, 11], [xIn, y - 0.14, -3.5], side < 0 ? '#ff3fb4' : '#2fe0ff');
-    box([Math.abs(xOut - xIn), 0.3, 0.2], [(xIn + xOut) / 2, y - 0.25, 2], DARK);
-    for (let z = -9; z <= 2; z += 1.4) {
+    const xIn = side * 18.8, xOut = side * (RX - 0.4); // along the walls, clear of the side bays
+    box([Math.abs(xOut - xIn), 0.22, CZ1 - CZ0], [(xIn + xOut) / 2, y, (CZ0 + CZ1) / 2], STEEL_D);
+    light([0.08, 0.08, CZ1 - CZ0], [xIn, y - 0.14, (CZ0 + CZ1) / 2], side < 0 ? '#ff3fb4' : '#2fe0ff');
+    box([Math.abs(xOut - xIn), 0.3, 0.2], [(xIn + xOut) / 2, y - 0.25, CZ1], DARK);
+    for (let z = CZ0; z <= CZ1; z += 1.4) {
       beam([xIn, y, z], [xIn, y + 1.05, z], 0.07, '#c9cfd4');
       box([0.12, 0.08, 0.12], [xIn, y + 1.08, z], YELLOW);
     }
-    beam([xIn, y + 1.05, -9], [xIn, y + 1.05, 2], 0.07, '#c9cfd4');
-    beam([xIn, y + 0.55, -9], [xIn, y + 0.55, 2], 0.05, '#c9cfd4');
-    for (let z = -8; z <= 1; z += 3) box([0.5, 0.8, 0.4], [side * 8.9, y + 0.5, z], '#a0a7ad');
+    beam([xIn, y + 1.05, CZ0], [xIn, y + 1.05, CZ1], 0.07, '#c9cfd4');
+    beam([xIn, y + 0.55, CZ0], [xIn, y + 0.55, CZ1], 0.05, '#c9cfd4');
+    for (let z = CZ0 + 1; z <= CZ1 - 1; z += 3) box([0.5, 0.8, 0.4], [side * (RX - 1.1), y + 0.5, z], '#a0a7ad');
+    // support struts under the deck
+    for (let z = CZ0 + 0.6; z <= CZ1; z += 4.4) beam([xIn, 0, z], [xIn, y, z], 0.16, STEEL_D);
+  }
+  box([37.6, 0.22, 2], [0, 9.6, -13.4], STEEL_D);
+  light([37.6, 0.08, 0.08], [0, 9.46, -12.4], '#ffb36b');
+  beam([-18.8, 10.65, -12.4], [18.8, 10.65, -12.4], 0.07, '#c9cfd4');
+  beam([-18.8, 10.15, -12.4], [18.8, 10.15, -12.4], 0.05, '#c9cfd4');
+  for (let x = -18.4; x <= 18.4; x += 1.4) beam([x, 9.6, -12.4], [x, 10.65, -12.4], 0.07, '#c9cfd4');
+
+  // Roof trusses.
+  for (let z = -12.5; z <= 9.5; z += 5.5) {
+    box([2 * RX, 0.45, 0.45], [0, 19.2, z], STEEL_D);
+    box([2 * RX, 0.3, 0.3], [0, 17.6, z], STEEL_D);
+    for (let x = -RX + 1; x <= RX - 1; x += 4.5) {
+      beam([x, 17.6, z], [x + 2.25, 19.2, z], 0.16, STEEL_D);
+      beam([x + 2.25, 19.2, z], [x + 4.5, 17.6, z], 0.16, STEEL_D);
+    }
   }
 
-  // Overhead crane.
-  box([20, 0.7, 0.9], [0, 14, -1], YELLOW);
-  box([20, 0.2, 1.2], [0, 13.55, -1], '#9a7718');
+  // Overhead crane, rails along the side walls.
+  for (const sx of [-1, 1]) box([0.6, 0.5, 26], [sx * (RX - 1.5), 14.4, -3], '#4a5360');
+  box([2 * RX - 3, 0.7, 0.9], [0, 14, -1], YELLOW);
+  box([2 * RX - 3, 0.2, 1.2], [0, 13.55, -1], '#9a7718');
+  for (let x = -18; x <= 18; x += 2) box([0.14, 0.7, 0.92], [x, 14, -1], '#1b1d20');
   const trolley = new THREE.Group();
   scene.add(trolley);
 
   // Ceiling lights with glow and soft light cones.
   const coneGeo = new THREE.CylinderGeometry(0.4, 2.6, 13, 12, 1, true);
-  for (let z = -8; z <= 4; z += 4) for (let x = -6; x <= 6; x += 4) {
-    light([1.6, 0.15, 0.5], [x, 16, z], '#fdf6e3');
-    sprite([x, 15.8, z], '#fff1d6', 2.4, 0.5);
-    if (z === -4 || z === 4) {
-      const cone = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color: '#ffe7b8', opacity: 0.045, side: THREE.DoubleSide, ...ADD }));
-      cone.position.set(x, 9.5, z);
+  for (let z = -13; z <= 7; z += 5) for (let x = -15; x <= 15; x += 5) {
+    light([1.6, 0.15, 0.5], [x, 17.3, z], '#fdf6e3');
+    sprite([x, 17.1, z], '#fff1d6', 2.4, 0.5);
+    if ((z === -3 || z === 7) && Math.abs(x) <= 10) {
+      const cone = new THREE.Mesh(coneGeo, new THREE.MeshBasicMaterial({ color: '#ffe7b8', opacity: 0.04, side: THREE.DoubleSide, ...ADD }));
+      cone.position.set(x, 10.6, z);
       scene.add(cone);
     }
   }
 
-  // Floor: orange stripes, cyan guide lines, hazard edge, crates and barrels.
-  for (const side of [-1, 1]) {
-    box([0.35, 0.02, 22], [side * 4.1, 0.01, 0], ORANGE);
-    box([0.12, 0.02, 22], [side * 3.6, 0.01, 0], ORANGE);
-    light([0.08, 0.02, 6], [side * 1.6, 0.02, 7], '#2fe0ff');
+  // Side wall bracing and wall lamps.
+  for (const sx of [-1, 1]) {
+    for (let z = BZ + 2.5; z <= 10; z += 4.5) {
+      box([0.5, WH, 0.6], [sx * (RX - 0.3), WH / 2, z], STEEL);
+      light([0.05, 4, 0.12], [sx * (RX - 0.6), 2.6, z + 0.45], sx < 0 ? '#ff3fb4' : '#2fe0ff');
+    }
+    for (let y = 2; y < WH; y += 5) box([0.4, 0.3, 30], [sx * (RX - 0.25), y, -1], STEEL_D);
   }
-  const crates = [[-7.4, 0.45, 4.2, 0.9, YELLOW], [-7.4, 0.45, 5.3, 0.9, '#56683a'], [-7.3, 1.3, 4.7, 0.8, YELLOW], [7.6, 0.4, 5.6, 0.8, '#56683a'], [6.2, 0.35, -8.2, 0.7, YELLOW], [-6.2, 0.35, -8.2, 0.7, '#56683a']];
+
+  // Floor: orange lanes, cyan guide lines, hazard edge.
+  for (const side of [-1, 1]) {
+    box([0.35, 0.02, 34], [side * 6.3, 0.01, -2], ORANGE);
+    box([0.12, 0.02, 34], [side * 5.8, 0.01, -2], ORANGE);
+    light([0.08, 0.02, 6], [side * 2.4, 0.02, 9], '#2fe0ff');
+    light([0.08, 0.02, 10], [side * 0.6, 0.02, -9.5], '#ffb36b'); // lead-in from the blast door
+  }
+
+  // Side service bays (BAY 01 / BAY 03): smaller pads, mini gantry, robot service arms.
+  const SB = 15;
+  const sideRing = new THREE.MeshBasicMaterial({ color: '#e0a526', toneMapped: false });
+  const arms = [];
+  for (const sx of [-1, 1]) {
+    const cx = sx * SB, cz = -1.5;
+    // bay outline
+    for (const [w, d, x, z] of [[6.4, 0.25, cx, cz - 3.2], [6.4, 0.25, cx, cz + 3.2], [0.25, 6.4, cx - 3.2, cz], [0.25, 6.4, cx + 3.2, cz]]) box([w, 0.02, d], [x, 0.012, z], YELLOW);
+    // mini gantry
+    for (const dx of [-2.6, 2.6]) {
+      box([0.6, 7, 0.7], [cx + dx, 3.5, cz - 2.6], '#4a5360');
+      light([0.08, 2, 0.05], [cx + dx, 3.6, cz - 2.22], sx < 0 ? '#ff3fb4' : '#2fe0ff');
+    }
+    box([6, 0.9, 1.1], [cx, 7.2, cz - 2.6], '#4a5360');
+    light([5, 0.1, 0.2], [cx, 6.72, cz - 2.1], '#fff1d6');
+    // fuel/power lines
+    beam([cx - 2.6, 0.3, cz - 2.2], [cx - 0.8, 0.06, cz - 0.6], 0.14, '#1b1f23');
+    beam([cx + 2.6, 0.3, cz - 2.2], [cx + 0.9, 0.06, cz - 0.4], 0.14, '#1b1f23');
+    // tool carts
+    box([1.2, 0.9, 0.6], [cx + sx * 3.9, 0.5, cz + 1.2], '#a3262c');
+    box([1.25, 0.06, 0.65], [cx + sx * 3.9, 0.98, cz + 1.2], '#1c1f24');
+  }
+
+  // Crates, barrels and a forklift, pushed out to the walls.
+  const crates = [
+    [-16.4, 0.45, 5.2, 0.9, YELLOW], [-16.4, 0.45, 6.3, 0.9, '#56683a'], [-16.3, 1.3, 5.7, 0.8, YELLOW], [-15.2, 0.45, 6.0, 0.9, '#56683a'],
+    [16.6, 0.4, 6.6, 0.8, '#56683a'], [16.6, 1.2, 6.6, 0.8, YELLOW], [15.5, 0.4, 7.2, 0.8, YELLOW],
+    [8.2, 0.35, -13.6, 0.7, YELLOW], [-8.2, 0.35, -13.6, 0.7, '#56683a'], [-9.3, 0.35, -13.8, 0.7, YELLOW], [-8.8, 1.05, -13.7, 0.7, '#56683a'],
+    [16.8, 0.5, -10, 1, '#56683a'], [16.8, 1.5, -10, 1, '#56683a'], [15.5, 0.5, -10.2, 1, YELLOW],
+  ];
   for (const [x, y, z, s, col] of crates) {
     box([s * 1.3, s, s], [x, y, z], col);
     box([s * 1.32, 0.08, s * 1.02], [x, y + s * 0.2, z], '#3b3a2a');
   }
-  for (const [x, z, col] of [[-6.4, 6.4, '#2f6db3'], [-5.7, 6.9, '#b8322c'], [6.6, 4.2, '#b8322c'], [7.2, 3.6, '#2f6db3']]) {
+  for (const [x, z, col] of [[-8.4, 7.4, '#2f6db3'], [-7.7, 7.9, '#b8322c'], [16.6, 3.2, '#b8322c'], [17.2, 2.6, '#2f6db3'], [-17, -7, '#b8322c'], [-17.4, -6.2, '#b8322c'], [-16.6, -6.4, '#2f6db3']]) {
     beam([x, 0, z], [x, 1.1, z], 0.6, col);
     box([0.62, 0.06, 0.62], [x, 0.75, z], '#1c1f24');
   }
-  for (const x of [-3, 3]) {
-    box([0.5, 0.25, 0.4], [x, 0.15, 3.6], DARK);
-    light([0.36, 0.2, 0.06], [x, 0.22, 3.38], '#ffffff');
-    sprite([x, 0.4, 3.3], '#ffe7b8', 1.4, 0.6);
+  { // forklift
+    const fx = -9.6, fz = 6.4;
+    box([1.3, 0.8, 2], [fx, 0.6, fz], YELLOW, [0, 0.5, 0]);
+    box([1.1, 0.9, 0.9], [fx + 0.2, 1.45, fz + 0.2], DARK, [0, 0.5, 0]);
+    beam([fx + 0.55, 0.2, fz - 0.95], [fx + 0.55, 2.6, fz - 0.95], 0.12, '#3b3f44');
+    beam([fx - 0.25, 0.2, fz - 1.35], [fx - 0.25, 2.6, fz - 1.35], 0.12, '#3b3f44');
+    box([1, 0.08, 1.3], [fx - 0.6, 0.2, fz - 1.8], '#3b3f44', [0, 0.5, 0]);
+    for (const [dx, dz] of [[-0.55, -0.45], [0.35, 0.95], [0.75, -0.2], [-0.15, 1.2]]) box([0.25, 0.45, 0.45], [fx + dx, 0.22, fz + dz], '#1b1d20', [0, 0.5, 0]);
+  }
+  for (const x of [-4.6, 4.6]) {
+    box([0.5, 0.25, 0.4], [x, 0.15, 5.2], DARK);
+    light([0.36, 0.2, 0.06], [x, 0.22, 4.98], '#ffffff');
+    sprite([x, 0.4, 4.9], '#ffe7b8', 1.4, 0.6);
   }
 
-  // Console desk with screens (front right).
-  box([2.6, 0.9, 0.9], [6.4, 0.45, 2.0], '#3a4148', [0, -0.35, 0]);
-  for (let i = 0; i < 2; i++) {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.68), new THREE.MeshBasicMaterial({ map: screenTex(3 + i), toneMapped: false }));
-    m.position.set(5.92 + i * 1.0, 1.35, 1.75 + i * 0.36);
-    m.rotation.y = -0.35;
-    scene.add(m);
-    box([1.12, 0.75, 0.08], [m.position.x, 1.35, m.position.z - 0.06], '#22272c', [0, -0.35, 0]);
+  // Console desks with screens (front right + front left).
+  for (const sx of [1, -1]) {
+    box([2.6, 0.9, 0.9], [sx * 8.4, 0.45, 3.6], '#3a4148', [0, -sx * 0.35, 0]);
+    for (let i = 0; i < 2; i++) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.68), new THREE.MeshBasicMaterial({ map: screenTex(3 + i + (sx < 0 ? 4 : 0)), toneMapped: false }));
+      m.position.set(sx * (7.92 + i * 1.0), 1.35, 3.35 + i * 0.36);
+      m.rotation.y = -sx * 0.35;
+      scene.add(m);
+      box([1.12, 0.75, 0.08], [m.position.x, 1.35, m.position.z - 0.06], '#22272c', [0, -sx * 0.35, 0]);
+    }
   }
 
   // Workers.
   const workers = [];
-  const workerSpots = [[5.7, 0, 3.0, 2.6], [-2.6, 0, 4.4, 0.4], [-6.9, 4.72, -1.5, 1.4], [7.4, 9.72, -4, -1.6], [-5.2, 0, -1.2, 0.9]];
+  const workerSpots = [[7.7, 0, 4.6, 2.6], [-3.4, 0, 6.2, 0.4], [-19.6, 4.72, -4, 1.4], [19.6, 9.72, -7, -1.6], [-6.4, 0, -3.2, 0.9],
+    [15 - 3.4, 0, 2.4, -0.8], [-15 + 3.6, 0, 1.2, 0.9], [2.4, 9.72, -13.2, 0.2], [-9.2, 0, 5.2, 2.2], [19.8, 4.72, -9, -1.2]];
   const wMat = new THREE.MeshLambertMaterial({ color: '#e07a2f', flatShading: true });
   const hMat = new THREE.MeshLambertMaterial({ color: '#f0c419', flatShading: true });
   for (const [x, y, z, ry] of workerSpots) {
@@ -352,24 +454,27 @@ export function createHangar(canvas) {
   trolley.position.z = -1;
 
   // Floor, walls.
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(48, 48), new THREE.MeshLambertMaterial({ map: floorTex() }));
+  const fTex = floorTex(); fTex.repeat.set(40, 40);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshLambertMaterial({ map: fTex }));
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
-  const wall = new THREE.Mesh(new THREE.PlaneGeometry(30, 22), new THREE.MeshLambertMaterial({ map: wallTex() }));
-  wall.position.set(0, 11, -9.8);
+  const bTex = wallTex(); bTex.repeat.set(16, 7);
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(2 * RX + 4, WH), new THREE.MeshLambertMaterial({ map: bTex }));
+  wall.position.set(0, WH / 2, BZ);
   scene.add(wall);
   for (const sx of [-1, 1]) {
-    const side = new THREE.Mesh(new THREE.PlaneGeometry(26, 22), new THREE.MeshLambertMaterial({ map: wallTex(), color: '#c8ccd0' }));
-    side.position.set(sx * 11, 11, 0);
+    const sTex = wallTex(); sTex.repeat.set(16, 7);
+    const side = new THREE.Mesh(new THREE.PlaneGeometry(48, WH), new THREE.MeshLambertMaterial({ map: sTex, color: '#c8ccd0' }));
+    side.position.set(sx * RX, WH / 2, BZ + 24);
     side.rotation.y = -sx * Math.PI / 2;
     scene.add(side);
   }
   const hz = new THREE.Mesh(new THREE.PlaneGeometry(12, 0.6), new THREE.MeshLambertMaterial({ map: hazardTex() }));
   hz.rotation.x = -Math.PI / 2;
-  hz.position.set(0, 0.015, 5.6);
+  hz.position.set(0, 0.015, 6.8); hz.scale.x = 1.35;
   scene.add(hz);
   const bay = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.95), new THREE.MeshBasicMaterial({ map: texFrom(textCanvas('BAY 02', '#ffd36b', '#1a1408')), toneMapped: false }));
-  bay.position.set(0, 9.7, -2.58);
+  bay.position.set(0, GY + 0.3, GZ + 1.02);
   scene.add(bay);
 
   // War-room screen on the back wall: pixel world map, blinking front lines, missile arcs.
@@ -410,18 +515,34 @@ export function createHangar(canvas) {
   }
   drawMap(0);
   const mapMesh = new THREE.Mesh(new THREE.PlaneGeometry(10, 5.5), new THREE.MeshBasicMaterial({ map: mapTex, toneMapped: false }));
-  mapMesh.position.set(0, 14.1, -8.8); // in front of the wall pillars
+  mapMesh.scale.setScalar(1.25);
+  mapMesh.position.set(0, 16.4, BZ + 1.2); // in front of the wall pillars
   scene.add(mapMesh);
-  box([10.6, 6.1, 0.2], [0, 14.1, -8.92], DARK);
-  sprite([0, 14.1, -8.6], '#2fe0ff', 13, 0.12);
+  const mapFrame = new THREE.Mesh(new THREE.BoxGeometry(13.2, 7.5, 0.3), new THREE.MeshLambertMaterial({ color: DARK }));
+  mapFrame.position.set(0, 16.4, BZ + 1.0);
+  scene.add(mapFrame);
+  sprite([0, 16.4, BZ + 1.4], '#2fe0ff', 16, 0.12);
+  // Bay labels: the blast door + the two side bays.
+  const label = (text, col, bg, w, pos, ry = 0) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 13 / (measure(text) + 6)), new THREE.MeshBasicMaterial({ map: texFrom(textCanvas(text, col, bg)), toneMapped: false }));
+    m.position.set(...pos);
+    m.rotation.y = ry;
+    scene.add(m);
+  };
+  label('GERBANG A', '#ffd36b', '#1a1408', 4.4, [0, DOOR_H + 0.6, DZ + 0.68]);
+  label('BAY 01', '#ff8ad8', '#1a0816', 3.4, [-SB, 7.2, -1.5 - 2.6 + 0.56]);
+  label('BAY 03', '#8af0ff', '#08161a', 3.4, [SB, 7.2, -1.5 - 2.6 + 0.56]);
 
   // Faction banners hanging on the back wall (tinted by the current unit's faction).
   const bannerMat = new THREE.MeshLambertMaterial({ map: bannerTex(), transparent: true, alphaTest: 0.5, color: '#a3262c', side: THREE.DoubleSide });
-  for (const x of [-6.2, 6.2]) {
+  const bannerRod = new THREE.MeshLambertMaterial({ color: DARK });
+  for (const x of [-15.5, -9.2, 9.2, 15.5]) {
     const b = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 5.2), bannerMat);
-    b.position.set(x, 14.3, -9.0);
+    b.position.set(x, 15.3, BZ + 1.0);
     scene.add(b);
-    box([2.6, 0.15, 0.15], [x, 16.95, -9.0], DARK);
+    const rod = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.15, 0.15), bannerRod);
+    rod.position.set(x, 17.95, BZ + 1.0);
+    scene.add(rod);
   }
 
   // Rotating warning beacons on top of the gantry.
@@ -429,25 +550,25 @@ export function createHangar(canvas) {
   const beamMat = new THREE.MeshBasicMaterial({ color: '#ff7a1a', opacity: 0.32, side: THREE.DoubleSide, ...ADD });
   for (const side of [-1, 1]) {
     const g = new THREE.Group();
-    g.position.set(side * 4.9, 11.0, -3.6);
+    g.position.set(side * GX, GY + 1.6, GZ);
     g.add(new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.35, 0.4), new THREE.MeshBasicMaterial({ color: '#ff8a2a', toneMapped: false })));
     const sweep = new THREE.Mesh(new THREE.PlaneGeometry(4, 0.6), beamMat);
     sweep.position.x = 2;
     g.add(sweep);
     scene.add(g);
     beacons.push(g);
-    sprite([side * 4.9, 11.0, -3.6], '#ff8a2a', 2.2, 0.7);
+    sprite([side * GX, GY + 1.6, GZ], '#ff8a2a', 2.2, 0.7);
   }
 
   // ---- showcase pad -------------------------------------------------------------------
   const ringMat = new THREE.MeshBasicMaterial({ color: '#3fd7ff', toneMapped: false });
-  const PADS = [{ x: 0, z: 0, r: 3, s: 1, ry: 0 }];
+  const PADS = [{ x: 0, z: 0, r: 4.4, s: 1, ry: 0 }];
   const padSide = new THREE.MeshLambertMaterial({ color: '#2f343a', flatShading: true });
   const padTop = new THREE.MeshLambertMaterial({ map: padTex() });
   for (const p of PADS) {
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r + 0.15, 0.3, 24), [padSide, padTop, padSide]);
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r + 0.15, 0.3, 32), [padSide, padTop, padSide]);
     pad.position.set(p.x, 0.15, p.z);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(p.r + 0.08, 0.05, 4, 32), ringMat);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(p.r + 0.08, 0.06, 4, 48), ringMat);
     ring.rotation.x = Math.PI / 2;
     ring.position.set(p.x, 0.31, p.z);
     scene.add(pad, ring);
@@ -459,10 +580,50 @@ export function createHangar(canvas) {
     p.mech = null;
     p.plate = null;
   }
-  const spot = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 3.2, 15.5, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#bfefff', opacity: 0.05, side: THREE.DoubleSide, ...ADD }));
+  // Side bay pads (empty, on standby) and their robot service arms.
+  const armMat = new THREE.MeshLambertMaterial({ color: ORANGE, flatShading: true });
+  const armDark = new THREE.MeshLambertMaterial({ color: '#3a4046', flatShading: true });
+  const tipMat = new THREE.MeshBasicMaterial({ color: '#9fe3ff', toneMapped: false });
+  for (const sx of [-1, 1]) {
+    const cx = sx * SB, cz = -1.5;
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.35, 0.24, 20), [padSide, padTop, padSide]);
+    pad.position.set(cx, 0.12, cz);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.3, 0.04, 4, 28), sideRing);
+    ring.rotation.x = Math.PI / 2;
+    ring.position.set(cx, 0.25, cz);
+    scene.add(pad, ring);
+    sprite([cx, 0.4, cz], sx < 0 ? '#ff3fb4' : '#2fe0ff', 5, 0.18);
+    for (const dz of [-1, 1]) {
+      const base = new THREE.Group();
+      base.position.set(cx - sx * 2.9, 0, cz + dz * 1.6);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.8), armDark);
+      foot.position.y = 0.25;
+      const turret = new THREE.Group();
+      turret.position.y = 0.5;
+      const lower = new THREE.Group();
+      lower.position.y = 0.3;
+      const seg1 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 2.6, 0.34), armMat);
+      seg1.position.y = 1.3;
+      const elbow = new THREE.Group();
+      elbow.position.y = 2.6;
+      const seg2 = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2, 0.26), armMat);
+      seg2.position.y = 1;
+      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.3, 0.2), tipMat);
+      tip.position.y = 2.1;
+      elbow.add(seg2, tip);
+      lower.add(seg1, elbow);
+      turret.add(new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.3, 0.6), armDark), lower);
+      base.add(foot, turret);
+      scene.add(base);
+      arms.push({ turret, lower, elbow, tip, ph: arms.length * 1.7, sx, dz });
+    }
+  }
+  const tipWorld = new THREE.Vector3();
+
+  const spot = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 4.6, 15.5, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#bfefff', opacity: 0.05, side: THREE.DoubleSide, ...ADD }));
   spot.position.set(0, 8, 0);
   scene.add(spot);
-  sprite([0, 0.5, 0], '#3fd7ff', 7, 0.25);
+  sprite([0, 0.5, 0], '#3fd7ff', 10, 0.25);
 
   // ---- hologram blueprint shown while the centre bay has no frame yet ----------------
   const holo = new THREE.Group();
@@ -512,9 +673,9 @@ export function createHangar(canvas) {
   scene.add(scan);
 
   // ---- particles: drifting dust + sparks ---------------------------------------------
-  const DN = 200;
+  const DN = 320;
   const dustPos = new Float32Array(DN * 3);
-  { const R = rng(9); for (let i = 0; i < DN; i++) dustPos.set([R() * 20 - 10, R() * 16, R() * 15 - 9], i * 3); }
+  { const R = rng(9); for (let i = 0; i < DN; i++) dustPos.set([R() * 34 - 17, R() * 18, R() * 24 - 15], i * 3); }
   const dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
   scene.add(new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: '#a9c8ff', size: 1, sizeAttenuation: false, transparent: true, opacity: 0.45, depthWrite: false })));
@@ -583,7 +744,7 @@ export function createHangar(canvas) {
     p.holder.add(m);
     p.plate = m;
   }
-  // AURA LAB: labCfg = { level, el } overrides the showcase aura (null = the unit's own)
+  // AURA LAB: labCfg = { grade } overrides the showcase aura (null = the unit's own)
   let labCfg = null;
   function buildPadAura(p, over) {
     if (p.aura) { p.holder.remove(p.aura.obj); p.aura.dispose(); p.aura = null; }
@@ -651,10 +812,11 @@ export function createHangar(canvas) {
   // ---- camera rig: target + yaw/pitch/distance, shifted on screen via view offset -----
   // mech views look at the mecha's middle and fit its height (+1 unit) times fitK into the focus box.
   const VIEWS = {
-    hangar: { mech: true, yaw: 0.35, pitch: 0.12, fitK: 1.12, sway: 0.35 },
-    clean: { mech: true, yaw: 0.35, pitch: 0.1, fitK: 1.3, sway: 0.45 },
-    gacha: { look: [0, 4.2, -1], yaw: -0.3, pitch: 0.16, dist: 19, sway: 0.08 },
+    hangar: { mech: true, yaw: 0.35, pitch: 0.12, fitK: 1.3, sway: 0.35 },
+    clean: { mech: true, yaw: 0.35, pitch: 0.1, fitK: 1.5, sway: 0.45 },
+    gacha: { look: [0, 4.6, -1], yaw: -0.3, pitch: 0.16, dist: 23, sway: 0.08 },
     reveal: { mech: true, yaw: -0.35, pitch: 0.14, fitK: 1.1, sway: 0.25 },
+    bay: { mech: true, yaw: -0.3, pitch: 0.14, fitK: 1.25, sway: 0.15 }, // landscape RAKIT: the build fills the middle column
     card: { mech: true, yaw: 0.45, pitch: 0.12, fitK: 1.1, sway: 0.25 },
     koleksi: { mech: true, yaw: -0.4, pitch: 0.16, fitK: 1.15, sway: 0.25 },
     misi: { mech: true, yaw: 0.85, pitch: -0.02, fitK: 1.2, sway: 0.2 }, // low hero angle on the showcase
@@ -696,7 +858,8 @@ export function createHangar(canvas) {
       // fit height, or width when the focus box is narrow for a wide mecha
       const fw = focus?.w || W, fh = focus?.h || H;
       const mw = mech?.hasFrame ? mech.width : 4;
-      fit = Math.max(mh + 1, (mw + 0.6) * (fh / fw)) * v.fitK;
+      // + a share of the footprint: the near corners of a long/wide hull sit closer to the camera and look bigger
+      fit = (Math.max(mh + 1, (mw + 0.6) * (fh / fw)) + mw * 0.3) * v.fitK;
     }
     else goalLook.set(...v.look);
     if (viewName === 'reveal' && revealLook && now - revealT0 < PART_FOCUS_MS) { goalLook.copy(revealLook); fit = 4.6; }
@@ -715,6 +878,9 @@ export function createHangar(canvas) {
     const d = rig.dist * user.zoom;
     camera.position.set(rig.look.x + Math.sin(yaw) * Math.cos(pitch) * d, rig.look.y + Math.sin(pitch) * d, rig.look.z + Math.cos(yaw) * Math.cos(pitch) * d);
     if (camera.position.y < 0.6) camera.position.y = 0.6;
+    // stay inside the hall: clear of the wall catwalks / side bay frames and the back wall
+    camera.position.x = clamp(camera.position.x, -RX + 5, RX - 5);
+    camera.position.z = Math.max(camera.position.z, BZ + 3);
     if (shake > 0.002) {
       camera.position.x += (Math.random() - 0.5) * shake;
       camera.position.y += (Math.random() - 0.5) * shake;
@@ -773,7 +939,14 @@ export function createHangar(canvas) {
     }
 
     // ambience
-    trolley.position.x = Math.sin(t * 0.08) * 6;
+    trolley.position.x = Math.sin(t * 0.08) * 12;
+    for (const a of arms) { // side-bay service arms: slow sweeps, a spark now and then
+      const k = t * 0.5 + a.ph;
+      a.turret.rotation.y = (a.sx > 0 ? Math.PI : 0) - a.sx * a.dz * (0.35 + 0.3 * Math.sin(k));
+      a.lower.rotation.z = 0.5 + 0.2 * Math.sin(k * 0.7);
+      a.elbow.rotation.z = 0.9 + 0.35 * Math.sin(k * 1.3);
+      if (Math.sin(k * 2.1) > 0.985) { a.tip.getWorldPosition(tipWorld); emit(tipWorld.clone(), 6, '#ffd36b', 1.6, 0.35); }
+    }
     workers.forEach((w, i) => { w.rotation.y += Math.sin(t * 0.7 + i) * 0.004; });
     for (const b of beacons) b.rotation.y = t * 2.6;
     alarm.intensity = 10 + 8 * Math.sin(t * 5.2);
@@ -788,7 +961,7 @@ export function createHangar(canvas) {
     }
     dustGeo.attributes.position.needsUpdate = true;
     if (t > nextWeld) { // welder on the left catwalk
-      emit(new THREE.Vector3(-6.6, 5.6, -1.2), 14, '#9fe3ff', 2.2, 0.5);
+      emit(new THREE.Vector3(-19.1, 5.6, -3.6), 14, '#9fe3ff', 2.2, 0.5);
       weldLight.intensity = 30;
       nextWeld = t + 0.25 + (Math.random() < 0.2 ? 2.5 : Math.random() * 0.6);
     }
@@ -832,7 +1005,7 @@ export function createHangar(canvas) {
       labCfg = cfg || null;
       buildPadAura(PADS[0], labCfg);
       const a = PADS[0].aura;
-      return a ? { level: a.level, el: a.el } : null;
+      return a ? { level: a.level, grade: a.grade, el: a.el } : null;
     },
     auraFlare(k = 1.4) { PADS[0].aura?.flare(k); },
     setBanner(color) { bannerMat.color.set(color || '#a3262c'); },

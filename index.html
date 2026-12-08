@@ -6,15 +6,19 @@
 <meta name="theme-color" content="#0b1016">
 <title>Bengkel Mesin Tempur</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="landscape.css">
 </head>
 <body>
 <canvas id="scene" aria-hidden="true"></canvas>
 <div id="shade" aria-hidden="true"></div>
 
 <header class="topbar" id="topbar">
+  <button class="prof-chip" id="t-prof" data-go="profil" aria-label="Profil komandan"></button>
+  <i class="top-gap"></i>
   <button class="res r-energy" id="t-energy" aria-label="Energi"></button>
   <button class="res r-diamond" id="t-diamond" aria-label="Diamond"></button>
   <button class="res r-coin" id="t-coin" aria-label="Koin"></button>
+  <button class="icon-btn sm" data-go="diskusi" aria-label="Diskusi" data-ico="diskusi"></button>
   <button class="icon-btn sm chat-top" data-chat aria-label="Chat pemain" data-ico="chat"><b class="chat-badge" hidden></b></button>
   <button class="icon-btn sm" id="t-menu" data-go="menu" aria-label="Menu" data-ico="menu"></button>
 </header>
@@ -67,8 +71,11 @@
       </div>
     </div>
     <div class="reveal-card" id="g-reveal" hidden></div>
+    <div class="g-pity" id="g-pity"></div>
+    <div class="g-picks" id="g-picks"></div>
     <div class="pips" id="g-pips"></div>
     <div class="actions g-actions">
+      <button class="btn btn-ghost btn-skip btn-auto" id="g-auto"></button>
       <button class="btn btn-ghost btn-skip" id="g-skip"></button>
       <button class="btn btn-big" id="g-spin"><span class="lbl"></span></button>
     </div>
@@ -108,7 +115,7 @@
   <!-- SKUAD -->
   <section class="screen" data-screen="koleksi">
     <header class="page-head"><span data-px="SKUAD TEMPUR" data-scale="3"></span><small id="k-sub"></small></header>
-    <div class="tabs" id="k-tabs"><button data-tab="skuad">SKUAD</button><button data-tab="gudang">GUDANG</button></div>
+    <div class="tabs" id="k-tabs"><button data-tab="skuad">SKUAD</button><button data-tab="gudang">GUDANG</button><button data-tab="latihan">LATIHAN</button></div>
     <div class="panel list-panel k-squad">
       <ul class="sq-grid" id="k-list"></ul>
       <div id="k-syn"></div>
@@ -117,12 +124,15 @@
     <div class="panel inv-panel" id="k-inv" hidden>
       <div class="chips" id="inv-chips"></div>
       <div class="inv-tools" id="inv-tools"></div>
+      <div class="inv-pick" id="inv-pick"></div>
       <ul class="inv-grid" id="inv-grid"></ul>
     </div>
+    <div class="panel tr-panel" id="k-train" hidden></div>
   </section>
 
   <!-- MISI -->
   <section class="screen" data-screen="misi">
+    <nav class="op-tabs"><button data-go="misi">KAMPANYE</button><button data-go="infinite">INFINITE</button><button data-go="boss"><i class="live">LIVE</i> WORLD BOSS</button></nav>
     <div class="ch-tabs" id="mi-tabs"></div>
     <div class="ch-card" id="mi-ch"></div>
     <small class="mi-sub" id="mi-sub"></small>
@@ -131,6 +141,7 @@
 
   <!-- TOKO -->
   <section class="screen" data-screen="infinite">
+    <nav class="op-tabs"><button data-go="misi">KAMPANYE</button><button data-go="infinite">INFINITE</button><button data-go="boss"><i class="live">LIVE</i> WORLD BOSS</button></nav>
     <header class="page-head"><span data-px="MODE INFINITE" data-scale="3"></span><small>GELOMBANG TANPA AKHIR · LEADERBOARD MINGGUAN</small></header>
     <div id="inf-screen"></div>
   </section>
@@ -159,15 +170,11 @@
       <div class="bt-round" id="bt-round"></div>
     </header>
     <div class="bt-goal" id="bt-goal"></div>
-    <div class="bt-stage" id="bt-stage"><canvas id="bt-canvas" class="px"></canvas><canvas id="mp-canvas" class="px"></canvas></div>
-    <div class="mp-panel">
-      <div class="mp-squad" id="mp-squad"></div>
-      <div class="mp-spin">
-        <div class="mp-wheel-box"><canvas id="mp-wheel" class="px"></canvas><i class="mp-pointer"></i></div>
-        <div class="mp-side"><small id="mp-what">RODA RUTE</small><b id="mp-result"></b><p id="mp-desc"></p><button class="btn" id="mp-spin">PUTAR!</button></div>
-      </div>
-      <div class="bt-ctrl"><button class="u-act ghost" id="mp-quit">KABUR</button></div>
-    </div>
+    <div class="bt-dps" id="bt-dps"></div>
+    <div class="bt-stage" id="bt-stage"><canvas id="bt-canvas" class="px"></canvas></div>
+    <div class="bt-boss" id="bt-boss" hidden></div>
+    <div class="bt-combo" id="bt-combo" hidden>2 KARTU BARENGAN = COMBO x1.5</div>
+    <div class="bt-fork" id="bt-fork"></div>
     <div class="bp-panel">
       <div class="bp-units" id="bp-units"></div>
       <div class="bp-syn" id="bp-syn"></div>
@@ -185,6 +192,12 @@
         <button class="hud-btn quit" id="bt-quit" aria-label="Kabur">KABUR</button>
       </div>
     </div>
+  </section>
+
+  <!-- WORLD BOSS (v2.0) -->
+  <section class="screen" data-screen="boss">
+    <nav class="op-tabs"><button data-go="misi">KAMPANYE</button><button data-go="infinite">INFINITE</button><button data-go="boss"><i class="live">LIVE</i> WORLD BOSS</button></nav>
+    <div id="boss-screen"></div>
   </section>
 
   <!-- ARSIP -->
@@ -213,6 +226,7 @@
         <table id="m-odds"></table>
         <p class="note">Roda pertama CLASS (6 platform) dan ROLE (8 role) punya peluang sama rata. Roda part berisi 32 part, kecuali LEGS dan BODY yang diundi dari pool 8 part milik CLASS-mu. Makin langka, irisannya makin kecil dan warnanya makin gelap; irisan yang sangat langka sedikit dipertebal biar kelihatan, peluang aslinya sesuai tabel.</p>
       </details>
+      <button class="row-btn" id="m-redeem">REDEEM CODE</button>
       <button class="row-btn" id="m-export">EXPORT SAVE (PINDAH KE HP LAIN)</button>
       <button class="row-btn" id="m-import">IMPORT SAVE</button>
       <button class="row-btn danger" id="m-reset">HAPUS SEMUA DATA</button>
@@ -222,13 +236,10 @@
 </div>
 
 <nav class="dock" id="dock" aria-label="Navigasi utama">
-  <button data-go="profil" data-icon="profil">PROFIL</button>
   <button data-go="hangar" data-icon="hangar">HANGAR</button>
   <button data-go="koleksi" data-icon="skuad">SKUAD</button>
-  <button data-go="misi" data-icon="misi">MISI</button>
   <button data-go="gacha" data-icon="gacha" class="dock-main">RAKIT</button>
-  <button data-go="infinite" data-icon="inf">INFINITE</button>
-  <button data-go="diskusi" data-icon="diskusi">DISKUSI</button>
+  <button data-go="misi" data-icon="misi">OPERASI</button>
   <button data-go="toko" data-icon="toko">TOKO</button>
   <a class="dock-donate" href="https://saweria.co/MechaIndonesia" target="_blank" rel="noopener" data-icon="heart" aria-label="Dukung Atmin lewat Saweria"><span>DUKUNG<br>ATMIN</span></a>
 </nav>
@@ -242,8 +253,8 @@
 
 <div class="aura-lab" id="aura-lab" hidden>
   <div class="al-head"><b>AURA LAB</b><small id="al-own"></small></div>
-  <div class="al-row"><button class="al-arrow" data-al="el-">◀</button><b id="al-el"></b><button class="al-arrow" data-al="el+">▶</button></div>
   <div class="al-row"><button class="al-arrow" data-al="lv-">◀</button><b id="al-lv"></b><button class="al-arrow" data-al="lv+">▶</button></div>
+  <div class="al-acc" id="al-acc"></div>
   <div class="al-row al-acts"><button class="btn" data-al="burst">LEDAKAN!</button><button class="btn btn-ghost" data-al="own">PUNYA LU</button><button class="btn btn-ghost" data-al="exit">TUTUP</button></div>
 </div>
 
@@ -267,6 +278,7 @@
 <div class="toast" id="toast" hidden></div>
 <div class="loading" id="loading" hidden><div class="ld-box"><small id="ld-kicker"></small><b id="ld-name"></b><div class="ld-bar"><i></i></div><span>MENYIAPKAN MISI...</span><p id="ld-tip"></p></div></div>
 
+<div class="rotate" id="rotate" aria-live="polite"><i class="rotate-phone"></i><b>PUTAR HP LU</b><small>BENGKEL MESIN TEMPUR CUMA BISA DIMAININ LANDSCAPE</small></div>
 <div class="login" id="login" hidden>
   <div class="lg-box">
     <span class="lg-logo" data-px="BENGKEL" data-scale="5"></span>

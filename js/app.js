@@ -5,14 +5,14 @@ import {
   RANKS, RANK_BONUS, lvCap, rankOfLv, spTotal, spUsed, ACC_MAX_LV,
 } from './data.js';
 import {
-  START, ENERGY_MAX, ENERGY_CAP, ENERGY_BUY, energyMaxOf, energyMsOf, REFILL, DAILY_WIN_DIAMOND, DAILY_WIN_COUNT, REROLL_COST, INV_MAX, CAP, SCRAP,
+  START, ENERGY_MAX, ENERGY_CAP, ENERGY_BUY, energyMaxOf, energyMsOf, REFILL, DAILY_WIN_DIAMOND, DAILY_WIN_COUNT, REROLL_COST, BUILD_COST, LUCKY, INV_MAX, CAP, SCRAP,
   CHESTS, DROPS, ACC_KEYS, openChest, SWAP_SLOTS, PART_SLOTS, pilotPassive, pilotLook, skillOf, SKILL_SLOTS,
   GOAL, FOES, CHAPTERS, STAR_GOALS, KIND_INFO, MISSIONS, missionsOf,
-  NODE, makeRoute, routeWheel, rollWeighted, nodeWaves, finalWaves, BOARD, ROLES, SYNERGY, synergyOf, CARDS, drawCards, skillCost,
+  rollWeighted, STAR_FAST, ACTS, ROUTE, routePicks, actFight, PRIZE, roleOf, BOARD, ROLES, SYNERGY, synergyOf, CARDS, drawCards, skillCost,
+  TRAIN, trainRate, trainCost, trainBays, FEED, feedOfCh, feedDrop,
   ARMS, FAM, waterCols, CARD_TIERS, CARD_ODDS, SWEEP_STARS, SWEEP_MAX, INF, infWave, infPower, infReward, weekId, INF_STEP, infMilestone, LB_REWARDS, lbPrize,
 } from './rules.js';
-import { createBattle, combatStats, odReady, OD_MAX, defaultPlace, requestUlti, timeLeft, CP_MAX, SUPPORT, TACTICS, applyTactic, requestRole, requestSupport } from './combat.js';
-import { createMapView } from './map.js';
+import { createBattle, combatStats, odReady, OD_MAX, defaultPlace, requestUlti, timeLeft, timeLimit, CP_MAX, SUPPORT, TACTICS, applyTactic, requestRole, requestSupport } from './combat.js';
 import { drawIllustration, lookOf } from './battle.js';
 import { createBoardView, setPopText } from './battle3d.js';
 import { setPixelText, drawText, measure } from './pixfont.js';
@@ -20,9 +20,10 @@ import { createWheel } from './wheel.js';
 import { createHangar } from './hangar3d.js';
 import { createFx } from './fx.js';
 import { createMusic } from './music.js';
-import { ELEMENTS, ELEMENT_NAME, RANK_NAME, levelOfRank } from './aura.js';
+import { GRADE_ORDER, ACC_NAME } from './aura.js';
 import { portrait } from './portrait.js';
-import { onlineReady, myProfile, setName, NAME_RE, submitScore, leaderboard, myId, cachedProfile, setAvatar, claimRewards, forumList, forumThread, forumAsk, forumAnswer, forumReport, chatFetch, chatSend, chatReport, cleanText } from './online.js';
+import { feedIcon } from './feedart.js';
+import { bossState, bossHit, bossClaim, onlineReady, myProfile, setName, NAME_RE, submitScore, leaderboard, myId, cachedProfile, setAvatar, claimRewards, redeemCode, forumList, forumThread, forumAsk, forumAnswer, forumReport, chatFetch, chatSend, chatReport, cleanText } from './online.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -44,6 +45,8 @@ const blank = () => ({
   seen: { intro: false, coach: false, misi: false }, sound: true, music: true, fast: false, auto: false, btSpeed: 1,
   inf: { best: 0, bestWave: 0, week: '', weekBest: 0, weekWave: 0, weekKills: 0, runs: 0 },
   avatar: null,
+  train: { lv: 1, bays: [], at: Date.now(), carry: 0 }, feed: {},
+  tickets: {}, // v2.8: redeem-code build tickets { GOD: n, 'EX+': n }
 });
 let state = blank();
 try {
@@ -74,7 +77,7 @@ addEventListener('storage', (e) => { if (e.key === KEY) goStale(); });
 const newUid = () => `p${(++state.invSeq).toString(36)}`;
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 
-const GRADE_COLOR = { SS: '#ffcf5a', S: '#ff8fd0', A: '#45c8ff', B: '#5bff9b', C: '#e6edf2', D: '#c9b38a', E: '#e0926a', F: '#ff8a8a' };
+const GRADE_COLOR = { GOD: '#f1ecff', 'EX+': '#8afff0', EX: '#2ff5d8', 'SSS+': '#ff4d6a', SSS: '#ff8a3a', SS: '#ffcf5a', S: '#ff8fd0', A: '#45c8ff', B: '#5bff9b', C: '#e6edf2', D: '#c9b38a', E: '#e0926a', F: '#ff8a8a' };
 const TC = (tier) => TIER[tier].color;
 const pad = (n, w = 2) => String(n).padStart(w, '0');
 const pct = (p) => (p * 100 < 1 ? (p * 100).toFixed(2) : (p * 100).toFixed(1)) + '%';
@@ -210,6 +213,7 @@ const IC = { coin: '<i class="ic coin"></i>', gem: '<i class="ic gem"></i>', bol
 const FACE = ['....yyyy....', '..yyyyyyyy..', '.yyyyyyyyyy.', '.dddddddddd.', '.dccddddccd.', '.dccssssccd.', '.ssssssssss.', '.ssmmmmmmss.', '.ssmssssmss.', '..ssssssss..', '...ssssss...', '....oooo....'];
 
 const px = (el, text, opts) => setPixelText(el, text, opts);
+const LAND = () => matchMedia('(orientation: landscape)').matches;
 
 // ---------------------------------------------------------------- 3D hangar + fx
 let hangar = null;
@@ -244,7 +248,15 @@ function aimCamera() {
   hangar.setView(screen, zone && zone.offsetParent ? focusOf(zone) : null);
 }
 // screens drawn on a solid backdrop (no hangar behind them)
-const SOLID = new Set(['infinite', 'diskusi', 'profil']);
+const SOLID = new Set(['infinite', 'diskusi', 'profil', 'boss']);
+// OPERASI on the nav covers every combat mode: campaign, infinite and the world boss
+const OPS = new Set(['misi', 'infinite', 'boss']);
+// top-left commander chip (opens PROFIL)
+function renderProf() {
+  const p = onlineReady() ? cachedProfile() : null;
+  const name = p?.name || 'KOMANDAN';
+  $('#t-prof').innerHTML = `${avaHtml(name, myAvatar(), 'pc-ava')}<span><b>${escH(name.toUpperCase())}</b><small>POWER ${squadPower()}</small></span>`;
+}
 function go(name, arg) {
   if (name === 'gacha' && !state.draft) return requestBuild();
   if (bt && name !== 'tempur') endBattleScreen();
@@ -254,7 +266,9 @@ function go(name, arg) {
   document.body.dataset.screen = name;
   syncMusic();
   $$('.screen').forEach((s) => s.classList.toggle('active', s.dataset.screen === name));
-  $$('.dock button').forEach((b) => b.classList.toggle('on', b.dataset.go === name || (name === 'card' && b.dataset.go === 'koleksi')));
+  $$('.dock button').forEach((b) => b.classList.toggle('on', b.dataset.go === name || (name === 'card' && b.dataset.go === 'koleksi') || (OPS.has(name) && b.dataset.go === 'misi')));
+  renderProf();
+  $$('.op-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.go === name));
   dockCenter($('.dock button.on'), true);
   if (name !== 'arsip') $('#a-video').pause();
   if (name === 'hangar') renderHangar();
@@ -264,6 +278,8 @@ function go(name, arg) {
   if (name === 'misi') { renderMisi(); showHomeUnit(); if (!state.seen.misi) { state.seen.misi = true; save(); } }
   if (name === 'toko') { renderShop(); showHomeUnit(); }
   if (name === 'infinite') renderInfScreen();
+  if (name === 'boss') { renderBoss(); refreshBoss(); }
+  if (name === 'hangar' && !bossCache) refreshBoss();
   if (name === 'diskusi') renderForum();
   if (name === 'profil') renderProfil();
   if (name === 'menu') renderMenu();
@@ -281,7 +297,53 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-card]');
   if (!b) return;
   sfx.click();
+  // garage pick mode: tapping a garage machine ticks it instead of opening it
+  if (garPick && screen === 'koleksi' && b.closest('#k-garage')) {
+    const id = b.dataset.card;
+    if (state.draft?.reroll === id) return toast('MESIN INI LAGI DI-REROLL');
+    if (garPick.has(id)) garPick.delete(id); else garPick.add(id);
+    return keepScroll(renderSquad);
+  }
   go('card', b.dataset.card);
+});
+// v2.8 bulk pick: garage machines (garPick) and gudang items (invPick); null = not picking
+let garPick = null, invPick = null;
+// re-render without the list jumping back to the top (every scrolled box keeps its position)
+function keepScroll(fn) {
+  const sc = [document.scrollingElement, ...document.querySelectorAll('[data-screen="koleksi"], [data-screen="koleksi"] *')].filter((el) => el && el.scrollTop > 0).map((el) => [el, el.scrollTop]);
+  fn();
+  for (const [el, y] of sc) el.scrollTop = y;
+}
+document.addEventListener('click', (e) => {
+  const g = e.target.closest('[data-gpick]');
+  if (!g) return;
+  sfx.click();
+  const k = g.dataset.gpick;
+  if (k === 'on') garPick = new Set();
+  if (k === 'off') garPick = null;
+  if (k === 'all') for (const u of benchUnits()) if (state.draft?.reroll !== u.id) garPick.add(u.id);
+  if (k === 'go') {
+    const ids = [...garPick].filter((id) => unitById(id));
+    if (!ids.length) return;
+    if (ids.length >= state.units.length) return toast('MINIMAL HARUS ADA 1 MESIN');
+    const names = ids.map((id) => { const u = unitById(id); return `${u.name} <small>(${sumU(u).grade} · LV ${u.lv})</small>`; });
+    const body = openSheet(`BUANG ${ids.length} MESIN?`, `<p>Mesin ini dibuang dari garasi <b>selamanya</b> (part, pilot, level ikut hilang; aksesoris balik ke GUDANG):</p>
+      <ul class="pick-list">${names.map((n) => `<li>${n}</li>`).join('')}</ul>
+      <p class="note">Ga bisa dibatalin. Ketik <b>BUANG</b> buat yakin.</p>
+      <input class="name-in" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="BUANG">
+      <div class="actions"><button class="btn btn-ghost" data-no>BATAL</button><button class="btn btn-danger" data-yes disabled>BUANG ${ids.length} MESIN</button></div>`);
+    const input = body.querySelector('input'), yes = body.querySelector('[data-yes]');
+    input.addEventListener('input', () => { input.value = input.value.toUpperCase(); yes.disabled = input.value.trim() !== 'BUANG'; });
+    body.querySelector('[data-no]').addEventListener('click', () => { sfx.click(); closeSheet(); });
+    yes.addEventListener('click', () => {
+      const sold = removeUnits(ids);
+      garPick = null; sfx.click(); closeSheet(); renderSquad();
+      toast(`${ids.length} MESIN DIBUANG${sold ? ` · GUDANG PENUH, AKSESORIS DIJUAL +${sold} KOIN` : ''}`);
+    });
+    setTimeout(() => input.focus(), 60);
+    return;
+  }
+  keepScroll(renderSquad);
 });
 window.addEventListener('resize', () => {
   if (screen === 'gacha') { if (phase === 'ready' && !wheel.spinning) fitWheel(); aimGacha(); }
@@ -326,6 +388,65 @@ function tickDaily() {
   const t = today();
   if (t > state.daily.day) state.daily = { day: t, wins: 0, refills: 0 }; // a clock moved back never resets
 }
+const fmtBig = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(0)}K` : String(Math.round(n)));
+
+// ---- OPS HARIAN (v2.0): five small tasks a day, diamonds each + a bonus for all five ----
+const OPS_LIST = [
+  { k: 'win', need: 3, label: 'MENANG 3 MISI', hint: 'Sapu bersih juga dihitung.', gem: 15, go: 'misi' },
+  { k: 'energy', need: 30, label: 'PAKAI 30 ENERGI', hint: 'Misi, sapu bersih, infinite, world boss.', gem: 15, go: 'misi' },
+  { k: 'inf', need: 1, label: 'MAIN 1 RUN INFINITE', hint: 'Kebuka setelah beberapa misi.', gem: 15, go: 'infinite' },
+  { k: 'chest', need: 1, label: 'BUKA 1 PETI DI TOKO', hint: 'Peti koin juga boleh.', gem: 15, go: 'toko' },
+  { k: 'boss', need: 1, label: 'SERANG WORLD BOSS', hint: 'Pakai 1 tiket.', gem: 15, go: 'boss' },
+];
+const OPS_BONUS = 50; // v2.8: ops 5x15 + 50 = 125 diamonds a day (was 40)
+function opsToday() {
+  const t = today();
+  if (!state.ops || t > state.ops.day) state.ops = { day: t, n: {}, got: {}, bonus: false }; // a clock moved back never resets
+  return state.ops;
+}
+const opDone = (o) => (opsToday().n[o.k] || 0) >= o.need;
+const opsClaimable = () => OPS_LIST.some((o) => opDone(o) && !opsToday().got[o.k]) || (OPS_LIST.every(opDone) && !opsToday().bonus);
+function opTick(k, n = 1) { const O = opsToday(); O.n[k] = (O.n[k] || 0) + n; }
+function opsSheet() {
+  const O = opsToday(), all = OPS_LIST.every(opDone);
+  const body = openSheet('OPS HARIAN', `<ul class="ops">${OPS_LIST.map((o) => {
+    const n = Math.min(o.need, O.n[o.k] || 0), done = n >= o.need, got = O.got[o.k];
+    return `<li class="${done ? 'done' : ''} ${got ? 'got' : ''}"><div><b>${o.label}</b><small>${o.hint}</small><span class="ops-bar"><i style="width:${(n / o.need) * 100}%"></i></span></div>
+      ${got ? '<button class="u-act ghost" disabled>DIAMBIL</button>' : done ? `<button class="u-act glow" data-op-claim="${o.k}">AMBIL<small>${IC.gem}${o.gem}</small></button>` : `<button class="u-act ghost" data-op-go="${o.go}">${n}/${o.need}<small>GAS</small></button>`}</li>`;
+  }).join('')}
+    <li class="ops-bonus ${all ? 'done' : ''}"><div><b>BONUS SEMUA BERES</b><small>Selesaikan kelima ops hari ini.</small></div>
+      ${O.bonus ? '<button class="u-act ghost" disabled>DIAMBIL</button>' : `<button class="u-act ${all ? 'glow' : 'ghost'}" data-op-claim="bonus" ${all ? '' : 'disabled'}>BONUS<small>${IC.gem}${OPS_BONUS}</small></button>`}</li></ul>
+    <p class="note">Reset tiap hari jam 00:00.</p>`, () => { if (screen === 'hangar') renderHangar(); });
+  body.querySelectorAll('[data-op-claim]').forEach((b) => b.addEventListener('click', () => {
+    const k = b.dataset.opClaim, o = OPS_LIST.find((x) => x.k === k);
+    if (k === 'bonus') { if (O.bonus || !OPS_LIST.every(opDone)) return; O.bonus = true; state.diamond += OPS_BONUS; }
+    else { if (!o || O.got[k] || !opDone(o)) return; O.got[k] = true; state.diamond += o.gem; }
+    save(); renderTop(); sfx.done(); toast(`+${k === 'bonus' ? OPS_BONUS : o.gem} DIAMOND`);
+    opsSheet();
+  }));
+  body.querySelectorAll('[data-op-go]').forEach((b) => b.addEventListener('click', () => { sfx.click(); closeSheet(); go(b.dataset.opGo); }));
+}
+document.addEventListener('click', (e) => { if (e.target.closest('[data-ops]')) { sfx.click(); opsSheet(); } });
+
+// ---- RAKIT pity (v2.0): every wheel spin counts; the PITY_MAX-th spin without MITOS+ is MITOS+
+// (on wheels that have one). Carried over between builds.
+const PITY_MAX = 80;
+const wheelPity = () => state.pity.wheel || 0;
+function pityRoll(items) {
+  let idx = rollWheel(items);
+  const hiRank = TIER.MITOS.rank;
+  if (wheelPity() + 1 >= PITY_MAX && TIER[items[idx].tier].rank < hiRank) {
+    const hi = items.map((it, i) => [it, i]).filter(([it]) => TIER[it.tier].rank >= hiRank);
+    if (hi.length) {
+      const w = hi.map(([it]) => it.w ?? TIER[it.tier].weight);
+      let r = rand() * w.reduce((a, x) => a + x, 0), k = 0;
+      while (k < hi.length - 1 && (r -= w[k]) >= 0) k++;
+      idx = hi[k][1];
+    }
+  }
+  state.pity.wheel = TIER[items[idx].tier].rank >= hiRank ? 0 : wheelPity() + 1;
+  return idx;
+}
 // chapters with every mission cleared -> bigger energy cap and faster regen
 function chDone() { const chs = [...new Set(MISSIONS.map((m) => m.ch))]; return chs.filter((c) => MISSIONS.every((m) => m.ch !== c || state.stars[m.id] > 0)).length; }
 function eMax() { return energyMaxOf(chDone(), state.energyBuy || 0); }
@@ -345,6 +466,7 @@ function spendEnergy(n) {
   if (state.energy < n) return false;
   if (state.energy >= eMax()) state.energyAt = Date.now();
   state.energy -= n;
+  opTick('energy', n);
   return true;
 }
 const mmss = (ms) => `${pad(Math.floor(ms / 60000))}:${pad(Math.floor(ms / 1000) % 60)}`;
@@ -423,42 +545,117 @@ function addExp(u, gain) {
   return u.lv - lv0;
 }
 
-// ---------------------------------------------------------------- hangar home (showcase)
+// ---------------------------------------------------------------- v2.4 LATIHAN (training + feed)
+// Bays hold unit ids (index = bay). EXP accrues per second, also offline up to TRAIN.offlineH.
+const TR = state.train;
+TR.lv = Math.min(TRAIN.maxLv, Math.max(1, TR.lv || 1));
+TR.bays = Array.isArray(TR.bays) ? TR.bays : [];
+// returns whole EXP given to each bay unit since the last tick
+function trainTick(now = Date.now()) {
+  const dt = Math.max(0, Math.min(now - (TR.at || now), TRAIN.offlineH * 3600e3)) / 1000;
+  TR.at = now;
+  TR.bays = TR.bays.map((id, i) => (i < trainBays(TR.lv) && unitById(id) ? id : null));
+  const us = TR.bays.map(unitById).filter(Boolean);
+  if (!us.length) { TR.carry = 0; return 0; }
+  const g = trainRate(TR.lv) * dt + (TR.carry || 0);
+  const whole = Math.floor(g);
+  TR.carry = g - whole;
+  if (whole) for (const u of us) addExp(u, whole);
+  return whole;
+}
+const trainOffline = trainTick();
+if (trainOffline >= 5) setTimeout(() => toast(`LATIHAN OFFLINE · +${trainOffline} EXP PER MESIN`), 1800);
+let trainSavedAt = 0;
+setInterval(() => {
+  const g = trainTick();
+  if (!g) return;
+  if (performance.now() - trainSavedAt > 5000) { trainSavedAt = performance.now(); save(); }
+  if (screen === 'koleksi' && kTab === 'latihan') trainLive(g);
+}, 1000);
+// EXP still needed to hit the rank's level cap
+function expToCap(u) {
+  const cap = lvCap(u.rank);
+  if (u.lv >= cap) return 0;
+  let n = expToNext(u.lv) - u.exp;
+  for (let lv = u.lv + 1; lv < cap; lv++) n += expToNext(lv);
+  return n;
+}
+
+// ---------------------------------------------------------------- hangar home (hub)
+// One screen that answers "what next": nameplate by the mecha, live events top-right,
+// squad strip bottom-left, the main action (LANJUT OPERASI) bottom-right in the thumb zone.
+const nextMission = () => MISSIONS.find((m) => missionOpen(m) && !state.stars[m.id]) || null;
 function renderHangar() {
   const p = $('#home-panel');
   const d = state.draft;
-  const list = state.units; // showcase cycles the whole garage
   const u = padUnit();
-  if (!u) {
-    if (d) {
-      p.innerHTML = `<div class="sc-info" style="display:block"><small class="sc-tag">RAKITAN BELUM SELESAI</small><div data-t style="margin:6px 0"></div>
-        <div class="progress"><i style="width:${(d.ack / WHEELS.length) * 100}%"></i></div><small>RODA ${d.ack}/${WHEELS.length} SUDAH DIPUTAR</small></div>
-        <button class="btn btn-big" data-go="gacha">LANJUTKAN RAKITAN</button>`;
-      px(p.querySelector('[data-t]'), d.name, { scale: 3, maxWidth: 380 });
-    } else {
-      p.innerHTML = `<p class="sc-note">Bay 02 masih kosong. Putar <b>${WHEELS.length} roda</b> buat merakit mesin pertamamu.</p>
-        <button class="btn btn-big" data-go="gacha">RAKIT MECHA PERTAMA</button>`;
-    }
-  } else {
-    const s = sumU(u);
-    const many = list.length > 1;
-    p.innerHTML = `<div class="sc-bar">
+  let plate = '';
+  if (u) {
+    const s = sumU(u), cs = combatStats(u), R = ROLES[cs.role], many = state.units.length > 1;
+    plate = `<div class="h-plate">
         <button class="sc-arrow" data-sc="-1" ${many ? '' : 'disabled'} aria-label="Mesin sebelumnya">&lt;</button>
-        <button class="sc-info" data-card="${u.id}">
-          <small class="sc-tag">SHOWCASE · ${slotOf(u.id) >= 0 ? `SLOT ${slotOf(u.id) + 1}` : 'GARASI'}</small>
-          <div class="sc-g"><div data-g></div><b>POWER ${s.power}</b></div>
-          <div data-t></div>
-          <small>LV ${u.lv} · ${s.cls}</small>
+        <button class="hp-main" data-card="${u.id}">
+          <small class="hp-tag">${slotOf(u.id) >= 0 ? `SLOT ${slotOf(u.id) + 1}` : 'GARASI'} · ${s.cls} · <span style="color:${R.col}">${cs.role}</span></small>
+          <div class="hp-name" data-t></div>
+          <div class="hp-line"><span class="hp-g" data-g></span><b>POWER ${s.power}</b><small>LV ${u.lv}</small><small>HP ${cs.hpMax}</small><small>ATK ${Math.round(cs.atk)}</small></div>
           ${expBar(u)}
         </button>
         <button class="sc-arrow" data-sc="1" ${many ? '' : 'disabled'} aria-label="Mesin berikutnya">&gt;</button>
-      </div>
-      ${d ? `<button class="btn btn-ghost btn-big" data-go="gacha">LANJUTKAN RAKITAN · ${d.ack}/${WHEELS.length}</button>` : ''}`;
-    px(p.querySelector('[data-t]'), s.name, { scale: 2, maxWidth: $('#app').clientWidth - 170 });
-    px(p.querySelector('[data-g]'), s.grade, { scale: 4, color: GRADE_COLOR[s.grade] });
+      </div>`;
+  } else {
+    plate = `<div class="h-plate empty"><p class="sc-note">Bay 02 masih kosong. Putar <b>${WHEELS.length} roda</b> buat merakit mesin pertamamu.</p></div>`;
+  }
+  p.innerHTML = `${plate}${homeEvents()}${homeSquad(u)}${homeCta(u, d)}`;
+  if (u) {
+    const s = sumU(u);
+    px(p.querySelector('[data-t]'), s.name, { scale: 3, maxWidth: 160 });
+    px(p.querySelector('[data-g]'), s.grade, { scale: 3, color: GRADE_COLOR[s.grade] });
   }
   showHomeUnit();
 }
+// live event cards: world boss, daily ops, infinite week
+function homeEvents() {
+  const B = bossCache, ops = opsToday(), done = OPS_LIST.filter((o) => opDone(o)).length;
+  const I = infWeek();
+  const hp = B ? Math.max(0, 1 - B.dmg / B.max) : null;
+  return `<div class="h-events">
+    <button class="ev ev-boss" data-go="boss"><span class="ev-k"><i class="live">LIVE</i>WORLD BOSS</span><b>${BOSS.name}</b>
+      <span class="ev-bar"><i style="width:${hp == null ? 100 : (hp * 100).toFixed(1)}%"></i></span>
+      <small>${B ? `HP ${fmtBig(Math.max(0, B.max - B.dmg))} / ${fmtBig(B.max)}` : 'SERANG BARENG SEMUA PEMAIN'} · ${bossTickets()}/${BOSS.tickets} TIKET</small></button>
+    <button class="ev ev-ops" data-ops><span class="ev-k">OPS HARIAN</span><b>${done}/${OPS_LIST.length} SELESAI</b>
+      <span class="ev-pips">${OPS_LIST.map((o) => `<i class="${opDone(o) ? 'on' : ''} ${opDone(o) && !ops.got[o.k] ? 'claim' : ''}"></i>`).join('')}</span>
+      <small>${opsClaimable() ? 'ADA HADIAH! TAP BUAT AMBIL' : `${IC.gem}${OPS_LIST.reduce((a, o) => a + o.gem, 0) + OPS_BONUS} DIAMOND / HARI`}</small></button>
+    <button class="ev ev-inf" data-go="infinite"><span class="ev-k">INFINITE · MINGGU INI</span><b>${infOpen() ? `REKOR ${I.weekBest}` : 'TERKUNCI'}</b><small>${infOpen() ? `GELOMBANG ${I.weekWave} · TOP 30 DAPAT HADIAH` : `SELESAIKAN ${INF.unlock} MISI`}</small></button>
+  </div>`;
+}
+// squad strip: tap a face = put that mecha on the pad
+function homeSquad(u) {
+  const sq = state.slots.slice(0, state.unlocked);
+  return `<div class="h-squad"><small class="sec">SKUAD</small>${sq.map((id, i) => {
+    const v = unitById(id);
+    if (!v) return `<button class="h-sq empty" data-go="koleksi" aria-label="Slot ${i + 1} kosong"><span class="h-face">+</span></button>`;
+    const t = sumU(v);
+    return `<button class="h-sq ${u && v.id === u.id ? 'on' : ''}" data-show="${v.id}" aria-label="${escH(t.name)}"><span class="h-face"><img alt="" src="${portrait(t.by)}"></span><em style="color:${GRADE_COLOR[t.grade]}">${t.grade}</em><small>LV${v.lv}</small></button>`;
+  }).join('')}</div>`;
+}
+// bottom-right: RAKIT (secondary) + LANJUT OPERASI (primary)
+function homeCta(u, d) {
+  const rk = d ? `<button class="h-rk" data-go="gacha">LANJUT RAKIT<small>RODA ${d.ack}/${WHEELS.length}</small></button>`
+    : `<button class="h-rk" data-go="gacha">RAKIT<small>PITY ${wheelPity()}/${PITY_MAX}</small></button>`;
+  if (!u) return `<div class="h-cta">${d ? rk : `<button class="h-go" data-go="gacha">RAKIT MECHA PERTAMA<small>${WHEELS.length} RODA · GRATIS</small></button>`}</div>`;
+  const m = nextMission();
+  const go = m ? `<button class="h-go" data-brief="${m.i}">LANJUT OPERASI<small>MISI ${m.id} · ${IC.bolt}${m.cost}</small></button>`
+    : `<button class="h-go" data-go="infinite">OPERASI<small>SEMUA MISI BERES · INFINITE</small></button>`;
+  return `<div class="h-cta">${rk}${go}</div>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-show]');
+  if (!b) return;
+  sfx.click();
+  state.showcase = b.dataset.show;
+  save();
+  renderHangar();
+});
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-sc]');
   if (!b) return;
@@ -530,20 +727,20 @@ async function screenshot() {
 $('#h-shot').addEventListener('click', screenshot);
 
 // ---------------------------------------------------------------- AURA LAB (preview every element x level)
-const lab = { own: null, el: 'fire', rk: 0 };
+const lab = { own: null, g: 0 };
 function renderLab() {
-  const cur = hangar.auraLab({ el: lab.el, level: levelOfRank(lab.rk) });
+  const cur = hangar.auraLab({ grade: GRADE_ORDER[lab.g] });
   if (!cur) return;
-  $('#al-el').textContent = ELEMENT_NAME[lab.el];
-  $('#al-lv').textContent = RANK_NAME[lab.rk];
-  $('#al-own').textContent = `PUNYA LU: ${ELEMENT_NAME[lab.own.el]} · ${RANK_NAME[lab.own.level - 4]}`;
+  px($('#al-lv'), GRADE_ORDER[lab.g], { scale: 3, color: GRADE_COLOR[GRADE_ORDER[lab.g]] });
+  $('#al-acc').textContent = ACC_NAME[GRADE_ORDER[lab.g]] || '';
+  $('#al-own').textContent = `PUNYA LU: GRADE ${lab.own.grade}`;
 }
 function openLab() {
   if (!hangar) return;
   const own = hangar.auraLab(null);
   if (!own) return toast('MESIN DI PAD BELUM PUNYA AURA');
   sfx.click();
-  lab.own = own; lab.el = own.el; lab.rk = own.level - 4;
+  lab.own = own; lab.g = GRADE_ORDER.indexOf(own.grade);
   document.body.classList.add('clean', 'lab');
   $('#aura-lab').hidden = false;
   aimCamera();
@@ -563,10 +760,9 @@ $('#aura-lab').addEventListener('click', (ev) => {
   const k = b.dataset.al;
   if (k === 'exit') return closeLab();
   if (k === 'burst') return hangar.auraFlare(1.5);
-  if (k === 'own') { lab.el = lab.own.el; lab.rk = lab.own.level - 4; }
-  if (k === 'el-' || k === 'el+') { const i = ELEMENTS.indexOf(lab.el); lab.el = ELEMENTS[(i + (k === 'el+' ? 1 : ELEMENTS.length - 1)) % ELEMENTS.length]; }
-  if (k === 'lv-') lab.rk = Math.max(0, lab.rk - 1);
-  if (k === 'lv+') lab.rk = Math.min(4, lab.rk + 1);
+  if (k === 'own') lab.g = GRADE_ORDER.indexOf(lab.own.grade);
+  if (k === 'lv-') lab.g = Math.max(0, lab.g - 1);
+  if (k === 'lv+') lab.g = Math.min(GRADE_ORDER.length - 1, lab.g + 1);
   renderLab();
 });
 $('#cl-shot').addEventListener('click', screenshot);
@@ -608,7 +804,7 @@ function closeSheet() {
 // a sheet opened on top of a battle result (leaderboard, chat, name) replaces it: once the battle is over, closing must still leave the battle screen
 function userCloseSheet() {
   closeSheet();
-  if ($('#sheet').hidden && screen === 'tempur' && bt?.done) go(bt.inf ? 'infinite' : 'misi');
+  if ($('#sheet').hidden && screen === 'tempur' && bt?.done) go(bt.boss ? 'boss' : bt.inf ? 'infinite' : 'misi');
 }
 $('#sheet-x').addEventListener('click', () => { if (!sheetLocked) { sfx.click(); userCloseSheet(); } });
 $('#sheet').addEventListener('click', (e) => { if (e.target === $('#sheet') && !sheetLocked) userCloseSheet(); });
@@ -652,16 +848,81 @@ function requestBuild() {
   if (!state.seen.coach) { state.seen.coach = true; save(); updateCoach(); }
   if (state.units.length >= UNIT_MAX) return fullSheet();
   const free = state.slots.findIndex((id, i) => i < state.unlocked && !id);
-  nameSheet({
-    title: free >= 0 ? `RAKIT MESIN · SLOT ${free + 1}` : `RAKIT MESIN · GARASI ${state.units.length + 1}/${UNIT_MAX}`,
+  // v2.8: a normal build costs BUILD_COST coins (the very first machine stays free); SUPER LUCKY keeps its own price
+  const nb = state.units.length ? BUILD_COST : 0, bc = (lucky) => (lucky ? 0 : nb);
+  buildChoice((lucky, pay, ticket) => nameSheet({
+    title: `${ticket ? `TIKET ${ticket} · ` : ''}${free >= 0 ? `RAKIT MESIN · SLOT ${free + 1}` : `RAKIT MESIN · GARASI ${state.units.length + 1}/${UNIT_MAX}`}`,
     intro: 'Kasih nama mesin tempurmu (maks 30 karakter). Habis ini putar roda part satu per satu.',
     value: '',
-    ok: 'MULAI RAKIT',
-  }, (name) => startDraft(name, free, null));
+    ok: ticket ? `PAKAI TIKET ${ticket} & RAKIT` : lucky || nb ? `BAYAR ${costText(buildCost(lucky, pay, bc(lucky)))} & RAKIT` : 'MULAI RAKIT',
+  }, (name) => { if (ticket ? useTicket(ticket) : payBuild(lucky, pay, bc(lucky))) startDraft(name, free, null, lucky, ticket); }), { base: nb, luckyBase: 0 });
+}
+// What a build costs: `base` coins (0 new build, REROLL_COST reroll) plus the SUPER LUCKY price if chosen.
+const buildCost = (lucky, pay, base) => ({ coin: base + (lucky && pay === 'coin' ? LUCKY.coin : 0), diamond: lucky && pay === 'diamond' ? LUCKY.diamond : 0 });
+const costText = (c) => [c.diamond && `${c.diamond} DIAMOND`, c.coin && `${c.coin} KOIN`].filter(Boolean).join(' + ') || 'GRATIS';
+const canPay = (c) => state.coin >= c.coin && state.diamond >= c.diamond;
+function payBuild(lucky, pay, base) {
+  const c = buildCost(lucky, pay, base);
+  if (!canPay(c)) { toast(state.diamond < c.diamond ? 'DIAMOND KURANG' : 'KOIN KURANG'); return false; }
+  state.coin -= c.coin; state.diamond -= c.diamond;
+  renderTop();
+  return true;
+}
+// v2.2: pick normal (free) or SUPER LUCKY (paid, much better odds on every part wheel)
+function buildChoice(onPick, { reroll = false, base = 0, luckyBase = base } = {}) {
+  const P = TIERS.filter((t) => LUCKY.pct[t.key] != null && TIER[t.key].rank >= TIER.EPIK.rank);
+  const odds = P.map((t) => `<li style="--c:${t.color}"><span class="tier-chip" style="--tier-bg:${t.color};--tier-ink:#0b1016">${t.label}</span><s>${t.pct}%</s><b>${LUCKY.pct[t.key]}%</b></li>`).join('');
+  const word = reroll ? 'REROLL' : 'RAKIT';
+  const cD = buildCost(true, 'diamond', luckyBase), cC = buildCost(true, 'coin', luckyBase), cF = buildCost(false, null, base);
+  const price = (c) => [c.diamond && `${IC.gem} ${c.diamond}`, c.coin && `${IC.coin} ${c.coin}`].filter(Boolean).join(' + ');
+  const body = openSheet(reroll ? 'REROLL MESIN' : 'RAKIT MESIN BARU', `<div class="lk-pick">
+      <button class="lk-opt" data-lk="free" ${canPay(cF) ? '' : 'disabled'}><small>${word} BIASA</small><b>${base ? price(cF) : 'GRATIS'}</b><span>Peluang normal di tiap roda part.</span></button>
+      <div class="lk-opt lk-gold"><small>★ SUPER LUCKY ${word}</small><b>HOKI-HOKIAN</b><span>Semua roda part pakai peluang lucky. Tetap untung-untungan!</span>
+        <ul class="lk-odds">${odds}</ul>
+        <div class="lk-pay"><button class="u-act" data-lk="diamond" ${canPay(cD) ? '' : 'disabled'}>${price(cD)}</button><button class="u-act" data-lk="coin" ${canPay(cC) ? '' : 'disabled'}>${price(cC)}</button></div></div>
+      ${TICKETS.filter((g) => state.tickets?.[g] > 0).map((g) => `<button class="lk-opt lk-ticket" data-ticket="${g}" style="--c:${GRADE_COLOR[g]}"><small>TIKET ${g} · PUNYA ${state.tickets[g]}</small><b>PASTI ${g}</b><span>Roda tetap diputar, tapi hasil akhirnya dijamin grade ${g}. Gratis, pakai 1 tiket.</span></button>`).join('')}
+    </div>`);
+  body.querySelectorAll('[data-lk]').forEach((b) => b.addEventListener('click', () => { sfx.click(); closeSheet(); const k = b.dataset.lk; onPick(k !== 'free', k); }));
+  body.querySelectorAll('[data-ticket]').forEach((b) => b.addEventListener('click', () => { sfx.click(); closeSheet(); onPick(false, null, b.dataset.ticket); }));
 }
 
-function startDraft(name, slot, reroll) {
-  state.draft = { picks: [], ack: 0, no: Math.max(0, ...state.units.map((u) => u.no)) + 1, name, slot, reroll };
+// ---- v2.8 build tickets (from REDEEM CODE): the build's grade is guaranteed to land in the band
+const TICKETS = ['GOD', 'EX+'];
+const TICKET_BAND = { GOD: [540, Infinity], 'EX+': [440, 540] }; // part-stat total, see GRADES in data.js
+// tier weights while drawing a ticket build (the band check below has the final say)
+const TICKET_W = { GOD: { UNBOUND: 30, UNREAL: 45, MITOS: 20, LEGENDA: 5 }, 'EX+': { UNBOUND: 3, UNREAL: 30, MITOS: 42, LEGENDA: 25 } };
+function useTicket(g) {
+  if (!(state.tickets?.[g] > 0)) { toast(`TIKET ${g} HABIS`); return false; }
+  state.tickets[g]--;
+  return true;
+}
+const partSum = (it) => STAT_KEYS.reduce((a, k) => a + (it?.stats?.[k] || 0), 0);
+// Pick for wheel `stage` of a ticket build: only parts that still let the finished build land in
+// the band (given the best / worst the remaining wheels can give), weighted toward rare tiers.
+function ticketRoll(stage, items) {
+  const d = state.draft, [lo, hi] = TICKET_BAND[d.ticket], tw = TICKET_W[d.ticket];
+  const cur = d.picks.reduce((a, id) => a + partSum(ITEM[id]), 0);
+  const rest = (cls) => {
+    let mn = 0, mx = 0;
+    for (let j = stage + 1; j < WHEELS.length; j++) { const s = poolOf(WHEELS[j], cls).map(partSum); mn += Math.min(...s); mx += Math.max(...s); }
+    return [mn, mx];
+  };
+  const fixed = stage === WHEEL_INDEX.kelas ? null : rest(draftClass());
+  const ok = items.map((it) => {
+    const [mn, mx] = fixed || rest(it.key);
+    const v = cur + partSum(it);
+    return v + mx >= lo && v + mn < hi;
+  });
+  const w = items.map((it, i) => (!ok[i] ? 0 : TIER[it.tier].budget ? (tw[it.tier] || 0.05) / items.filter((x) => x.tier === it.tier).length : it.w ?? TIER[it.tier].weight));
+  const tot = w.reduce((a, x) => a + x, 0);
+  if (!tot) return items.reduce((b, it, i) => (partSum(it) > partSum(items[b]) ? i : b), 0); // can't happen: band is always reachable
+  let r = rand() * tot, k = 0;
+  while (k < items.length - 1 && (r -= w[k]) >= 0) k++;
+  return k;
+}
+
+function startDraft(name, slot, reroll, lucky = false, ticket = null) {
+  state.draft = { picks: [], ack: 0, no: Math.max(0, ...state.units.map((u) => u.no)) + 1, name, slot, reroll, lucky, ticket };
   save();
   go('gacha');
 }
@@ -677,16 +938,12 @@ function fullSheet() {
 
 function askReroll(u) {
   if (state.draft) return toast('SELESAIKAN RAKITAN YANG SEDANG JALAN DULU');
-  if (state.coin < REROLL_COST) return toast(`KOIN KURANG · BUTUH ${REROLL_COST}`);
-  nameSheet({
-    title: `REROLL · ${REROLL_COST} KOIN`,
+  buildChoice((lucky, pay, ticket) => nameSheet({
+    title: ticket ? `TIKET ${ticket} · REROLL` : `${lucky ? 'SUPER LUCKY ' : ''}REROLL · ${costText(buildCost(lucky, pay, REROLL_COST))}`,
     intro: `<b style="color:#ff8a8a">${u.name}</b> (LV ${u.lv}) akan dibongkar dan dirakit ulang dari nol: part yang terpasang, pilot, level dan EXP hilang. Part di gudang aman. Mesin lama tetap dipakai sampai rakitan baru selesai.`,
     value: u.name,
-    ok: `BAYAR ${REROLL_COST} & REROLL`,
-  }, (name) => {
-    state.coin -= REROLL_COST;
-    startDraft(name, slotOf(u.id), u.id);
-  });
+    ok: ticket ? `PAKAI TIKET ${ticket} & REROLL` : `BAYAR ${costText(buildCost(lucky, pay, REROLL_COST))} & REROLL`,
+  }, (name) => { if (ticket ? useTicket(ticket) : payBuild(lucky, pay, REROLL_COST)) startDraft(name, slotOf(u.id), u.id, lucky, ticket); }), { reroll: true, base: REROLL_COST });
 }
 
 // ---------------------------------------------------------------- gacha
@@ -699,7 +956,7 @@ const gScreen = $('[data-screen="gacha"]');
 function fitWheel() {
   wheel.resize(160);
   const avail = $('#g-wheelzone').clientHeight - $('#g-strip').offsetHeight - 16;
-  wheel.resize(Math.max(160, Math.min(380, $('#app').clientWidth - 44, avail)));
+  wheel.resize(Math.max(160, Math.min(380, LAND() ? $('#g-wheelzone').clientWidth - 20 : $('#app').clientWidth - 44, avail)));
 }
 
 function showStrip(i) {
@@ -718,29 +975,43 @@ function showStrip(i) {
 
 function head(prefix, s, kicker) {
   $(`#${prefix}-kicker`).textContent = kicker;
-  px($(`#${prefix}-name`), s.name, { scale: 3, maxWidth: $('#app').clientWidth - 120 });
+  px($(`#${prefix}-name`), s.name, { scale: 3, maxWidth: LAND() ? $(`#${prefix}-name`).parentElement.clientWidth - 4 : $('#app').clientWidth - 120 });
   $(`#${prefix}-class`).textContent = s.cls;
   px($(`#${prefix}-grade`), s.grade, { scale: 5, color: GRADE_COLOR[s.grade] });
   $(`#${prefix}-pwr`).textContent = `POWER ${s.power}`;
 }
-const draftKicker = (d) => `${d.reroll ? 'REROLL' : `RAKITAN #${pad(d.no, 3)}`} · ${d.slot >= 0 ? `SLOT ${d.slot + 1}` : 'GARASI'}`;
+const draftKicker = (d) => `${d.ticket ? `★ TIKET ${d.ticket} · ` : ''}${d.lucky ? '★ SUPER LUCKY · ' : ''}${d.reroll ? 'REROLL' : `RAKITAN #${pad(d.no, 3)}`} · ${d.slot >= 0 ? `SLOT ${d.slot + 1}` : 'GARASI'}`;
 
 function rollHead(stage) {
   const w = WHEELS[stage];
   $('#g-stage').innerHTML = `SPIN <b>${pad(stage + 1)}/${WHEELS.length}</b> · SEKARANG MEMUTAR`;
-  px($('#g-part'), w.title, { scale: 4, color: '#45e3ff', maxWidth: $('#app').clientWidth - 28 });
+  px($('#g-part'), w.title, { scale: LAND() ? 3 : 4, color: '#45e3ff', maxWidth: LAND() ? $('#g-part').parentElement.clientWidth - 20 : $('#app').clientWidth - 28 });
+  renderPicks(stage);
+}
+// Landscape RAKIT side list: every wheel of this build, filled ones in their tier colour, the current one blinking.
+function renderPicks(stage) {
+  const d = state.draft;
+  if (!d) return;
+  $('#g-picks').innerHTML = WHEELS.map((w, i) => {
+    const it = ITEM[d.picks[i]];
+    const shown = it && (i < stage || phase === 'reveal' || i < d.ack);
+    return `<div class="gp ${shown ? '' : 'todo'} ${i === stage ? 'now' : ''}" style="--c:${shown ? chipCol(it) : '#2b3a48'}"><small>${w.title}</small><b>${shown ? it.short : '?'}</b></div>`;
+  }).join('');
 }
 
 const draftPicks = (n) => state.draft.picks.slice(0, n);
 // The class is the first spin; LEGS and BODY are drawn from that class's pool.
 const draftClass = (d = state.draft) => ITEM[d?.picks[WHEEL_INDEX.kelas]]?.key || 'MECHA';
 let curItems = [];
-const itemsFor = (stage) => poolOf(WHEELS[stage], draftClass());
+// SUPER LUCKY builds scale every part's chance by its tier's lucky/normal odds (class/role wheels untouched)
+const luckyW = (it) => (TIER[it.tier].budget ? { ...it, w: (it.w ?? TIER[it.tier].weight) * LUCKY.pct[it.tier] / TIER[it.tier].pct } : it);
+const itemsFor = (stage) => { const items = poolOf(WHEELS[stage], draftClass()); return state.draft?.lucky ? items.map(luckyW) : items; };
 const chipCol = (it) => (it.ink && !TIER[it.tier].budget ? it.ink : TC(it.tier));
 
 function aimGacha() {
   requestAnimationFrame(() => {
     if (phase === 'reveal') hangar?.setView('reveal', focusOf($('#g-mech')));
+    else if (LAND()) hangar?.setView('bay', focusOf($('#g-mech')));
     else hangar?.setView('gacha', null);
   });
 }
@@ -757,6 +1028,8 @@ function renderSkip() {
 
 function openGacha() {
   const d = state.draft;
+  autoN = 0; renderAuto(); renderPity();
+  gScreen.classList.toggle('lucky', !!d.lucky);
   if (d.ack >= WHEELS.length) return finishUnit();
   renderSkip();
   if (d.picks.length > d.ack) enterReveal(false);
@@ -769,6 +1042,7 @@ function enterReady() {
   const w = WHEELS[stage];
   phase = 'ready';
   gScreen.classList.remove('revealing');
+  gScreen.classList.toggle('lucky', !!d.lucky);
   $('#g-reveal').hidden = true;
   const s = summarize(draftPicks(stage), d.name);
   head('g', s, draftKicker(d));
@@ -815,7 +1089,7 @@ function enterReveal(fresh) {
   const card = $('#g-reveal');
   card.hidden = false;
   card.style.setProperty('--c', t.color);
-  card.innerHTML = `<div class="rv-top"><span class="tier-chip" style="--tier-bg:${t.color};--tier-ink:#0b1016">${t.label}</span><small>${w.title} TERPASANG · PELUANG ${pct(chance(it))}</small></div>
+  card.innerHTML = `<div class="rv-top"><span class="tier-chip" style="--tier-bg:${t.color};--tier-ink:#0b1016">${t.label}</span><small>${w.title} TERPASANG · PELUANG ${pct(chance(d.lucky ? luckyW(it) : it))}</small></div>
     <div class="rv-name"></div><div class="rv-full">${it.name}</div>
     ${revealExtra(it, s) || `<div class="rv-delta">${STAT_KEYS.filter((k) => delta[k]).map((k) => `<span style="--c:${STAT_COLOR[k]}" class="${delta[k] < 0 ? 'neg' : ''}">${delta[k] > 0 ? '+' : ''}${delta[k]} ${STAT_LABEL[k]}</span>`).join('') || '<span>STAT TIDAK BERUBAH</span>'}</div>`}`;
   px(card.querySelector('.rv-name'), it.short, { scale: 3, color: t.color, maxWidth: $('#app').clientWidth - 60 });
@@ -868,22 +1142,27 @@ $('#g-list').addEventListener('click', () => {
   }).join('')}</ul>`);
 });
 
-$('#g-spin').addEventListener('click', async () => {
-  const d = state.draft;
-  if (!d) return;
+$('#g-spin').addEventListener('click', () => {
   if (phase === 'spinning') { wheel.skip(); return; }
+  if (autoN) { autoN = 0; renderAuto(); }
   if (phase === 'reveal') return advance();
-  if (phase !== 'ready') return;
+  spinOnce(false);
+});
+// one wheel: draw (with pity), spin, land, reveal
+async function spinOnce(quick) {
+  const d = state.draft;
+  if (!d || phase !== 'ready') return;
   const stage = d.ack;
   const w = WHEELS[stage];
   // Decide first and save, so leaving mid-spin can't reroll. The pool is filtered before the draw.
   const items = itemsFor(stage);
-  const idx = rollWheel(items);
+  const idx = d.ticket ? ticketRoll(stage, items) : pityRoll(items);
   d.picks.push(items[idx].id);
   save();
+  renderPity();
   phase = 'spinning';
   setSpinBtn('LEWATI »');
-  await wheel.spinTo(idx, state.fast ? 450 : 4600);
+  await wheel.spinTo(idx, state.fast || quick ? 450 : 4600);
   if (screen !== 'gacha' || state.draft !== d || d.ack !== stage) return;
   phase = 'landed';
   setSpinBtn('...', true);
@@ -894,9 +1173,36 @@ $('#g-spin').addEventListener('click', async () => {
   wrap.classList.remove('flash'); void wrap.offsetWidth; wrap.classList.add('flash');
   const r = wrap.getBoundingClientRect();
   fx.rarity(t.rank, t.color, `${t.label}!`, { x: r.left + r.width / 2, y: r.top + r.height / 2 }, `${w.title} · ${it.name.toUpperCase()}`);
-  await sleep(state.fast ? 250 : 450 + t.rank * 280);
+  await sleep(state.fast || quick ? 250 : 450 + t.rank * 280);
   if (screen !== 'gacha' || state.draft !== d || d.ack !== stage) return;
   enterReveal(true);
+}
+// AUTO 5x: spins and installs up to five wheels in a row (stops before the last part so the finish is seen). Tap again = stop.
+let autoN = 0;
+function renderAuto() {
+  const b = $('#g-auto');
+  b.innerHTML = autoN ? `STOP<small>SISA ${autoN}</small>` : 'AUTO<small>5x</small>';
+  b.classList.toggle('on', !!autoN);
+}
+function renderPity() {
+  const n = wheelPity();
+  $('#g-pity').innerHTML = `<div><small>PITY MITOS+</small><b>${n}/${PITY_MAX}</b></div><span class="bar"><i style="width:${(n / PITY_MAX) * 100}%"></i></span><small>Pasti MITOS+ di spin ke-${PITY_MAX} · dibawa antar rakitan</small>`;
+}
+$('#g-auto').addEventListener('click', async () => {
+  sfx.click();
+  if (autoN) { autoN = 0; renderAuto(); return; }
+  autoN = 5; renderAuto();
+  while (autoN > 0) {
+    const d = state.draft;
+    if (!d || screen !== 'gacha') break;
+    if (phase === 'reveal') { if (d.ack + 1 >= WHEELS.length) break; advance(); }
+    if (phase !== 'ready') break;
+    await spinOnce(true);
+    if (!autoN) break;
+    autoN--; renderAuto();
+    if (autoN) await sleep(900);
+  }
+  autoN = 0; renderAuto();
 });
 
 function finishUnit() {
@@ -944,7 +1250,7 @@ function renderCard(id) {
   showUnitOnPad(s);
   px($('#c-pwr2'), String(s.power), { scale: 5, color: '#ffd36b' });
   $('#c-lv').innerHTML = `LV ${unit.lv}<span>${expText(unit)}</span>${expBar(unit)}`;
-  $('#c-paint').innerHTML = `<i style="background:${s.paint}"></i>${s.by.blok.short} · ${s.by.cat.name.toUpperCase()}`;
+  $('#c-paint').innerHTML = `<i style="background:${s.paint}"></i>${s.by.blok.short} · ${s.by.cat.name.toUpperCase()} <button class="u-act mini" data-recolor="${unit.id}">CAT ULANG</button>`;
   drawRadar($('#c-radar'), s.stats);
   const cs = combatStats(unit);
   $('#c-lv').insertAdjacentHTML('beforeend', `<div class="hp-atk">HP <b>${cs.hpMax}</b> · ATK <b>${Math.round(cs.atk)}</b></div>`);
@@ -981,11 +1287,88 @@ function renderCard(id) {
   const isShow = padUnit()?.id === unit.id;
   const busy = state.draft?.reroll === unit.id;
   $('#c-actions').innerHTML = `<button class="btn ${isShow ? 'on' : 'btn-ghost'}" data-show="${unit.id}">${isShow ? 'DI SHOWCASE' : 'PAJANG'}<small>HANGAR</small></button>
-    <button class="btn" data-reroll="${unit.id}" ${busy ? 'disabled' : ''}>${busy ? 'SEDANG REROLL' : 'REROLL'}<small>${REROLL_COST} KOIN</small></button>`;
+    <button class="btn" data-reroll="${unit.id}" ${busy ? 'disabled' : ''}>${busy ? 'SEDANG REROLL' : 'REROLL'}<small>${REROLL_COST} KOIN</small></button>
+    <button class="btn btn-ghost btn-danger" data-remove="${unit.id}" ${busy ? 'disabled' : ''}>BUANG<small>DARI GARASI</small></button>`;
+}
+// v2.8 CAT ULANG: spin the SKEMA CAT wheel again for a finished machine. The paint counts toward
+// the grade, so it can go up or down; rarer paints also get a richer finish (mecha3d_rem.js LUX).
+const RECOLOR = { coin: 300, diamond: 30 };
+function recolorSheet(u) {
+  if (!u) return;
+  if (state.draft?.reroll === u.id) return toast('MESIN INI LAGI DI-REROLL');
+  const wi = WHEEL_INDEX.cat, cur = ITEM[u.picks[wi]], s = sumU(u);
+  const body = openSheet(`CAT ULANG · ${u.name}`, `<div class="item-head" style="--c:${TC(cur.tier)}"><div><small>CAT SEKARANG · ${TIER[cur.tier].label}</small><b>${cur.name.toUpperCase()}</b></div></div>
+    <p>Putar roda <b>SKEMA CAT</b> sekali lagi, cat lama diganti hasil baru. Cat ikut ngitung grade, jadi bisa naik atau turun (sekarang <b>Grade ${s.grade}</b>).</p>
+    <p class="note">Makin langka makin mewah: EPIK satin · LEGENDA metalik · MITOS lapis kaca · UNREAL mutiara + trim nyala · UNBOUND krom.</p>
+    <div class="actions"><button class="btn btn-ghost" data-rc="coin" ${state.coin < RECOLOR.coin ? 'disabled' : ''}>CAT BIASA<small>${RECOLOR.coin} KOIN</small></button>
+    <button class="btn" data-rc="diamond" ${state.diamond < RECOLOR.diamond ? 'disabled' : ''}>★ CAT LUCKY<small>${RECOLOR.diamond} DIAMOND</small></button></div>`);
+  body.querySelectorAll('[data-rc]').forEach((b) => b.addEventListener('click', () => {
+    const lucky = b.dataset.rc === 'diamond';
+    if (lucky ? state.diamond < RECOLOR.diamond : state.coin < RECOLOR.coin) return toast(lucky ? 'DIAMOND KURANG' : 'KOIN KURANG');
+    if (lucky) state.diamond -= RECOLOR.diamond; else state.coin -= RECOLOR.coin;
+    const items = poolOf(WHEELS[wi], s.kelas).map((it) => (lucky ? luckyW(it) : it));
+    const it = items[rollWheel(items)];
+    u.picks = u.picks.slice(); u.picks[wi] = it.id;
+    save(); renderTop(); closeSheet();
+    const after = sumU(u), t = TIER[it.tier];
+    if (screen === 'card') renderCard(u.id); else showHomeUnit();
+    sfx.land(t.rank);
+    fx.rarity(t.rank, t.color, `${t.label}!`, { x: innerWidth / 2, y: innerHeight / 2 }, `SKEMA CAT · ${it.name.toUpperCase()}`);
+    toast(after.grade === s.grade ? `CAT BARU: ${it.name.toUpperCase()}` : `CAT BARU: ${it.name.toUpperCase()} · GRADE ${s.grade} → ${after.grade}`);
+  }));
+}
+// Drop machines for good: accessories back to the gudang (sold if it is full), every reference cleared.
+// Returns the coins from accessories that didn't fit.
+function removeUnits(ids) {
+  let sold = 0;
+  for (const id of ids) {
+    const u = unitById(id);
+    if (!u || state.draft?.reroll === id) continue;
+    for (const k of ACC_KEYS.filter((k2) => u.acc?.[k2])) {
+      const lv = u.accLv?.[k] || 1;
+      if (state.inv.length < INV_MAX) state.inv.push({ uid: newUid(), id: u.acc[k], lv });
+      else sold += SCRAP[ITEM[u.acc[k]].tier] * lv;
+    }
+    state.units = state.units.filter((x) => x.id !== id);
+    state.slots = state.slots.map((x) => (x === id ? null : x));
+    if (state.showcase === id) state.showcase = null;
+    if (state.formation) delete state.formation[id];
+    TR.bays = TR.bays.map((x) => (x === id ? null : x));
+  }
+  state.coin += sold;
+  save(); renderTop();
+  return sold;
+}
+// v2.8: throw a machine out of the garage. Installed parts go with it; accessories go back to the gudang.
+function askRemove(u) {
+  if (!u) return;
+  if (state.draft?.reroll === u.id) return toast('MESIN INI LAGI DI-REROLL');
+  if (state.units.length <= 1) return toast('MINIMAL HARUS ADA 1 MESIN');
+  const s = sumU(u);
+  const accs = ACC_KEYS.filter((k) => u.acc?.[k]);
+  const body = openSheet(`BUANG ${u.name}?`, `<p><b style="color:#ff8a8a">${u.name}</b> (Grade ${s.grade} · LV ${u.lv}) bakal dibuang dari garasi <b>selamanya</b>. Part yang terpasang dan pilotnya ikut hilang, level dan EXP juga.${accs.length ? ` ${accs.length} aksesoris yang terpasang balik ke GUDANG.` : ''}</p>
+    <p class="note">Ga bisa dibatalin. Ketik <b>BUANG</b> buat yakin.</p>
+    <input class="name-in" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="BUANG">
+    <div class="actions"><button class="btn btn-ghost" data-no>BATAL</button><button class="btn btn-danger" data-yes disabled>BUANG MESIN</button></div>`);
+  const input = body.querySelector('input'), yes = body.querySelector('[data-yes]');
+  input.addEventListener('input', () => { input.value = input.value.toUpperCase(); yes.disabled = input.value.trim() !== 'BUANG'; });
+  body.querySelector('[data-no]').addEventListener('click', () => { sfx.click(); closeSheet(); });
+  yes.addEventListener('click', () => {
+    if (!unitById(u.id)) return closeSheet();
+    const sold = removeUnits([u.id]);
+    sfx.click(); closeSheet();
+    toast(`${u.name} DIBUANG${sold ? ` · GUDANG PENUH, AKSESORIS DIJUAL +${sold} KOIN` : ''}`);
+    go('koleksi');
+  });
+  setTimeout(() => input.focus(), 60);
 }
 document.addEventListener('click', (e) => {
   const sh = e.target.closest('[data-show]');
   const rr = e.target.closest('[data-reroll]');
+  const rm = e.target.closest('[data-remove]');
+  if (rm) { sfx.click(); return askRemove(unitById(rm.dataset.remove)); }
+  const rc = e.target.closest('[data-recolor]');
+  if (rc) { sfx.click(); return recolorSheet(unitById(rc.dataset.recolor)); }
   if (!sh && !rr) return;
   sfx.click();
   if (sh) {
@@ -1121,9 +1504,9 @@ function renderInvTools() {
   box.hidden = !show;
   if (!show) return;
   box.innerHTML = `<button class="u-act" data-invtool="merge">GABUNG OTOMATIS<small>2 SAMA = LV +1</small></button>
-    <button class="u-act ghost" data-invtool="sell">JUAL RONGSOK+BIASA<small>AKSESORIS LV 1</small></button>
+    <button class="u-act ghost" data-invtool="sell">JUAL MURAHAN<small>RONGSOK+BIASA LV 1</small></button>
     <button class="u-act" data-invtool="best">EQUIP TERBAIK<small>SEMUA SKUAD</small></button>
-    <label class="inv-auto"><input type="checkbox" data-invtool="auto" ${state.autoAcc ? 'checked' : ''}> OTOMATIS GABUNG + JUAL RONGSOK TIAP BUKA PETI</label>`;
+    <label class="inv-auto"><input type="checkbox" data-invtool="auto" ${state.autoAcc ? 'checked' : ''}> <span>AUTO TIAP BUKA PETI<br><small>GABUNG + JUAL RONGSOK</small></span></label>`;
 }
 document.addEventListener('click', (e) => {
   const t = e.target.closest('[data-invtool]');
@@ -1215,10 +1598,12 @@ function renderSquad() {
   $('#k-sub').innerHTML = `POWER SKUAD <b>${squadPower()}</b> · SKUAD ${units.length}/${state.unlocked} · GARASI <b>${state.units.length}/${UNIT_MAX}</b> · GUDANG <b>${state.inv.length}/${INV_MAX}</b>`;
   $$('#k-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === kTab));
   $('#k-tabs [data-tab="gudang"]').textContent = `GUDANG ${state.inv.length}`;
-  const inv = kTab === 'gudang';
-  $('.k-squad').hidden = inv;
+  const inv = kTab === 'gudang', tr = kTab === 'latihan';
+  $('.k-squad').hidden = inv || tr;
   $('#k-inv').hidden = !inv;
+  $('#k-train').hidden = !tr;
   if (inv) renderInv();
+  if (tr) renderTrain();
   const roles = units.map((u) => sumU(u).role).filter(Boolean);
   $('#k-syn').innerHTML = roles.length ? `<small class="sec">SINERGI ROLE SKUAD</small><div class="k-syn">${synergyHtml(roles)}</div>` : '';
   const d = state.draft;
@@ -1235,7 +1620,7 @@ function renderSquad() {
     } else if (i < state.unlocked) {
       li.className = 'sq-card empty';
       li.innerHTML = `<div class="sq-art"><span class="sq-plus">+</span><span class="sq-slot">${i + 1}</span></div>
-        <b>${building ? 'SEDANG DIRAKIT' : 'SLOT KOSONG'}</b><small>${building ? `${d.name} · RODA ${d.ack}/${WHEELS.length}` : bench.length ? 'Ambil mesin dari garasi atau rakit baru.' : 'Rakit mesin baru di sini, gratis.'}</small>
+        <b>${building ? 'SEDANG DIRAKIT' : 'SLOT KOSONG'}</b><small>${building ? `${d.name} · RODA ${d.ack}/${WHEELS.length}` : bench.length ? 'Ambil mesin dari garasi atau rakit baru.' : `Rakit mesin baru di sini (${state.units.length ? `${BUILD_COST} koin` : 'gratis'}).`}</small>
         ${bench.length && !building ? `<button class="u-act" data-sq-pick="${i}">DARI GARASI</button>` : ''}
         ${building || canBuild ? `<button class="u-act" data-go="gacha" ${d && !building ? 'disabled' : ''}>${building ? 'LANJUT RAKIT' : 'RAKIT'}</button>` : ''}`;
     } else {
@@ -1252,11 +1637,18 @@ function renderSquad() {
   }));
   // garage: machines not in the squad
   const gBuilding = d && !(d.slot >= 0) && !d.reroll;
-  $('#k-garage').innerHTML = `<small class="sec">GARASI · ${state.units.length}/${UNIT_MAX} MESIN · ${bench.length} CADANGAN</small><ul class="sq-grid" data-glist></ul>`;
+  if (garPick) for (const id of [...garPick]) if (!bench.some((u) => u.id === id)) garPick.delete(id);
+  const pickable = bench.filter((u) => d?.reroll !== u.id);
+  $('#k-garage').innerHTML = `<div class="pick-head"><small class="sec">GARASI · ${state.units.length}/${UNIT_MAX} MESIN · ${bench.length} CADANGAN</small>
+    ${pickable.length ? (garPick ? '' : '<button class="u-act ghost" data-gpick="on">PILIH & BUANG</button>') : ''}</div>
+    ${garPick ? `<div class="pick-bar"><b>${garPick.size} MESIN DIPILIH</b><small>Tap kartu mesin garasi buat pilih</small>
+      <button class="u-act ghost" data-gpick="all">PILIH SEMUA</button><button class="u-act ghost" data-gpick="off">BATAL</button>
+      <button class="u-act danger" data-gpick="go" ${garPick.size ? '' : 'disabled'}>BUANG ${garPick.size || ''}</button></div>` : ''}
+    <ul class="sq-grid" data-glist></ul>`;
   const gl = $('#k-garage [data-glist]');
   for (const u of bench) {
     const li = document.createElement('li');
-    li.className = 'sq-card bench';
+    li.className = `sq-card bench${garPick ? (garPick.has(u.id) ? ' picked' : ' picking') : ''}`;
     li.innerHTML = unitCardHtml(u, 'G', show, d?.reroll === u.id, `<button class="sq-show in" data-sq-in="${u.id}">MASUK SKUAD</button>`);
     paintCard(li, u);
     gl.append(li);
@@ -1278,8 +1670,22 @@ function putInSlot(uid, i) {
   state.slots[i] = uid;
   save(); sfx.install(); renderSquad();
 }
-function pickSheet(title, list, onPick) {
-  const body = openSheet(title, `<div class="full-opts">${list.map((u) => { const s = sumU(u); return `<button class="btn ghost" data-pick="${u.id}">${u.name}<small>${s.role || ''} · ${s.cls} · POWER ${s.power}</small></button>`; }).join('')}</div>`);
+// v2.8: machine picker as portrait cards. ref = the machine coming in (swap): shows it on top and
+// each card's squad-power change if that one goes out; the weakest is tagged.
+function pickSheet(title, list, onPick, ref = null) {
+  const sp = new Map(list.map((u) => [u.id, sumU(u)]));
+  const rs = ref && sumU(ref);
+  const weakest = ref && list.length > 1 ? list.reduce((a, u) => (sp.get(u.id).power < sp.get(a.id).power ? u : a)) : null;
+  const card = (u, s, extra = '') => `<div class="pk-art"><img src="${portrait(s.by)}" alt=""><span class="pk-g" data-g="${s.grade}"></span><span class="pk-lv">LV ${u.lv}</span>${extra}</div>
+    <div class="pk-info"><b class="pk-name">${u.name}</b><small>${s.cls}</small><div class="pk-row">${s.role ? roleChip(s.role) : ''}<span class="pk-pw">POWER ${s.power}</span></div></div>`;
+  const body = openSheet(title, `${rs ? `<div class="pk-in" style="--k:${(CLASSES[rs.kelas] || CLASSES.MECHA).col}"><em>MASUK SKUAD</em>${card(ref, rs)}</div><small class="sec">PILIH YANG KELUAR KE GARASI</small>` : ''}
+    <ul class="pk-grid">${list.map((u) => {
+      const s = sp.get(u.id), d = rs ? rs.power - s.power : null;
+      return `<li><button class="pk-card${u === weakest ? ' weak' : ''}" data-pick="${u.id}" style="--k:${(CLASSES[s.kelas] || CLASSES.MECHA).col}">
+        ${card(u, s, u === weakest ? '<em class="pk-tag">PALING LEMAH</em>' : '')}
+        ${d != null ? `<span class="pk-d ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲ +' : '▼ '}${d} POWER SKUAD</span>` : ''}</button></li>`;
+    }).join('')}</ul>`);
+  body.querySelectorAll('[data-g]').forEach((el) => px(el, el.dataset.g, { scale: 2, color: GRADE_COLOR[el.dataset.g] }));
   body.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => { sfx.click(); closeSheet(); onPick(b.dataset.pick); }));
 }
 document.addEventListener('click', (e) => {
@@ -1299,7 +1705,7 @@ document.addEventListener('click', (e) => {
     const free = state.slots.findIndex((x, k) => k < state.unlocked && !x);
     if (free >= 0) return putInSlot(id, free);
     // squad full: swap with a chosen squad machine
-    pickSheet(`TUKER ${unitById(id).name} DENGAN...`, squadUnits(), (out2) => putInSlot(id, state.slots.indexOf(out2)));
+    pickSheet(`TUKER ${unitById(id).name} DENGAN...`, squadUnits(), (out2) => putInSlot(id, state.slots.indexOf(out2)), unitById(id));
   }
 });
 document.addEventListener('click', (e) => {
@@ -1317,6 +1723,134 @@ document.addEventListener('click', (e) => {
   renderTop();
   toast(`SLOT ${i + 1} TERBUKA! RAKIT MESIN BARU DI SINI`);
   renderSquad();
+});
+
+// ---- LATIHAN tab: simulator bays + feed (v2.4)
+let feedSel = null; // unit id picked for feeding
+const fmtRate = (r) => (r < 1 ? r.toFixed(2) : r.toFixed(1));
+const popOut = (el, ms) => setTimeout(() => el.parentNode?.removeChild(el), ms);
+function bayHtml(i) {
+  const open = i < trainBays(TR.lv);
+  const u = open && unitById(TR.bays[i]);
+  if (!open) return `<li class="tr-bay locked"><div class="tr-pod"><span class="tr-lock">&#9632;</span></div><b>BAY ${i + 1}</b><small>BUKA DI SIM LV ${TRAIN.bayLv[i]}</small></li>`;
+  if (!u) return `<li class="tr-bay free"><button class="tr-pod" data-tr-pick="${i}"><span class="tr-plus">+</span></button><b>BAY ${i + 1}</b><small>Taruh mesin di sini</small></li>`;
+  const s = sumU(u), capped = u.lv >= lvCap(u.rank);
+  return `<li class="tr-bay on${capped ? ' capped' : ''}" data-bay="${i}" style="--c:${(CLASSES[s.kelas] || CLASSES.MECHA).col}">
+    <button class="tr-pod" data-card="${u.id}"><img alt="" src="${portrait(s.by)}"><i class="tr-scan"></i><i class="tr-belt"></i><span class="tr-lv" data-bay-lv>LV ${u.lv}</span></button>
+    <b>${escH(u.name)}</b><small data-bay-txt>${capped ? 'LV MAKS RANK' : expText(u)}</small>${expBar(u)}
+    <button class="tr-out" data-tr-out="${i}">KELUARIN</button></li>`;
+}
+function renderTrain() {
+  const box = $('#k-train');
+  const lv = TR.lv, max = lv >= TRAIN.maxLv, cost = trainCost(lv);
+  const nb = trainBays(lv), nxt = TRAIN.bayLv.find((n) => n > lv);
+  if (!state.units.some((u) => u.id === feedSel)) feedSel = TR.bays.find(Boolean) || state.units[0]?.id || null;
+  const fu = unitById(feedSel);
+  box.innerHTML = `<div class="tr-sim">
+      <div class="tr-sim-l"><small>SIMULATOR LATIHAN</small><span data-tr-lvpx></span>
+        <em>${fmtRate(trainRate(lv))} EXP/DTK <small>per mesin</small>${max ? '' : ` <i>→ ${fmtRate(trainRate(lv + 1))}</i>`}</em>
+        <small>${nb} BAY${nxt ? ` · BAY BARU DI LV ${nxt}` : ''} · TETEP JALAN PAS GAME DITUTUP (MAKS ${TRAIN.offlineH} JAM)</small></div>
+      <button class="u-act tr-up" data-tr-up ${max || state.coin < cost ? 'disabled' : ''}>${max ? 'LV MAKS' : `UPGRADE<small>${IC.coin} ${cost}</small>`}</button>
+    </div>
+    <ul class="tr-bays">${TRAIN.bayLv.map((_, i) => bayHtml(i)).join('')}</ul>
+    <small class="sec">PAKAN MESIN · DROP DARI MISI, MAKIN TINGGI BAB MAKIN GACOR</small>
+    <div class="fd-units">${state.units.map((u) => `<button class="fd-u ${u.id === feedSel ? 'on' : ''}" data-fd-u="${u.id}"><img alt="" src="${portrait(sumU(u).by)}"><span>LV${u.lv}</span></button>`).join('')}</div>
+    ${fu ? `<div class="fd-sel"><b>${escH(fu.name)}</b><small>${expText(fu)}</small>${expBar(fu)}</div>` : '<p class="note">Belum ada mesin.</p>'}
+    <ul class="fd-grid">${FEED.map((f) => {
+      const n = state.feed[f.key] || 0;
+      return `<li class="fd-it ${n ? '' : 'none'}" data-fd="${f.key}"><span class="fd-ic"><img class="px-img" alt="" src="${feedIcon(f.key, 4)}"></span><div class="fd-tx"><b>${f.name}</b><small>BAB ${f.ch} · +${f.exp} EXP</small></div><span class="fd-n">x${n}</span>
+        <div class="fd-acts"><button data-fd-go="1" ${n && fu ? '' : 'disabled'}>+1</button><button data-fd-go="10" ${n > 1 && fu ? '' : 'disabled'}>+10</button><button data-fd-go="max" ${n && fu ? '' : 'disabled'}>MAX</button></div></li>`;
+    }).join('')}</ul>`;
+  px(box.querySelector('[data-tr-lvpx]'), `LV ${lv}`, { scale: 4, color: '#ffd34a' });
+}
+// live tick: refresh bars and pop a "+N" without rebuilding the panel
+function trainLive(g) {
+  for (const li of $$('#k-train [data-bay]')) {
+    const u = unitById(TR.bays[li.dataset.bay]);
+    if (!u) continue;
+    const capped = u.lv >= lvCap(u.rank);
+    li.querySelector('[data-bay-lv]').textContent = `LV ${u.lv}`;
+    li.querySelector('[data-bay-txt]').textContent = capped ? 'LV MAKS RANK' : expText(u);
+    li.querySelector('.exp').outerHTML = expBar(u);
+    li.classList.toggle('capped', capped);
+    if (capped) continue;
+    const f = document.createElement('span');
+    f.className = 'tr-pop';
+    f.textContent = `+${g}`;
+    li.querySelector('.tr-pod').append(f);
+    popOut(f, 1000);
+  }
+  const fu = TR.bays.includes(feedSel) && unitById(feedSel), sel = $('#k-train .fd-sel');
+  if (fu && sel) { sel.querySelector('small').textContent = expText(fu); sel.querySelector('.exp').outerHTML = expBar(fu); }
+}
+const feedLine = (f, n) => `<div class="feed-drop"><span><img class="px-img" alt="" src="${feedIcon(f.key, 2)}">PAKAN: ${f.name}</span><b>x${n}</b></div>`;
+// bay picker: portrait cards with level, EXP to the rank cap and a "maks" stamp
+function trainPickSheet(i, list) {
+  const rate = trainRate(TR.lv);
+  const body = openSheet(`BAY ${i + 1} · PILIH MESIN`, `<p class="tp-hint">${fmtRate(rate)} EXP/DTK · mesin yang masih bisa naik level ada di depan</p>
+    <ul class="tp-grid">${list.map((u) => {
+      const s = sumU(u), capped = u.lv >= lvCap(u.rank), left = expToCap(u), inSq = state.slots.includes(u.id);
+      const hrs = left / rate / 3600;
+      return `<li><button class="tp-card${capped ? ' capped' : ''}" data-tp="${u.id}" style="--c:${(CLASSES[s.kelas] || CLASSES.MECHA).col};--g:${GRADE_COLOR[s.grade]}">
+        <span class="tp-art"><img alt="" src="${portrait(s.by)}"><em>${s.grade}</em><i>LV ${u.lv}</i>${inSq ? '<u>SKUAD</u>' : ''}${capped ? '<s>LV MAKS RANK</s>' : ''}</span>
+        <b>${escH(u.name)}</b><small>${s.role || ''} · ${s.kelas || ''}</small>${expBar(u)}
+        <span class="tp-eta">${capped ? 'NAIKIN RANK DULU' : `MAKS LV ${lvCap(u.rank)} ± ${hrs < 1 ? `${Math.max(1, Math.round(hrs * 60))} MNT` : `${hrs.toFixed(1)} JAM`}`}</span></button></li>`;
+    }).join('')}</ul>`);
+  body.querySelectorAll('[data-tp]').forEach((b) => b.addEventListener('click', () => {
+    sfx.click(); closeSheet(); trainTick(); TR.bays[i] = b.dataset.tp; save(); sfx.install(); renderTrain();
+  }));
+}
+function feedUnit(u, f, want) {
+  const have = state.feed[f.key] || 0;
+  const need = Math.ceil(expToCap(u) / f.exp);
+  if (!need) return toast('LV MAKS RANK · NAIKIN RANK DULU');
+  const n = Math.min(have, need, want === 'max' ? Infinity : Number(want));
+  if (!n) return;
+  state.feed[f.key] = have - n;
+  const lv0 = u.lv;
+  addExp(u, n * f.exp);
+  save();
+  if (u.lv > lv0) { sfx.done(); toast(`${u.name} LV ${lv0} → ${u.lv}!`); } else sfx.install();
+  renderTrain();
+  $(`#k-train [data-fd="${f.key}"]`)?.classList.add('fed');
+  const sel = $('#k-train .fd-sel');
+  if (sel) {
+    sel.classList.add('fed');
+    const pop = document.createElement('span');
+    pop.className = 'fd-pop';
+    pop.innerHTML = `<img class="px-img" alt="" src="${feedIcon(f.key, 2)}">+${n * f.exp} EXP`;
+    sel.append(pop);
+  }
+}
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('#k-train')) return;
+  if (e.target.closest('[data-tr-up]')) {
+    const cost = trainCost(TR.lv);
+    if (TR.lv >= TRAIN.maxLv || state.coin < cost) return;
+    trainTick();
+    state.coin -= cost;
+    TR.lv++;
+    save(); sfx.coin(); renderTop();
+    toast(`SIMULATOR LV ${TR.lv} · ${fmtRate(trainRate(TR.lv))} EXP/DTK`);
+    return renderTrain();
+  }
+  const pk = e.target.closest('[data-tr-pick]');
+  if (pk) {
+    sfx.click();
+    const i = Number(pk.dataset.trPick);
+    const free = state.units.filter((u) => !TR.bays.includes(u.id)).sort((a, b) => (a.lv >= lvCap(a.rank)) - (b.lv >= lvCap(b.rank)) || a.lv - b.lv); // machines that can still level first
+    if (!free.length) return toast('SEMUA MESIN UDAH LATIHAN');
+    return trainPickSheet(i, free);
+  }
+  const out = e.target.closest('[data-tr-out]');
+  if (out) { trainTick(); TR.bays[Number(out.dataset.trOut)] = null; save(); sfx.click(); return renderTrain(); }
+  const fu = e.target.closest('[data-fd-u]');
+  if (fu) { sfx.click(); feedSel = fu.dataset.fdU; return renderTrain(); }
+  const go2 = e.target.closest('[data-fd-go]');
+  if (go2) {
+    const u = unitById(feedSel), f = FEED.find((x) => x.key === go2.closest('[data-fd]').dataset.fd);
+    if (u && f) feedUnit(u, f, go2.dataset.fdGo);
+  }
 });
 
 // Pilot portrait: the mechanic's face template recoloured per pilot.
@@ -1341,8 +1875,45 @@ function itemTile(entry) {
   if (it.slot === 'pilot') li.prepend(pilotFace(it));
   return li;
 }
+// gudang pick bar: select any items (parts, pilots, accessories) and sell them together
+const invValue = (x) => SCRAP[ITEM[x.id].tier] * (x.lv || 1);
+function renderInvPick() {
+  const box = $('#inv-pick');
+  if (invPick) for (const uid of [...invPick]) if (!state.inv.some((x) => x.uid === uid)) invPick.delete(uid);
+  if (!invPick) { box.innerHTML = state.inv.length ? '<button class="u-act ghost" data-ipick="on">PILIH & JUAL MASSAL</button>' : ''; return; }
+  const sel = state.inv.filter((x) => invPick.has(x.uid));
+  const coin = sel.reduce((a, x) => a + invValue(x), 0);
+  const rare = sel.filter((x) => TIER[ITEM[x.id].tier].rank >= TIER.EPIK.rank).length;
+  box.innerHTML = `<div class="pick-bar"><b>${sel.length} DIPILIH · +${coin} KOIN</b><small>${rare ? `${rare} EPIK ke atas ikut kepilih` : 'Tap item buat pilih'}</small>
+    <button class="u-act ghost" data-ipick="all">PILIH SEMUA</button><button class="u-act ghost" data-ipick="none">KOSONGIN</button><button class="u-act ghost" data-ipick="off">BATAL</button>
+    <button class="u-act danger" data-ipick="go" ${sel.length ? '' : 'disabled'}>JUAL ${sel.length || ''}</button></div>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-ipick]');
+  if (!b) return;
+  sfx.click();
+  const k = b.dataset.ipick;
+  if (k === 'on') invPick = new Set();
+  if (k === 'off') invPick = null;
+  if (k === 'none') invPick.clear();
+  if (k === 'all') for (const x of state.inv) if (inFilter(ITEM[x.id], invFilter)) invPick.add(x.uid);
+  if (k === 'go') {
+    const sel = state.inv.filter((x) => invPick.has(x.uid));
+    if (!sel.length) return;
+    const rare = sel.some((x) => TIER[ITEM[x.id].tier].rank >= TIER.EPIK.rank);
+    if (rare && !b.classList.contains('confirm')) { b.classList.add('confirm'); b.textContent = 'ADA EPIK+ · TAP LAGI'; return; }
+    const coin = sel.reduce((a, x) => a + invValue(x), 0);
+    state.inv = state.inv.filter((x) => !invPick.has(x.uid));
+    state.coin += coin;
+    invPick = null;
+    save(); sfx.coin(); renderTop(); renderSquad();
+    return toast(`${sel.length} ITEM DIJUAL · +${coin} KOIN`);
+  }
+  keepScroll(renderInv);
+});
 function renderInv() {
   renderInvTools();
+  renderInvPick();
   $('#inv-chips').innerHTML = FILTERS.map(([k, l]) => `<button data-filter="${k}" class="${invFilter === k ? 'on' : ''}">${l}</button>`).join('');
   const list = state.inv.filter((x) => inFilter(ITEM[x.id], invFilter)).sort(byRank);
   const g = $('#inv-grid');
@@ -1350,13 +1921,17 @@ function renderInv() {
     g.innerHTML = `<li class="empty">${state.inv.length ? 'Tidak ada part di kategori ini.' : 'Gudang masih kosong. Menangkan misi buat dapat part, atau buka peti aksesoris di TOKO.'}<br><button class="btn" data-go="toko">KE TOKO</button></li>`;
     return;
   }
-  g.replaceChildren(...list.map(itemTile));
+  g.replaceChildren(...list.map((x) => { const li = itemTile(x); if (invPick) li.classList.add(invPick.has(x.uid) ? 'picked' : 'picking'); return li; }));
 }
 document.addEventListener('click', (e) => {
   const f = e.target.closest('[data-filter]');
   if (f) { sfx.click(); invFilter = f.dataset.filter; renderInv(); return; }
   const it = e.target.closest('[data-item]');
-  if (it && !it.closest('.drop-grid')) { sfx.click(); itemSheet(it.dataset.item); }
+  if (it && !it.closest('.drop-grid')) {
+    sfx.click();
+    if (invPick && it.closest('#inv-grid')) { const u2 = it.dataset.item; if (invPick.has(u2)) invPick.delete(u2); else invPick.add(u2); return keepScroll(renderInv); }
+    itemSheet(it.dataset.item);
+  }
 });
 
 // What an item does: stats, skill (weapons), class passive (legs) or pilot passive.
@@ -1637,6 +2212,7 @@ async function startInfinite() {
   if (!spendEnergy(INF.cost)) { toast(`ENERGI KURANG · BUTUH ${INF.cost}`); return energySheet(); }
   endBattleScreen();
   infWeek().runs++;
+  opTick('inf');
   save(); renderTop(); closeSheet();
   const biome = CHAPTERS[Math.floor(Math.random() * CHAPTERS.length)].biome;
   const m = { i: -1, id: 'INF', ch: 3, idx: 0, name: 'MODE INFINITE', type: 'SERBU', kind: 'normal', foes: ['trooper'], enemy: infPower(1), cost: INF.cost, coin: 0, exp: 0, drop: 0, biome };
@@ -1711,6 +2287,7 @@ function finishInfinite(run, b) {
       ${msN ? `<div class="inf-ms-h"><span>HADIAH ${msN}x KELIPATAN ${INF_STEP} GELOMBANG</span><b>${IC.coin}+${msCoin}${msDia ? ` · ${IC.gem}+${msDia}` : ''}</b></div>${msLines.join('')}` : `<div><span>HADIAH GELOMBANG ${INF_STEP}</span><b>${INF_STEP - wave} gel lagi</b></div>`}
       ${lines.join('')}
     </div>
+    ${run.dealt ? mvpHtml(run) : ''}
     <div class="inf-online" data-online></div>
     <div class="actions"><button class="btn btn-ghost" data-back>KE MISI</button><button class="btn" data-again>MAIN LAGI<small>${IC.bolt} ${INF.cost}</small></button></div>`);
   if (score > 0) sendScore({ score, wave, kills }, body.querySelector('[data-online]'));
@@ -1754,7 +2331,7 @@ function briefing(i) {
   const body = openSheet(`MISI ${m.id} · ${m.type}${m.kind !== 'normal' ? ` · ${KIND_INFO[m.kind].label}` : ''}`, `
     <div class="brief-art"><canvas class="px"></canvas><b>${m.name}</b></div>
     <p class="brief-story">${m.story}</p>
-    <div class="brief-goal"><small>TUJUAN</small><b>${GOAL[m.type].text}</b><small>RUTE: ${makeRoute(m).length} TITIK (MINI BOS DI TENGAH), LALU FINAL BOSS · TIAP TEMPUR 3 GELOMBANG · HP TERBAWA</small></div>
+    <div class="brief-goal"><small>TUJUAN</small><b>${GOAL[m.type].text}</b><small>5 BABAK: PILIH RUTE TIAP BABAK · BABAK 5 BOSS 2 FASE · HP TERBAWA</small></div>
     <div class="brief-grid">
       <div><small>MUSUH · POWER ${enemyFor(m)}</small><div class="foes">${foes}</div><small>SKUADMU</small><b style="color:${dc}">${missionPower(m)} · ${dl}</b></div>
       <div><small>HADIAH</small>
@@ -1762,10 +2339,10 @@ function briefing(i) {
         <div class="rw">EXP +${m.exp} / MESIN</div>
         ${first ? `<div class="rw">${IC.gem}${m.firstDiamond} <em>SEKALI</em></div>` : ''}
         ${state.daily.wins < DAILY_WIN_COUNT ? `<div class="rw">${IC.gem}${DAILY_WIN_DIAMOND} <em>HARIAN ${state.daily.wins}/${DAILY_WIN_COUNT}</em></div>` : ''}
-        <div class="rw">PART ${first && m.kind !== 'normal' ? '<em>PASTI</em>' : `${Math.round(m.drop * 100)}%`}</div>
+        <div class="rw">PART ${first && m.kind !== 'normal' ? '<em>PASTI</em>' : '<em>RODA HADIAH</em>'}</div>
       </div>
     </div>
-    <div class="brief-stars"><span>★ MENANG</span><span>★ TANPA MESIN HANCUR</span><span>★ HP SKUAD ≥ 50%</span></div>
+    <div class="brief-stars"><span>★ MENANG</span><span>★ TANPA MESIN HANCUR</span><span>★ BABAK BOSS BERES ≤ ${mmss(STAR_FAST * 1000)}</span></div>
     ${sweepBox(m, has)}
     <div class="actions"><button class="btn btn-big" data-start ${has ? '' : 'disabled'}>${has ? 'MULAI MISI' : 'RAKIT MESIN DULU'}<small>${IC.bolt} ${m.cost} ENERGI</small></button></div>`);
   drawIllustration(body.querySelector('canvas'), m, { foes: m.foes, squad: squadLooks() });
@@ -1807,6 +2384,7 @@ function doSweep(m, n) {
   const units = squadUnits();
   if ((state.stars[m.id] || 0) < SWEEP_STARS || !units.length) return;
   if (!spendEnergy(m.cost * n)) { toast(`ENERGI KURANG · BUTUH ${m.cost * n}`); return energySheet(); }
+  opTick('win', n);
   const sums = units.map(sumU);
   const coinPct = Math.min(CAP.coin, sums.reduce((a, s) => a + bonusPct(s, 'coin'), 0));
   let coin = 0, sold = 0;
@@ -1819,6 +2397,10 @@ function doSweep(m, n) {
     }
   }
   state.coin += coin + sold;
+  const feed = feedOfCh(m.ch);
+  let feedN = 0;
+  for (let k = 0; k < n; k++) feedN += feedDrop(m, true);
+  state.feed[feed.key] = (state.feed[feed.key] || 0) + feedN;
   const lines = units.map((u, k) => {
     const gain = Math.round(m.exp * n * (1 + Math.min(CAP.exp, bonusPct(sums[k], 'exp')) / 100));
     const lv0 = u.lv;
@@ -1832,6 +2414,7 @@ function doSweep(m, n) {
       <div><span>ENERGI</span><b>${IC.bolt}-${m.cost * n}</b></div>
       <div><span>KOIN${coinPct ? ` · PASIF +${coinPct}%` : ''}</span><b>${IC.coin}+${coin}</b></div>
       ${sold ? `<div><span>GUDANG PENUH, PART DIJUAL</span><b>${IC.coin}+${sold}</b></div>` : ''}
+      ${feedLine(feed, feedN)}
       ${drops.map((id) => `<div class="drop" style="--c:${TC(ITEM[id].tier)}"><span>PART: ${ITEM[id].short} · ${TIER[ITEM[id].tier].label}</span><b>${SLOT_TITLE[ITEM[id].slot]}</b></div>`).join('')}
       ${lines.join('')}</div>
     <div class="actions"><button class="btn btn-ghost" data-back>OKE</button><button class="btn" data-again>SWEEP LAGI</button></div>`);
@@ -1990,17 +2573,12 @@ async function startBattle(i) {
   loading = false;
   const max = Object.fromEntries(units.map((u) => [u.id, combatStats(u, m.type).hpMax]));
   const run = {
-    m: { ...m, enemy: enemyFor(m) }, units, route: makeRoute(m), step: 0, choosing: false, atGoal: false,
+    m: { ...m, enemy: enemyFor(m) }, units, act: 1, actName: 'SERBUAN', atkK: 1, elites: 0,
     max, hp: { ...max }, dead: new Set(), od: 0, lost: 0, loot: { coin: 0, drop: 0 }, cards: [],
     auto: state.auto, tactic: TACTICS[state.tactic] ? state.tactic : 'serbu', cp: 2, aiming: null, speed: state.btSpeed || 1, target: null, resolve: null, pick: null, b: null, view: null,
   };
   go('tempur');
   bt = run;
-  setMode('map');
-  const cv = $('#mp-canvas');
-  const fresh = cv.cloneNode();
-  cv.replaceWith(fresh);
-  run.mapView = createMapView(fresh, run, { portrait: portrait(sumU(units[0]).by, { yaw: 0.9, pitch: 0.5 }) });
   $('#bt-kicker').textContent = `MISI ${m.id} · ${m.type}${m.kind !== 'normal' ? ` · ${KIND_INFO[m.kind].label}` : ''}`;
   $('#bt-name').textContent = m.name;
   ld.hidden = true;
@@ -2010,142 +2588,106 @@ async function startBattle(i) {
 const liveUnits = (run) => run.units.filter((u) => !run.dead.has(u.id));
 const lootCoin = (run, pct) => Math.max(1, Math.round(run.m.coin * pct));
 
+// v2.2: a mission is 5 BABAK. Before every babak after the first the player picks 1 of 3 routes
+// (each a fight with its own perk). Babak 5 = the 2-phase BOSS. HP, OD and cards carry.
 async function runMission(run) {
-  const n = run.route.length;
-  for (let i = 0; i < n; i++) {
-    run.step = i;
-    showMap(run);
-    renderMapPanel(run);
-    const toRow = (k, w = 1) => ({ key: k, short: NODE[k].short, w, col: NODE[k].col, fill: NODE_FILL[k], name: NODE[k].name, desc: NODE[k].desc });
-    let got;
-    if (run.route[i]) {
-      // fixed waypoint (the mini boss): no spin
-      got = toRow(run.route[i]);
-      run.spin = { label: `TITIK ${i + 1}/${n} · TETAP`, rows: [got], got };
-      renderMapPanel(run);
-    } else {
-      got = await spinRoute(run, routeWheel(run.m).map(([k, w]) => toRow(k, w)), `RODA RUTE · TITIK ${i + 1}/${n}`);
-      if (bt !== run || !got) return;
-      run.route[i] = got.key;
-      run.mapView.reveal(i);
+  for (let act = 1; act <= ACTS; act++) {
+    run.act = act;
+    let key = 'serbu', w;
+    if (act === 1) { run.actName = 'SERBUAN'; w = actFight(run.m, 1, key); }
+    else {
+      const pick = await routePick(run, act);
+      if (bt !== run || !pick) return;
+      key = pick.key; w = pick.w;
+      run.actName = act === ACTS ? 'BOSS' : ROUTE[key].name;
     }
-    renderMapPanel(run);
-    await sleep(state.fast ? 250 : 650);
+    const last = act === ACTS;
+    const b = await fight(run, { ...w, phases: last, quick: act > 1 });
     if (bt !== run) return;
-    await run.mapView.walkTo(i, run.speed);
-    if (bt !== run) return;
-    const ok = await resolveNode(run, got.key);
-    if (bt !== run) return;
-    if (!ok) return finishRun(run, null);
-  }
-  run.step = n;
-  run.atGoal = true;
-  showMap(run);
-  renderMapPanel(run);
-  await run.mapView.walkTo(n, run.speed);
-  if (bt !== run) return;
-  sfx.boom?.();
-  await run.mapView.banner('FINAL BOSS!', '#ff4d6a');
-  if (bt !== run) return;
-  const [first, ...rest] = finalWaves(run.m);
-  const b = await fight(run, { ...first, waves: rest });
-  if (bt !== run) return;
-  finishRun(run, b);
-}
-
-// ---- route wheel: every waypoint (and every minefield) is decided by a spin ----
-const NODE_FILL = { fight: '#4a1a1a', elite: '#2e1747', crate: '#463812', repair: '#11402a', mini: '#4a0f1c' };
-let mpWheel = null;
-// rows: [{ key, short, w, col, fill, name, desc }]. Resolves with the row the wheel lands on.
-async function spinRoute(run, rows, label) {
-  const cv = $('#mp-wheel');
-  mpWheel ??= createWheel(cv, { onTick: (i, spinning) => { if (spinning) beep(820 + (i % 3) * 90, 0.02, { vol: 0.015 }); } });
-  mpWheel.resize(160);
-  mpWheel.setItems(rows.map((r) => ({ id: r.key, short: r.short, tier: 'KELAS', w: r.w, fill: r.fill, ink: r.col })), 0);
-  mpWheel.setHub('?');
-  run.spin = { label, rows, got: null };
-  run.choosing = true;
-  renderMapPanel(run);
-  await new Promise((res) => { run.pick = res; if (run.auto) setTimeout(() => { if (run.pick === res) res(); }, 700); });
-  run.pick = null;
-  run.choosing = false;
-  if (bt !== run) return null;
-  sfx.click();
-  renderMapPanel(run);
-  const idx = rollWeighted(rows);
-  await mpWheel.spinTo(idx, state.fast ? 1000 : 2600);
-  if (bt !== run) return null;
-  run.spin.got = rows[idx];
-  mpWheel.setHub('');
-  sfx.land?.(2);
-  renderMapPanel(run);
-  return rows[idx];
-}
-$('#mp-spin').addEventListener('click', () => { if (bt?.pick && bt.choosing) bt.pick(); });
-
-async function resolveNode(run, k) {
-  const N = NODE[k];
-  const v = run.mapView;
-  if (k === 'fight' || k === 'elite' || k === 'mini') {
-    btSfx.boom();
-    await v.banner(k === 'mini' ? 'MINI BOS!' : k === 'elite' ? 'SERGAPAN!' : 'KONTAK!', N.col);
-    if (bt !== run) return false;
-    const [first, ...rest] = nodeWaves(run.m, k, run.step);
-    const b = await fight(run, { ...first, waves: rest });
-    if (bt !== run || !b.win) return false;
-    const c = lootCoin(run, N.coin);
-    run.loot.coin += c;
-    run.loot.drop += N.drop || 0;
-    showMap(run);
-    v.float(`LOOT +${c} KOIN${N.drop ? ` · PART +${Math.round(N.drop * 100)}%` : ''}`, '#ffd34a');
-    sfx.coin?.();
-    await sleep(500);
-    if (bt !== run) return false;
-    if (k !== 'fight') await pickCard(run, k);
-    renderMapPanel(run);
-  } else if (k === 'crate') {
-    if (run.od < 50) { run.od = Math.min(OD_MAX, run.od + N.od); v.float(`OVERDRIVE +${N.od}`, '#45e3ff'); }
-    else { const c = lootCoin(run, N.coin); run.loot.coin += c; v.float(`LOOT +${c} KOIN`, '#ffd34a'); }
-    btSfx.heal();
-  } else if (k === 'repair') {
-    let rev = 0;
-    for (const u of run.units) {
-      if (run.dead.has(u.id)) { run.dead.delete(u.id); run.hp[u.id] = Math.round(run.max[u.id] * 0.25); rev++; }
-      else run.hp[u.id] = Math.min(run.max[u.id], run.hp[u.id] + Math.round(run.max[u.id] * N.heal));
+    if (last) return finishRun(run, b);
+    if (!b.win || !liveUnits(run).length) return finishRun(run, null);
+    run.loot.coin += lootCoin(run, ROUTE[key].coin);
+    const card = act > 1 && ROUTE[key].card;
+    if (card) {
+      if (key === 'elite') run.elites = (run.elites || 0) + 1;
+      sfx.coin?.(); toast(`BABAK ${act} BERES · PILIH KARTU`);
+      await pickCard(run, card);
+      if (bt !== run) return;
     }
-    v.float(rev ? `DIPERBAIKI · ${rev} MESIN HIDUP LAGI` : 'SEMUA MESIN +35% HP', '#5bff9b');
-    btSfx.heal();
   }
-  renderMapPanel(run);
-  await sleep(700 / run.speed);
-  return true;
 }
 
-function showMap(run) {
+// ---- route pick before every babak (pick 1 of 3) ----
+function routePick(run, act) {
   run.view?.destroy();
   run.view = null;
   run.b = null;
-  setMode('map');
-  const n = run.route.length;
-  $('#bt-round').innerHTML = `<small>${run.step >= n ? 'FINAL' : 'RUTE'}</small><b>${Math.min(run.step + 1, n + 1)}/${n + 1}</b>`;
-  $('#bt-goal').innerHTML = `<b>RUTE</b> Tembus ${n} titik (MINI BOS di tengah), lalu kalahkan FINAL BOSS. <em>Roda nentuin isi tiap titik.</em>`;
+  setMode('fork');
+  const boss = act === ACTS;
+  const hurt = run.dead.size > 0 || run.units.some((u) => !run.dead.has(u.id) && run.hp[u.id] < run.max[u.id] * 0.5);
+  const keys = routePicks(act, hurt);
+  const fights = Object.fromEntries(keys.map((k) => [k, actFight(run.m, act, k)]));
+  const squad = run.units.map((u) => {
+    const s = sumU(u), dead = run.dead.has(u.id), r = dead ? 0 : run.hp[u.id] / run.max[u.id];
+    return `<div class="fk-sq ${dead ? 'dead' : ''}" style="--c:${ROLES[roleOf(s.by)].col}"><img alt="" src="${portrait(s.by)}"><b>${escH(s.name)}</b><span class="bar"><i style="width:${r * 100}%;--c:${r > 0.5 ? '#5bff9b' : r > 0.25 ? '#ff8a3a' : '#ff5a5a'}"></i></span><small>${dead ? 'HANCUR' : `${Math.round(r * 100)}%`}</small></div>`;
+  }).join('');
+  const track = Array.from({ length: ACTS }, (_, i) => {
+    const n = i + 1, cls = n < act ? 'd' : n === act ? 'n' : '';
+    return `<i class="${cls}${n === ACTS ? ' b' : ''}">${n === ACTS ? '☠' : n}</i>`;
+  }).join('');
+  const foeList = (w) => {
+    const all = [w, ...w.waves].flatMap((x) => x.foes), cnt = {};
+    all.forEach((k) => { cnt[k] = (cnt[k] || 0) + 1; });
+    return Object.entries(cnt).map(([k, n]) => `<span class="${FOES[k]?.boss ? 'bs' : ''}">${FOES[k]?.name || k}${n > 1 ? ` ×${n}` : ''}</span>`).join('');
+  };
+  const powOf = (k) => boss ? 5 : Math.max(1, Math.min(5, Math.round(ROUTE[k].pow * 3 - (ROUTE[k].pow < 1 ? 1 : 0))));
+  const card = (k) => {
+    const R = ROUTE[k], w = fights[k], pw = powOf(k);
+    return `<button class="fk-pk ${R.elite ? 'risk' : ''}" data-fork="${k}" style="--c:${R.col}">
+      <span class="fk-wm">${R.ic}</span>
+      <span class="fk-top"><span class="fk-ic">${R.ic}</span><span><b>${R.name}</b><em>${R.tag}</em></span></span>
+      <p>${R.desc}</p>
+      <span class="fk-sec"><small>MUSUH · ${1 + w.waves.length} GEL</small><span class="fk-pow">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= pw ? 'on' : ''}"></i>`).join('')}</span></span>
+      <span class="fk-foes">${foeList(w)}</span>
+      <span class="fk-gain"><small>HADIAH</small><b>${R.gain}</b></span>
+      <span class="fk-go"><span>AMBIL</span><i>▶</i></span>
+    </button>`;
+  };
+  const head = act === ACTS ? 'Boss nunggu di benteng · siapin skuad' : `Pilih jalur babak ${act}`;
+  $('#bt-fork').innerHTML = `<div class="fk-l"><small class="fk-k">BABAK ${act - 1} BERES</small><h3>KONDISI SKUAD</h3>${squad}
+      <div class="fk-m"><span>LOOT SEJAUH INI</span><b>${IC.coin}+${run.loot.coin}</b></div><div class="fk-m"><span>OVERDRIVE</span><b style="color:#45e3ff">${run.od}%</b></div>
+      <div class="fk-m"><span>DAMAGE SKUAD</span><b style="color:#ffa133">+${Math.round((run.atkK - 1) * 100)}%</b></div><div class="fk-m"><span>KARTU</span><b style="color:#c27dff">${run.cards.length}</b></div></div>
+    <div class="fk-h"><div><small>BABAK ${act}/${ACTS} · ${boss ? 'BOSS' : 'PILIH RUTE'}</small><h2>${head}</h2></div><div class="fk-track">${track}</div>${run.auto ? '<span><b data-fk-auto>AUTO</b></span>' : ''}</div>
+    <div class="fk-picks">${keys.map(card).join('')}</div>`;
+  // auto mode: patch up a hurt squad, else damage, else a card, else the plain road
+  const autoK = ['repair', 'ammo', 'intel', 'supply', 'serbu', 'elite'].find((k) => keys.includes(k) && (k !== 'repair' || hurt));
+  const box = $('#bt-fork');
+  return new Promise((res) => {
+    let done = false;
+    const take = (x) => {
+      if (done || bt !== run) return;
+      done = true; run.pick = null;
+      sfx.done();
+      box.querySelector(`[data-fork="${x}"]`)?.classList.add('sel');
+      const R = ROUTE[x];
+      if (R.atk) { run.atkK = Math.min(1.6, run.atkK + R.atk); toast(`SKUAD DAMAGE +${Math.round((run.atkK - 1) * 100)}%`); }
+      if (R.heal) {
+        let rev = 0;
+        for (const u of run.units) {
+          if (run.dead.has(u.id)) { run.dead.delete(u.id); run.hp[u.id] = Math.round(run.max[u.id] * R.heal); rev++; }
+          else run.hp[u.id] = Math.min(run.max[u.id], run.hp[u.id] + Math.round(run.max[u.id] * R.heal));
+        }
+        btSfx.heal?.(); toast(rev ? `DIPERBAIKI · ${rev} MESIN HIDUP LAGI` : 'SEMUA MESIN +40% HP');
+      }
+      if (R.od) { run.od = Math.min(OD_MAX, run.od + R.od); run.cp = CP_MAX; toast(`OVERDRIVE +${R.od} · KOMANDO PENUH`); }
+      setTimeout(() => res(bt === run ? { key: x, w: fights[x] } : null), 450);
+    };
+    run.pick = () => res(null);
+    box.querySelectorAll('[data-fork]').forEach((el) => { el.onclick = () => take(el.dataset.fork); });
+    if (run.auto) setTimeout(() => take(autoK), 1800);
+  });
 }
 
-function renderMapPanel(run) {
-  $('#mp-squad').innerHTML = run.units.map((u) => {
-    const dead = run.dead.has(u.id), r = dead ? 0 : run.hp[u.id] / run.max[u.id];
-    return `<div class="mp-unit ${dead ? 'dead' : ''}"><img alt="" src="${portrait(sumU(u).by)}"><div><span>${sumU(u).name}</span><div class="bar"><i style="width:${r * 100}%;--c:${r > 0.35 ? '#5bff9b' : '#ff8a3a'}"></i></div><small>${dead ? 'RUSAK' : `${run.hp[u.id]}/${run.max[u.id]}`}</small></div></div>`;
-  }).join('') + `<div class="mp-meta"><span class="od-mini"><i style="width:${run.od}%"></i></span><small>OVERDRIVE ${run.od}%</small><small class="loot">LOOT ${IC.coin}${run.loot.coin}${run.loot.drop ? ` · PART +${Math.round(run.loot.drop * 100)}%` : ''}</small></div>${run.cards.length ? `<div class="mp-cards">${run.cards.map(cardChip).join('')}</div>` : ''}`;
-  const sp = run.spin;
-  const spinBtn = $('#mp-spin');
-  $('.mp-spin').classList.toggle('idle', !sp || (!run.choosing && !mpWheel?.spinning && !sp.got));
-  if (!sp) { $('#mp-what').textContent = 'RODA RUTE'; $('#mp-result').textContent = ''; $('#mp-desc').textContent = ''; spinBtn.disabled = true; return; }
-  $('#mp-what').textContent = sp.label;
-  if (sp.got) { $('#mp-result').textContent = sp.got.name; $('#mp-result').style.color = sp.got.col; $('#mp-desc').textContent = sp.got.desc; }
-  else { $('#mp-result').textContent = run.choosing ? 'SIAP DIPUTAR' : 'BERPUTAR...'; $('#mp-result').style.color = ''; $('#mp-desc').innerHTML = sp.rows.map((r) => `<i style="color:${r.col}">${r.short} ${Math.round((r.w / sp.rows.reduce((a, x) => a + x.w, 0)) * 100)}%</i>`).join(' · '); }
-  spinBtn.disabled = !run.choosing;
-  spinBtn.textContent = run.choosing ? 'PUTAR!' : sp.got ? 'JALAN...' : 'BERPUTAR';
-}
 // ---- formation (remembered per machine between missions) ----
 function saveFormation(p) {
   state.formation = { ...(state.formation || {}), ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, [...v]])) };
@@ -2155,8 +2697,10 @@ function saveFormation(p) {
 // One fight inside the route: placement phase, then the auto-battle. Resolves with the finished battle.
 async function fight(run, opts) {
   const units = liveUnits(run);
+  run.view?.destroy();
+  run.view = null;
   // createBattle keeps saved cells that are still legal (ships on water, land units off it)
-  const b = createBattle(run.m, units, { ...opts, hp: run.hp, od: run.od, cp: run.cp, manual: !run.auto, place: state.formation || {}, cards: run.cards });
+  const b = createBattle(run.m, units, { ...opts, hp: run.hp, od: run.od, cp: run.cp, manual: !run.auto, place: state.formation || {}, cards: run.cards, atkK: run.atkK });
   const place = b.place;
   run.b = b;
   setMode('place');
@@ -2174,9 +2718,12 @@ async function fight(run, opts) {
   });
   run.view.setSpeed(run.speed);
   renderPlace(run);
-  if (!state.seen.board11) { state.seen.board11 = true; save(); boardTips(); }
-  await new Promise((res) => { run.go = res; });
-  run.go = null;
+  // v2.1: only the first act asks for the formation; later acts start straight away with it
+  if (!opts.quick) {
+    if (!state.seen.board11) { state.seen.board11 = true; save(); boardTips(); }
+    await new Promise((res) => { run.go = res; });
+    run.go = null;
+  }
   if (bt !== run) return b;
   setMode('fight');
   applyTactic(b, run.tactic);
@@ -2188,9 +2735,12 @@ async function fight(run, opts) {
     if (a.summon) continue;
     if (a.alive) run.hp[a.uid] = Math.max(1, Math.round(a.hp)); else { run.dead.add(a.uid); run.lost++; }
   }
+  run.dealt ??= {};
+  for (const a of b.allies) if (!a.summon) run.dealt[a.uid] = (run.dealt[a.uid] || 0) + (b.dealt[a.id] || 0);
   run.od = Math.round(b.od);
   run.cp = b.cp;
   run.aiming = null;
+  run.combos = (run.combos || 0) + b.combos;
   return b;
 }
 
@@ -2223,7 +2773,7 @@ function renderPlace(run) {
   const b = run.b;
   $('#bt-round').innerHTML = '<small>FASE</small><b>ATUR</b>';
   const wet = b.water?.length ? ' KAPAL & CARRIER cuma bisa di petak air, mesin darat ga bisa masuk air (hover & pesawat bebas).' : '';
-  $('#bt-goal').innerHTML = `<b>ATUR POSISI</b> Seret mesin di petak biru.${wet} <em>${run.atGoal ? GOAL[b.type].text : 'Pertempuran rute.'}</em>`;
+  $('#bt-goal').innerHTML = `<b>ATUR POSISI</b> Seret mesin di petak biru.${wet} <em>${run.act === 1 ? GOAL[b.type].text : run.act ? `BABAK ${run.act} · ${run.actName}` : 'Pertempuran rute.'}</em>`;
   const allies = b.allies.filter((a) => !a.summon);
   $('#bp-units').innerHTML = allies.map((a) => {
     const u = run.units.find((x) => x.id === a.uid), r = a.hp / a.hpMax;
@@ -2244,15 +2794,41 @@ $('#bp-reset').addEventListener('click', () => {
   bt.view.setPlace(defaultPlace(liveUnits(bt), bt.b.type, bt.b.water));
 });
 
+const OBJ_TEXT = { SERBU: 'Hancurkan semua musuh', BERTAHAN: 'Bertahan sampai waktu habis', INTAI: 'Hancurkan KOMANDAN musuh', SABOTASE: 'Ledakkan GENERATOR' };
+// v2.1 objective chip (campaign): act pips, what to do + progress, clock. Bosses get a big bar.
+function objChip(run, b, left) {
+  const pips = Array.from({ length: ACTS }, (_, j) => j + 1).map((i) => `<i class="${i < run.act ? 'd' : i === run.act ? 'n' : ''}${i === ACTS ? ' b' : ''}"></i>`).join('');
+  const boss = b.foes.find((f) => f.alive && f.boss) || b.foes.find((f) => f.k === 'boss');
+  const real = b.foes.filter((f) => !f.summon);
+  let what, prog = '', n = '';
+  if (boss) what = boss.name;
+  else if (b.type === 'BERTAHAN') { what = OBJ_TEXT.BERTAHAN; prog = 1 - left / timeLimit(b); }
+  else {
+    const obj = real.find((f) => f.obj);
+    what = obj && (b.type === 'INTAI' || b.type === 'SABOTASE') ? OBJ_TEXT[b.type] : OBJ_TEXT.SERBU;
+    const dead = real.filter((f) => !f.alive).length;
+    prog = dead / Math.max(1, real.length); n = `${dead}/${real.length}`;
+  }
+  const html = `<span class="oc-what"><small>BABAK ${run.act}/${ACTS}<span class="oc-pips">${pips}</span></small><b>${what}</b></span>${prog !== '' && !n ? `<span class="oc-bar"><i style="width:${Math.round(prog * 100)}%"></i></span>` : ''}${n ? `<b class="oc-n">${n}</b>` : ''}<span class="oc-tm">${mmss(left * 1000)}</span>${run.act === ACTS ? `<span class="oc-star ${b.t <= STAR_FAST ? '' : 'off'}" title="Bintang 3: beresin babak boss sebelum ini habis">★ ${mmss(Math.max(0, STAR_FAST - b.t) * 1000)}</span>` : ''}`;
+  if (run.goalHtml !== html) { run.goalHtml = html; $('#bt-goal').innerHTML = html; }
+  const bb = $('#bt-boss');
+  bb.hidden = !boss;
+  if (boss) bb.innerHTML = `<div class="bb-row"><b>${boss.name}</b><span>${boss.k !== 'boss' ? 'MINI BOS' : b.phase2 ? 'FASE 2/2 · NGAMUK' : 'FASE 1/2'}</span></div><div class="bb-bar"><i style="width:${(Math.max(0, boss.hp) / boss.hpMax) * 100}%"></i><em></em></div>`;
+  bb.classList.toggle('rage', !!b.phase2);
+}
 function renderBattle() {
   const run = bt;
   if (!run?.b || btScreen().dataset.mode !== 'fight') return;
   const { b } = run;
   const left = Math.ceil(timeLeft(b));
   $('#bt-round').innerHTML = `<small>GEL ${b.wave}/${b.waveN}</small><b>${left}s</b>`;
-  const obj = b.foes.find((f) => (f.obj || f.boss) && (f.alive || b.wave === b.waveN));
-  const last = b.wave === b.waveN;
-  if (run.inf) {
+  btScreen().dataset.act = run.act || '';
+  if (!run.act) $('#bt-boss').hidden = true;
+  if (run.boss) {
+    const html = `<b>RAID</b> Hajar ${BOSS.name} sebanyak mungkin sebelum waktu habis. <em>DAMAGE ${fmtBig(b.dealtAll)}</em>`;
+    if (run.goalHtml !== html) { run.goalHtml = html; $('#bt-goal').innerHTML = html; }
+  } else if (run.inf) {
+    const obj = b.foes.find((f) => (f.obj || f.boss) && (f.alive || b.wave === b.waveN));
     const cleared = b.wave - 1;
     if (cleared >= INF_STEP && cleared % INF_STEP === 0 && run.msShown !== cleared) { run.msShown = cleared; toast(`GELOMBANG ${cleared} TEMBUS! HADIAH KEKUMPUL`); sfx.coin(); }
     // progress bar: the 10 waves up to the next reward, the current one filling as its enemies fall
@@ -2268,10 +2844,8 @@ function renderBattle() {
     const html = `<div class="inf-prog"><div class="inf-prog-h"><b>∞ ${b.score}</b><span>GEL ${b.wave}</span><small>${b.kills} hancur</small><em>${obj?.alive && obj.boss ? `${obj.name} ${Math.round(obj.hp)}/${obj.hpMax}` : `HADIAH GEL ${base + INF_STEP}`}</em></div><div class="inf-seg">${segs}</div></div>`;
     // onTick runs every sim step: only touch the DOM when something changed
     if (run.goalHtml !== html) { run.goalHtml = html; $('#bt-goal').innerHTML = html; }
-  } else {
-  const what = run.atGoal && b.wave === 1 ? GOAL[b.type].text : obj?.boss ? `Kalahkan ${obj.name}!` : last ? 'Gelombang terakhir. Habisi semuanya.' : `Habisi gelombang ${b.wave}. Gelombang berikutnya langsung datang, HP ga dipulihin.`;
-  $('#bt-goal').innerHTML = `<b>${run.atGoal ? 'TUJUAN' : 'KONTAK'}</b> ${what}${obj ? ` <em>${obj.alive ? `${obj.name} ${Math.round(obj.hp)}/${obj.hpMax}` : `${obj.name} HANCUR`}</em>` : ''}`;
-  }
+  } else objChip(run, b, left);
+  // v2.1 unit cards: portrait card, cooldown shade from the top, segmented HP, ready = lifted + skill name
   const allies = b.allies.filter((a) => !a.summon);
   const box = $('#bt-units');
   const key = allies.map((a) => a.uid).join('|');
@@ -2279,41 +2853,46 @@ function renderBattle() {
     box.dataset.key = key;
     box.innerHTML = allies.map((a) => {
       const u = run.units.find((x) => x.id === a.uid);
-      return `<button class="bu" data-cast="${a.id}" style="--c:${ROLES[a.role].col}">
-        <span class="bu-face"><img alt="" src="${u ? portrait(sumU(u).by) : ''}"><i class="bu-cd"></i><em class="bu-tap">TAP!</em></span>
-        <span class="bu-main"><span class="bu-top"><b>${a.name}</b><small class="bu-hpn"></small></span>
-        <span class="bu-hp"><i></i></span><span class="bu-en"><i></i></span>
-        <span class="bu-skill"><i>${a.role}</i><span class="bu-sk">${ROLES[a.role].active}</span><em class="bu-rt"></em></span></span></button>`;
+      return `<button class="bu" data-cast="${a.id}" style="--c:${ROLES[a.role].col}"><span class="bu-in">
+        <img class="bu-pt" alt="" src="${u ? portrait(sumU(u).by) : ''}"><span class="bu-lv">${u ? u.lv : ''}</span><span class="bu-cl" title="${a.role}">${a.role[0]}</span>
+        <span class="bu-cdv"></span><b class="bu-cd"></b><em class="bu-sk">${ROLES[a.role].active}</em>
+        <span class="bu-ft"><span class="bu-nm">${escH(a.name)}</span><span class="bu-hp"><i></i></span></span></span></button>`;
     }).join('');
   }
+  let ready = 0;
   for (const a of allies) {
     const el = box.querySelector(`[data-cast="${a.id}"]`);
     if (!el) continue;
     const r = a.hp / a.hpMax;
-    const sk = a.skills[a.next % (a.skills.length || 1)];
-    const er = sk ? Math.min(1, a.energy / skillCost(sk)) : 0;
     const cd = ROLES[a.role].cd * (a.cdK || 1);
-    const ready = a.alive && a.roleT <= 0;
+    const rdy = a.alive && a.roleT <= 0;
+    if (rdy && !run.auto) ready++;
     el.classList.toggle('dead', !a.alive);
-    el.classList.toggle('ready', ready && !run.auto);
-    el.classList.toggle('low', a.alive && r < 0.35);
-    el.disabled = !ready || run.auto;
-    const hp = el.querySelector('.bu-hp i'); hp.style.width = `${r * 100}%`;
-    el.querySelector('.bu-hpn').textContent = a.alive ? Math.round(a.hp) : 'HANCUR';
-    el.querySelector('.bu-en i').style.width = `${er * 100}%`;
-    el.querySelector('.bu-cd').style.height = `${a.alive ? Math.min(1, a.roleT / cd) * 100 : 100}%`;
-    el.querySelector('.bu-skill').style.setProperty('--p', `${a.alive ? (1 - Math.min(1, a.roleT / cd)) * 100 : 0}%`);
-    el.querySelector('.bu-rt').textContent = !a.alive ? '-' : ready ? (run.auto ? 'AUTO' : 'SIAP!') : `${Math.ceil(a.roleT)}s`;
+    el.classList.toggle('ready', rdy && !run.auto);
+    el.classList.toggle('low', a.alive && r < 0.3);
+    el.disabled = !rdy || run.auto;
+    const hp = el.querySelector('.bu-hp i');
+    hp.style.width = `${Math.max(0, r) * 100}%`;
+    hp.style.setProperty('--h', r < 0.3 ? '#ff5a5a' : r < 0.55 ? '#ff8a3a' : '#5bff9b');
+    el.style.setProperty('--cd', a.alive ? Math.min(1, a.roleT / cd) : 1);
+    el.querySelector('.bu-cd').textContent = !a.alive ? 'X' : rdy ? '' : Math.ceil(a.roleT);
+    el.querySelector('.bu-sk').textContent = run.auto && rdy ? 'AUTO' : ROLES[a.role].active;
   }
-  // commander call-ins
+  $('#bt-combo').hidden = ready < 2;
+  renderDps(run, allies);
+  // commander call-ins: round buttons, command points as pips
   const cp = b.cp, sup = $('#bt-sup');
   if (!sup.firstChild) sup.innerHTML = `<div class="cp"><small>KOMANDO</small><span class="cp-pips">${Array.from({ length: CP_MAX }, () => '<i></i>').join('')}</span></div>` +
     Object.entries(SUPPORT).map(([k, S]) => `<button class="sup" data-sup="${k}" style="--c:${S.col}"><span class="sup-h">${hi(k)}<b>${S.short}</b></span><span class="sup-cost">${'<i></i>'.repeat(S.cost)}</span></button>`).join('');
   sup.querySelectorAll('.cp-pips i').forEach((p, i) => { p.className = cp >= i + 1 ? 'on' : cp > i ? 'half' : ''; });
   sup.querySelectorAll('[data-sup]').forEach((x) => { x.disabled = b.over || cp < SUPPORT[x.dataset.sup].cost; x.classList.toggle('aim', run.aiming === x.dataset.sup); });
-  const odPct = Math.round((b.od / OD_MAX) * 100);
-  $('#bt-od').innerHTML = `<div class="od-bar ${odReady(b) ? 'full' : ''}"><i style="width:${odPct}%"></i><span>${hi('bolt')}<b class="od-full">OVERDRIVE</b><b class="od-short">OD</b> ${odPct}%</span></div>
-    <button class="od-btn" data-od ${odReady(b) && !b.over ? '' : 'disabled'}>LEPAS!</button>`;
+  const odPct = Math.round((b.od / OD_MAX) * 100), full = odReady(b);
+  const odKey = `${odPct}|${full && !b.over}|${b.phase2 && full && !run.auto}`;
+  const od = $('#bt-od');
+  if (od.dataset.k !== odKey) {
+    od.dataset.k = odKey;
+    od.innerHTML = `<button class="od-ring ${full ? 'full' : ''}" data-od style="--p:${odPct}%" ${full && !b.over ? '' : 'disabled'}><span>OVERDRIVE<b>${full ? 'LEPAS!' : `${odPct}%`}</b></span></button>${b.phase2 && full && !run.auto ? '<em class="od-now">LEPAS SEKARANG</em>' : ''}`;
+  }
   $('#bt-auto').classList.toggle('on', run.auto);
   $('#bt-auto').textContent = run.auto ? 'AUTO ON' : 'AUTO';
   $('#bt-speed').textContent = `x${run.speed}`;
@@ -2341,7 +2920,7 @@ document.addEventListener('click', (e) => {
   if (!e.target.closest('[data-od]') || !bt?.b) return;
   if (!odReady(bt.b)) return;
   sfx.click();
-  requestUlti(bt.b);
+  requestUlti(bt.b, !bt.auto);
   renderBattle();
 });
 
@@ -2353,7 +2932,7 @@ function pickCard(run, kind) {
   if (!keys.length) return Promise.resolve(null);
   const best = Math.max(...keys.map((k) => TIER[CARDS[k].tier].rank));
   return new Promise((res) => {
-    const body = openSheet(kind === 'mini' ? 'HADIAH MINI BOS · PILIH KARTU' : 'HADIAH ELIT · PILIH KARTU', `<p>Berlaku sampai misi ini selesai. Makin langka, makin OP.</p>
+    const body = openSheet(kind === 'mini' ? 'HADIAH SERGAPAN ELIT · KARTU LANGKA' : 'HADIAH POS INTEL · PILIH KARTU', `<p>Berlaku sampai misi ini selesai. Makin langka, makin OP.</p>
       <div class="card-pick">${keys.map((k) => { const C = CARDS[k], T = TIER[C.tier]; return `<button class="cpk r${T.rank}" data-buff="${k}" style="--c:${T.color}"><small>${T.label}</small><b>${C.name}</b><span>${C.desc}</span></button>`; }).join('')}</div>`);
     sheetLocked = true;
     $('#sheet-x').style.visibility = 'hidden';
@@ -2396,9 +2975,177 @@ $('#bt-speed').addEventListener('click', () => {
   bt.view?.setSpeed(bt.speed);
   renderBattle();
 });
+// ---------------------------------------------------------------- damage meter + MVP (v2.0)
+function renderDps(run, allies) {
+  const now = performance.now();
+  if (now - (run.dpsT || 0) < 400) return;
+  run.dpsT = now;
+  const b = run.b, rows = allies.map((a) => ({ a, d: b.dealt[a.id] || 0 })).sort((x, y) => y.d - x.d);
+  const top = Math.max(1, rows[0]?.d || 0), sec = Math.max(1, b.t);
+  // v2.1: a small DMG chip; tap it to open the full meter
+  $('#bt-dps').innerHTML = `<small class="dps-tg">DMG <b>${fmtBig(b.dealtAll)}</b></small>${rows.map(({ a, d }, i) => `<div class="dps ${a.alive ? '' : 'dead'}" style="--c:${ROLES[a.role].col}"><span>${i === 0 && d ? '★ ' : ''}${a.name}</span><b>${fmtBig(d)}</b><i style="width:${(d / top) * 100}%"></i></div>`).join('')}<small class="dps-s">${fmtBig(b.dealtAll / sec)}/DTK</small>`;
+}
+$('#bt-dps').addEventListener('click', (e) => { e.currentTarget.classList.toggle('open'); sfx.click(); });
+function mvpHtml(run) {
+  const rows = run.units.map((u) => ({ u, d: Math.round(run.dealt?.[u.id] || 0) })).sort((x, y) => y.d - x.d);
+  const all = rows.reduce((a, r) => a + r.d, 0);
+  if (!all) return '';
+  const m = rows[0], s = sumU(m.u);
+  return `<div class="mvp"><div class="mvp-top"><span class="mvp-face"><img alt="" src="${portrait(s.by)}"></span><div><small>MVP</small><b>${escH(s.name)}</b><em>${fmtBig(m.d)} DAMAGE · ${Math.round((m.d / all) * 100)}%</em></div></div>
+    ${rows.slice(1).map((r) => `<div class="mvp-row"><span>${escH(sumU(r.u).name)}</span><i style="width:${(r.d / m.d) * 100}%"></i><b>${fmtBig(r.d)}</b></div>`).join('')}</div>`;
+}
+
+// ---------------------------------------------------------------- WORLD BOSS (v2.0)
+// One boss a week, one HP pool shared by every player (supabase/worldboss.sql). 3 tickets a day.
+// Damage rewards are personal (this week's total); the TOP 10 get a bonus the week after.
+const BOSS = { name: 'TITAN KALADRI', tickets: 3, k: 1.1 };
+const BOSS_TIERS = [
+  // a squad of ~4000 power deals ~200K per attack; 3 attacks a day = ~4.5M a week at most
+  { dmg: 150000, gem: 10, coin: 300 },
+  { dmg: 500000, gem: 15, coin: 600 },
+  { dmg: 1200000, gem: 20, coin: 1000 },
+  { dmg: 2500000, gem: 30, coin: 1500 },
+  { dmg: 4000000, gem: 40, coin: 2500 },
+];
+const bossTopGem = (rank) => (rank === 1 ? 100 : rank <= 3 ? 60 : 30);
+let bossCache = null, bossClaimed = false, bossErr = false;
+function bossMe() {
+  const w = weekId(), t = today();
+  state.boss ??= {};
+  const B = state.boss;
+  if (B.week !== w) Object.assign(B, { week: w, dmg: 0, best: 0, got: {} });
+  if (!B.day || t > B.day) Object.assign(B, { day: t, used: 0 }); // a clock moved back never refills
+  return B;
+}
+const bossTickets = () => Math.max(0, BOSS.tickets - bossMe().used);
+async function refreshBoss() {
+  if (!onlineReady()) return;
+  try { bossCache = await bossState(); bossErr = false; } catch { bossErr = true; if (screen === 'boss') renderBoss(); return; }
+  if (screen === 'boss') renderBoss();
+  else if (screen === 'hangar') renderHangar();
+}
+function renderBoss() {
+  const B = bossMe(), C = bossCache, has = squadUnits().length > 0, tk = bossTickets();
+  const left = C ? Math.max(0, C.max - C.dmg) : null;
+  const box = $('#boss-screen');
+  box.innerHTML = `<section class="panel wb-hero"><canvas class="wb-art px"></canvas>
+      <div class="wb-hd"><span class="ev-k"><i class="live">LIVE</i> WORLD BOSS · ${weekId()}</span><div data-t></div>
+        <small>Semua komandan ngeroyok satu boss. HP-nya dibagi rame-rame, reset tiap Senin 00:00 WIB.</small></div>
+      <div class="wb-hp"><span class="ev-bar"><i style="width:${C ? ((left / C.max) * 100).toFixed(1) : 100}%"></i></span>
+        <b>${C ? `HP ${fmtBig(left)} / ${fmtBig(C.max)}` : bossErr || !onlineReady() ? 'HP GLOBAL LAGI OFFLINE · DAMAGE TETAP KEHITUNG' : 'MEMUAT HP GLOBAL...'}</b>${C && left <= 0 ? '<em>TUMBANG!</em>' : ''}</div>
+    </section>
+    <section class="panel wb-me"><h4>DAMAGE KAMU MINGGU INI<b>${fmtBig(B.dmg)}</b></h4>
+      <div class="wb-tiers">${BOSS_TIERS.map((t, i) => {
+        const ok = B.dmg >= t.dmg, got = B.got[i];
+        return `<button class="wb-tier ${ok ? 'ok' : ''} ${got ? 'got' : ''}" data-wb-tier="${i}" ${ok && !got ? '' : 'disabled'}><b>${fmtBig(t.dmg)}</b><small>${IC.gem}${t.gem}</small><small>${IC.coin}${t.coin}</small><em>${got ? 'DIAMBIL' : ok ? 'AMBIL!' : 'TARGET'}</em></button>`;
+      }).join('')}</div>
+      <p class="note">Rekor sekali serang ${fmtBig(B.best)}. TOP 10 minggu ini dapat bonus minggu depan: #1 ${IC.gem}100 · #2-3 ${IC.gem}60 · #4-10 ${IC.gem}30.</p>
+    </section>
+    <section class="panel wb-top"><h4>TOP DAMAGE</h4><div class="lb" data-wb-lb>${!onlineReady() || bossErr ? '<small>Papan global lagi offline.</small>' : !C ? '<small>MEMUAT...</small>'
+      : C.top.length ? C.top.map((r, k) => `<div class="lb-row ${k < 3 ? `top t${k + 1}` : ''} ${r.user_id === myId() ? 'me' : ''}"><i>${k + 1}</i>${avaHtml(r.name, r.avatar, 'lb-ava')}<b>${escH(r.name)}</b><em>${fmtBig(r.dmg)}</em></div>`).join('')
+      : '<small>Belum ada yang nyerang minggu ini. Jadi yang pertama!</small>'}</div></section>
+    <button class="h-go wb-go" data-wb-go ${has && tk ? '' : 'disabled'}>${!has ? 'RAKIT MESIN DULU' : tk ? 'SERANG!' : 'TIKET HABIS'}<small>${tk}/${BOSS.tickets} TIKET HARI INI · 75 DETIK</small></button>`;
+  const art = MISSIONS.filter((m) => m.kind === 'boss').pop();
+  drawIllustration(box.querySelector('canvas'), art, { foes: ['boss'], squad: squadLooks() });
+  px(box.querySelector('[data-t]'), BOSS.name, { scale: 3, color: '#ff4d6a', maxWidth: 300 });
+  box.querySelector('[data-wb-go]').onclick = () => { sfx.click(); startBoss(); };
+  box.querySelectorAll('[data-wb-tier]').forEach((b) => b.addEventListener('click', () => {
+    const i = Number(b.dataset.wbTier), t = BOSS_TIERS[i], M = bossMe();
+    if (M.got[i] || M.dmg < t.dmg) return;
+    M.got[i] = true; state.diamond += t.gem; state.coin += t.coin;
+    save(); renderTop(); sfx.done(); toast(`+${t.gem} DIAMOND · +${t.coin} KOIN`);
+    renderBoss();
+  }));
+  if (onlineReady() && cachedProfile() && !bossClaimed) {
+    bossClaimed = true;
+    bossClaim().then((rows) => {
+      if (!rows?.length) return;
+      const gem = rows.reduce((a, r) => a + bossTopGem(r.rank), 0);
+      state.diamond += gem; save(); renderTop();
+      toast(`BONUS TOP 10 WORLD BOSS · +${gem} DIAMOND`);
+    }).catch(() => { bossClaimed = false; });
+  }
+}
+async function startBoss() {
+  const units = squadUnits();
+  if (loading || !units.length || bt) return;
+  if (!bossTickets()) return toast('TIKET HABIS · BESOK DAPAT 3 LAGI');
+  const C = bossCache;
+  if (C && C.dmg >= C.max) return toast(`${BOSS.name} UDAH TUMBANG MINGGU INI`);
+  bossMe().used++;
+  opTick('boss');
+  save(); closeSheet();
+  const biome = 'snow'; // world boss arena stays the arctic one
+  const m = { i: -2, id: 'WB', ch: CHAPTERS.length, idx: 0, name: BOSS.name, type: 'SERBU', kind: 'boss', foes: ['boss', 'brute', 'tank'], enemy: 1, cost: 0, coin: 0, exp: 0, drop: 0, biome };
+  m.enemy = Math.round(missionPower(m) * BOSS.k);
+  loading = true;
+  const ld = $('#loading'), dur = state.fast ? 700 : 1300;
+  $('#ld-kicker').textContent = 'WORLD BOSS · RAID';
+  $('#ld-name').textContent = BOSS.name;
+  $('#ld-tip').textContent = 'TIPS: Boss ini ga bisa mati sendirian. Fokus damage, lepas OVERDRIVE pas penuh, pakai support komando.';
+  ld.style.setProperty('--ld', `${dur / 1000}s`);
+  ld.hidden = false;
+  music.play(null);
+  await sleep(dur);
+  loading = false;
+  const max = Object.fromEntries(units.map((u) => [u.id, combatStats(u, m.type).hpMax]));
+  const run = {
+    m, boss: true, units, route: [], step: 0, choosing: false, atGoal: false,
+    max, hp: { ...max }, dead: new Set(), od: 0, lost: 0, loot: { coin: 0, drop: 0 }, cards: [],
+    auto: state.auto, tactic: TACTICS[state.tactic] ? state.tactic : 'serbu', cp: 2, aiming: null, speed: state.btSpeed || 1, target: null, resolve: null, pick: null, b: null, view: null,
+  };
+  go('tempur');
+  bt = run;
+  $('#bt-kicker').textContent = 'WORLD BOSS · RAID';
+  $('#bt-name').textContent = BOSS.name;
+  ld.hidden = true;
+  const pool = C ? { max: C.max, hp: Math.max(1, C.max - C.dmg) } : { max: 20000000, hp: 20000000 };
+  const b = await fight(run, { foes: m.foes, enemy: m.enemy, raid: { ...pool, name: BOSS.name } });
+  if (bt !== run) return;
+  finishBoss(run, b);
+}
+function finishBoss(run, b) {
+  if (run.done) return;
+  run.done = true;
+  if (b && !run.dealt) { run.dealt = {}; for (const a of b.allies) if (!a.summon) run.dealt[a.uid] = b.dealt[a.id] || 0; }
+  const dmg = Math.round(b?.dealtAll || 0);
+  const B = bossMe(), before = BOSS_TIERS.filter((t) => B.dmg >= t.dmg).length;
+  B.dmg += dmg; B.best = Math.max(B.best, dmg);
+  const after = BOSS_TIERS.filter((t) => B.dmg >= t.dmg).length;
+  const units = run.units.map((u) => unitById(u.id)).filter(Boolean);
+  const lines = units.map((u) => { const lv0 = u.lv; addExp(u, 80); return `<div><span>${u.name}</span><span>+80 EXP${u.lv > lv0 ? ` <span class="up">LV ${lv0}→${u.lv}!</span>` : ''}</span></div>`; });
+  save(); renderTop();
+  const body = openSheet('WORLD BOSS · HASIL', `<div class="result" data-res></div>
+    <div class="loot"><div><span>DAMAGE SERANGAN INI</span><b>${fmtBig(dmg)}</b></div><div><span>TOTAL MINGGU INI</span><b>${fmtBig(B.dmg)}</b></div>
+      ${after > before ? `<div class="drop" style="--c:#ffd34a"><span>TARGET DAMAGE BARU KEBUKA · AMBIL DI LAYAR WORLD BOSS</span><b>${after}/${BOSS_TIERS.length}</b></div>` : ''}${lines.join('')}</div>
+    ${mvpHtml(run)}
+    <p class="note" data-wb-net>${onlineReady() ? 'MENGIRIM KE PAPAN GLOBAL...' : 'Main offline: damage cuma kecatat di HP ini.'}</p>
+    <div class="actions"><button class="btn" data-ok>LANJUT</button></div>`);
+  px(body.querySelector('[data-res]'), fmtBig(dmg), { scale: 6, color: '#ff4d6a' });
+  sfx.done();
+  body.querySelector('[data-ok]').onclick = () => { sfx.click(); closeSheet(); };
+  sheetClose = () => { if (screen === 'tempur') go('boss'); };
+  if (!onlineReady()) return;
+  const net = body.querySelector('[data-wb-net]');
+  (async () => {
+    const p = await myProfile().catch(() => null);
+    if (!p) { net.innerHTML = 'Bikin <b>nama komandan</b> dulu (menu PROFIL) biar damage masuk papan global.'; return; }
+    bossCache = await bossHit(dmg, missionPower(run.m));
+    net.textContent = 'TERCATAT DI PAPAN GLOBAL';
+  })().catch((e) => { net.textContent = e?.status === 404 ? 'Papan global lagi offline. Damage kecatat di HP ini.' : errText(e); });
+}
+
 function quitSheet() {
   if (!bt || bt.done) return;
   sfx.click();
+  if (bt.boss) {
+    const run = bt;
+    const ib = openSheet('MUNDUR DARI RAID?', `<p>Damage yang udah masuk <b>tetap dihitung</b> (${fmtBig(run.b?.dealtAll || 0)}). Tiket tetap kepakai.</p>
+      <div class="actions"><button class="btn btn-ghost" data-stay>LANJUT</button><button class="btn" data-flee>MUNDUR</button></div>`);
+    ib.querySelector('[data-stay]').onclick = () => { sfx.click(); closeSheet(); };
+    ib.querySelector('[data-flee]').onclick = () => { const b = run.b; go('boss'); finishBoss(run, b); };
+    return;
+  }
   if (bt.inf) {
     const run = bt;
     const ib = openSheet('AKHIRI RUN?', `<p>Run berhenti di sini. <b>Poin yang udah dikumpulin tetap dihitung</b> (skor ${run.b?.score || 0}).</p>
@@ -2413,14 +3160,12 @@ function quitSheet() {
   body.querySelector('[data-flee]').onclick = () => { sfx.lose(); go('misi'); };
 }
 $('#bt-quit').addEventListener('click', quitSheet);
-$('#mp-quit').addEventListener('click', quitSheet);
 
 function endBattleScreen() {
   if (!bt) return;
   const run = bt;
   bt = null;
   run.view?.destroy();
-  run.mapView?.destroy();
   run.go?.();
   run.endFight?.(run.b);
   run.pick?.();
@@ -2435,36 +3180,37 @@ function bonusPct(s, what) {
   return p;
 }
 
-// b = the objective battle (null if the squad fell on the route).
+// b = the boss battle (null if the squad fell earlier).
+// v2.7 stars: win, no machine destroyed, the boss babak cleared within STAR_FAST seconds.
+// Every star is one spin of the reward wheel.
 function finishRun(run, b) {
   const { m } = run;
   run.done = true;
   const units = run.units.map((u) => unitById(u.id)).filter(Boolean);
   const win = !!b?.win;
-  const hpNow = run.units.reduce((s, u) => s + (run.dead.has(u.id) ? 0 : run.hp[u.id]), 0);
-  const hpMax = run.units.reduce((s, u) => s + run.max[u.id], 0);
-  const stars = win ? 1 + (run.lost === 0 ? 1 : 0) + (hpNow / hpMax >= 0.5 ? 1 : 0) : 0;
+  const fast = win && b.t <= STAR_FAST;
+  const stars = win ? 1 + (run.lost === 0 ? 1 : 0) + (fast ? 1 : 0) : 0;
   const first = win && !state.stars[m.id];
   const sums = units.map(sumU);
   tickDaily();
   let coin = 0, diamond = 0, daily = 0, drop = null, sold = 0, loot = 0;
   const coinPct = Math.min(CAP.coin, sums.reduce((a, s) => a + bonusPct(s, 'coin'), 0));
+  const stash = (id) => { if (state.inv.length < INV_MAX) { state.inv.push({ uid: newUid(), id }); return 0; } const c = SCRAP[ITEM[id].tier]; state.coin += c; return c; };
   if (win) {
-    loot = run.loot.coin;
+    run.loot.coin += lootCoin(run, 0.25);
+    loot = Math.round(run.loot.coin);
     coin = Math.round(m.coin * (first ? 2 : 1) * (1 + coinPct / 100)) + loot;
     if (first) diamond += m.firstDiamond;
     if (state.daily.wins < DAILY_WIN_COUNT) { state.daily.wins++; daily = DAILY_WIN_DIAMOND; diamond += daily; }
-    const sure = first && m.kind !== 'normal';
-    if (sure || rand() < m.drop + run.loot.drop) {
-      const id = openChest(sure ? DROPS.good : DROPS.junk, 1, 0).ids[0];
-      drop = id;
-      if (state.inv.length < INV_MAX) state.inv.push({ uid: newUid(), id });
-      else { sold = SCRAP[ITEM[id].tier]; coin += sold; }
-    }
+    opTick('win');
+    // the first clear of an elite/boss mission still pays a good part for sure
+    if (first && m.kind !== 'normal') { drop = openChest(DROPS.good, 1, 0).ids[0]; sold = stash(drop); }
     state.stars[m.id] = Math.max(state.stars[m.id] || 0, stars);
   }
   state.coin += coin;
   state.diamond += diamond;
+  const feed = feedOfCh(m.ch), feedN = feedDrop(m, win);
+  state.feed[feed.key] = (state.feed[feed.key] || 0) + feedN;
   const lines = units.map((u, k) => {
     const expPct = Math.min(CAP.exp, bonusPct(sums[k], 'exp'));
     const gain = Math.round((win ? m.exp : m.exp * 0.3) * (1 + expPct / 100));
@@ -2477,22 +3223,60 @@ function finishRun(run, b) {
   renderTop();
 
   const d = drop && ITEM[drop];
+  const conds = [['MENANG', win], ['GA ADA YANG HANCUR', win && run.lost === 0], [`BOSS ≤ ${mmss(STAR_FAST * 1000)}`, fast]];
   const body = openSheet(`MISI ${m.id} · ${win ? 'BERHASIL' : 'GAGAL'}`, `<div class="result" data-res></div>
-    ${win ? `<div class="res-stars">${starStr(stars)}</div>` : `<p style="text-align:center">${b && b.allies.some((a) => a.alive && !a.summon) ? 'Waktu habis.' : 'Skuadmu dipukul mundur.'} Naikkan level, ganti part di GUDANG, atau buka peti di TOKO.</p>`}
+    ${win ? `<div class="rs-stars">${conds.map(([t, ok]) => `<span class="${ok ? 'on' : ''}"><b>★</b>${t}</span>`).join('')}</div>` : `<p style="text-align:center">${b && b.allies.some((a) => a.alive && !a.summon) ? 'Waktu habis.' : 'Skuadmu dipukul mundur.'} Naikkan level, ganti part di GUDANG, atau buka peti di TOKO.</p>`}
+    <div class="rs-wrap"><div class="rs-left">
     <div class="loot">
-      ${win ? `<div><span>KOIN${first ? ' (PERTAMA x2)' : ''}${coinPct ? ` · PASIF +${coinPct}%` : ''}</span><b>${IC.coin}+${coin - loot - sold}</b></div>` : ''}
-      ${loot ? `<div><span>LOOT RUTE</span><b>${IC.coin}+${loot}</b></div>` : ''}
+      ${win ? `<div><span>KOIN${first ? ' (PERTAMA x2)' : ''}${coinPct ? ` · PASIF +${coinPct}%` : ''}</span><b>${IC.coin}+${coin - loot}</b></div>` : ''}
+      ${loot ? `<div><span>LOOT MISI · ${ACTS} BABAK</span><b>${IC.coin}+${loot}</b></div>` : ''}
       ${first ? `<div><span>DIAMOND MISI PERTAMA</span><b>${IC.gem}+${m.firstDiamond}</b></div>` : ''}
       ${daily ? `<div><span>BONUS HARIAN ${state.daily.wins}/${DAILY_WIN_COUNT}</span><b>${IC.gem}+${daily}</b></div>` : ''}
       ${d ? `<div class="drop" style="--c:${TC(d.tier)}"><span>PART: ${d.short} · ${TIER[d.tier].label}${sold ? ` (GUDANG PENUH, DIJUAL +${sold})` : ''}</span><b>${SLOT_TITLE[d.slot]}</b></div>` : ''}
+      ${feedLine(feed, feedN)}
       ${lines.join('')}
     </div>
+    ${mvpHtml(run)}</div>
+    ${win ? `<div class="rs-wheel"><div class="rs-wbox"><canvas class="px" data-rw></canvas><i class="rs-ptr"></i></div><div class="rs-side"><small>RODA HADIAH · 1 BINTANG = 1 PUTARAN</small><b data-rw-left></b><div class="rs-got" data-rw-got></div><button class="btn" data-rw-spin>PUTAR!</button></div></div>` : ''}</div>
     <div class="actions"><button class="btn btn-ghost" data-back>KE MISI</button><button class="btn" data-again>ULANGI<small>${IC.bolt} ${m.cost}</small></button></div>`);
   px(body.querySelector('[data-res]'), win ? 'MENANG!' : 'GAGAL...', { scale: 6, color: win ? '#5bff9b' : '#ff6b6b' });
   if (win) { sfx.done(); fx.rarity(d ? Math.max(3, TIER[d.tier].rank) : 3, '#5bff9b', 'MENANG!', null); } else sfx.lose();
-  body.querySelector('[data-back]').onclick = () => { sfx.click(); closeSheet(); };
-  body.querySelector('[data-again]').onclick = () => { sfx.click(); sheetClose = null; startBattle(m.i); };
+  // ---- reward wheel ----
+  let spins = stars;
+  const rows = PRIZE.map((p) => ({ ...p, w: p.key === 'good' && (run.elites || 0) >= 2 ? p.w * 2 : p.w }));
+  const prize = (k) => {
+    if (k === 'coin') { const c = Math.round(m.coin * 0.5); state.coin += c; return [`${IC.coin}+${c} KOIN`, '#6fdc7e']; }
+    if (k === 'gem') { state.diamond += 10; return [`${IC.gem}+10 DIAMOND`, '#3fd8ff']; } // v2.8: was 3
+    if (k === 'energy') { const e = Math.max(2, Math.round(m.cost / 2)); state.energy += e; return [`${IC.bolt}+${e} ENERGI`, '#ffd34a']; }
+    const id = openChest(k === 'good' ? DROPS.good : DROPS.junk, 1, 0).ids[0], it = ITEM[id], s = stash(id);
+    return [`${it.short} · ${TIER[it.tier].label}${s ? ` (DIJUAL +${s})` : ''}`, TC(it.tier)];
+  };
+  const got = (txt, col) => { body.querySelector('[data-rw-got]')?.insertAdjacentHTML('beforeend', `<span style="--c:${col}">${txt}</span>`); };
+  const spinBtn = body.querySelector('[data-rw-spin]');
+  const showLeft = () => { if (!spinBtn) return; body.querySelector('[data-rw-left]').textContent = spins ? `Sisa ${spins} putaran` : 'Roda beres!'; spinBtn.disabled = !spins; spinBtn.textContent = spins ? `PUTAR! (${spins})` : 'SELESAI'; };
+  let wheel = null, busy = false;
+  if (spinBtn) {
+    wheel = createWheel(body.querySelector('[data-rw]'), { onTick: (i, sp) => { if (sp) beep(820 + (i % 3) * 90, 0.02, { vol: 0.015 }); } });
+    wheel.resize(170);
+    wheel.setItems(rows.map((r) => ({ id: r.key, short: r.short, tier: 'KELAS', w: r.w, fill: r.fill, ink: r.col })), 0);
+    wheel.setHub('');
+    showLeft();
+    spinBtn.onclick = async () => {
+      if (busy || !spins) return;
+      busy = true; spins--; spinBtn.disabled = true; sfx.click();
+      const i = rollWeighted(rows);
+      await wheel.spinTo(i, state.fast ? 900 : 2200);
+      const [t, c] = prize(rows[i].key);
+      sfx.land?.(2); got(t, c); save(); renderTop();
+      busy = false; showLeft();
+    };
+  }
+  // leaving early still pays the unspun spins
+  const claimRest = () => { while (spins > 0) { spins--; prize(rows[rollWeighted(rows)].key); } wheel?.skip(); save(); renderTop(); };
+  body.querySelector('[data-back]').onclick = () => { sfx.click(); claimRest(); closeSheet(); };
+  body.querySelector('[data-again]').onclick = () => { sfx.click(); claimRest(); sheetClose = null; startBattle(m.i); };
   sheetClose = () => {
+    claimRest();
     if (screen === 'tempur') go('misi');
     if (unlockHint) toast(`SLOT ${state.unlocked + 1} BISA DIBUKA DI MENU SKUAD!`);
   };
@@ -2521,18 +3305,46 @@ function drawChest(cv, key, open = false) {
 }
 const priceTag = (c, n) => `${c.cur === 'coin' ? IC.coin : IC.gem}${n}`;
 
+// Shop banner texts: a short kicker and the one-line pitch for each chest.
+const CHEST_TAG = {
+  aks: ['PREMIUM · DIAMOND', 'Aksesoris ATAS, BELAKANG, SISI. Stat + 1 bonus, langsung keliatan di model mesin.'],
+  pilot: ['PREMIUM · DIAMOND', 'Pilot dengan skill pasif sendiri. Pasang di kartu mesin buat buff tambahan.'],
+  aksk: ['HEMAT · KOIN', 'Aksesoris murah pakai koin. Kebanyakan RONGSOK & BIASA, kadang hoki.'],
+};
+let shopSel = 'aks';
 function renderShop() {
   const shop = $('#shop');
-  shop.innerHTML = Object.values(CHESTS).map((c) => `<div class="chest-card" style="--c:${CHEST_LOOK[c.key].glow}">
-      <canvas class="chest-ico px" data-chest="${c.key}"></canvas>
-      <div class="meta"><b>${c.title}</b><p>${c.desc}</p>
-        <div class="chest-foot"><button class="link" data-odds="${c.key}">LIHAT PELUANG</button>${c.pity ? `<small>LEGENDA+ PASTI DALAM ${c.pity - (state.pity[c.key] || 0)}x</small>` : ''}</div></div>
-      <div class="buy"><button class="u-act" data-buy="${c.key}:1">x1<small>${priceTag(c, c.one)}</small></button><button class="u-act" data-buy="${c.key}:10">x10<small>${priceTag(c, c.ten)}</small></button></div>
-    </div>`).join('') + `<div class="chest-card" style="--c:#ffd34a"><div class="chest-ico bolt-ico"></div><div class="meta"><b>ISI ULANG ENERGI</b><p>+${REFILL.energy} energi untuk ${REFILL.diamond} diamond. Maks ${REFILL.perDay}x sehari.</p></div><div class="buy"><button class="u-act" id="shop-energy">ISI<small>${IC.gem}${REFILL.diamond}</small></button></div></div>
-    <p class="note">GUDANG ${state.inv.length}/${INV_MAX}. Pasang aksesoris di kartu mesin: 3 slot (ATAS, BELAKANG, SISI), langsung keliatan di modelnya. Part mesin baru? Rampas dari medan perang di MISI.</p>`;
-  for (const cv of shop.querySelectorAll('[data-chest]')) drawChest(cv, cv.dataset.chest);
+  tickDaily();
+  const c = CHESTS[shopSel];
+  const p = state.pity[c.key] || 0;
+  const save10 = Math.round((1 - c.ten / (c.one * 10)) * 100);
+  const left = REFILL.perDay - state.daily.refills;
+  const full = state.inv.length / INV_MAX;
+  shop.innerHTML = `<section class="sh-feat" style="--c:${CHEST_LOOK[c.key].glow}">
+      <div class="sh-rays"></div>
+      <header><small>${CHEST_TAG[c.key][0]}</small><span data-px="${c.title}" data-scale="3" data-col="${CHEST_LOOK[c.key].glow}"></span></header>
+      <div class="sh-stage"><canvas class="chest-big-ico px" data-chest="${c.key}"></canvas><i class="sh-plinth"></i></div>
+      <p>${CHEST_TAG[c.key][1]}</p>
+      <div class="sh-odds"><ul class="sh-legend">${Object.entries(c.odds).reverse().map(([k, v]) => `<li style="--t:${TC(k)}"><b>${TIER[k].label}</b><em>${v}%</em></li>`).join('')}</ul><div class="sh-bar">${Object.entries(c.odds).map(([k, v]) => `<i style="flex:${v};background:${TC(k)}" title="${TIER[k].label} ${v}%"></i>`).join('')}</div>
+        <button class="link" data-odds="${c.key}">LIHAT PELUANG</button></div>
+      ${c.pity ? `<div class="sh-pity"><span>LEGENDA+ PASTI · TIAP 10x EPIK+</span><em>${c.pity - p}x lagi</em><i style="--p:${Math.round((p / c.pity) * 100)}%"></i></div>` : `<div class="sh-pity off"><span>TANPA JAMINAN · UNTUNG-UNTUNGAN</span></div>`}
+      <div class="sh-buy"><button class="u-act" data-buy="${c.key}:1">BUKA x1<small>${priceTag(c, c.one)}</small></button><button class="u-act hot" data-buy="${c.key}:10">${save10 > 0 ? `<em>HEMAT ${save10}%</em>` : ''}BUKA x10<small>${priceTag(c, c.ten)}</small></button></div>
+    </section>
+    <aside class="sh-side">
+      <small class="sh-lbl">PILIH PETI</small>
+      ${Object.values(CHESTS).map((x) => `<button class="sh-tab ${x.key === shopSel ? 'on' : ''}" data-shop-sel="${x.key}" style="--c:${CHEST_LOOK[x.key].glow}">
+        <canvas class="px" data-chest="${x.key}"></canvas><span><b>${x.title}</b><small>MULAI ${priceTag(x, x.one)}${x.pity ? ` · PITY ${x.pity - (state.pity[x.key] || 0)}x` : ''}</small></span></button>`).join('')}
+      <div class="sh-util">
+        <button class="sh-mini" id="shop-energy" style="--c:#ffd34a"><span class="bolt-ico"></span><span><b>ISI ENERGI +${REFILL.energy}</b><small>${IC.gem}${REFILL.diamond} · SISA ${left}/${REFILL.perDay}</small></span></button>
+        <button class="sh-mini" data-gudang-go style="--c:${full >= 0.9 ? '#ff5a5a' : '#45e3ff'}"><span class="sh-inv-n">${state.inv.length}<small>/${INV_MAX}</small></span><span><b>GUDANG</b><i class="sh-fill" style="--p:${Math.round(full * 100)}%"></i></span></button>
+      </div>
+    </aside>`;
+  for (const cv of shop.querySelectorAll('[data-chest]')) drawChest(cv, cv.dataset.chest, cv.classList.contains('chest-big-ico'));
+  pxIn(shop);
   shop.querySelector('.bolt-ico').append(boltIcon());
   $('#shop-energy').onclick = () => { sfx.click(); energySheet(); };
+  shop.querySelector('[data-gudang-go]').onclick = () => { sfx.click(); kTab = 'gudang'; go('koleksi'); };
+  for (const t of shop.querySelectorAll('[data-shop-sel]')) t.onclick = () => { sfx.click(); shopSel = t.dataset.shopSel; renderShop(); };
 }
 document.addEventListener('click', (e) => {
   const o = e.target.closest('[data-odds]');
@@ -2556,6 +3368,7 @@ function buyChest(c, n) {
   if (c.cur === 'coin') state.coin -= cost; else state.diamond -= cost;
   const r = openChest(c, n, state.pity[c.key] || 0);
   if (c.pity) state.pity[c.key] = r.pity;
+  opTick('chest');
   const got = r.ids.map((id) => ({ uid: newUid(), id }));
   state.inv.push(...got);
   if (state.autoAcc && c.key !== 'pilot') { const m = autoMerge(); const [n, coin] = autoSell('RONGSOK'); if (m || n) setTimeout(() => toast(`OTOMATIS: ${m} DIGABUNG · ${n} RONGSOK DIJUAL +${coin}`), 2500); }
@@ -2999,6 +3812,38 @@ $('#m-sound').addEventListener('click', () => { state.sound = !state.sound; save
 $('#m-music').addEventListener('click', () => { state.music = !state.music; save(); sfx.click(); syncMusic(); renderMenu(); });
 $('#m-fast').addEventListener('click', () => { state.fast = !state.fast; save(); sfx.click(); renderMenu(); });
 $('#m-pop').addEventListener('click', () => { state.noPop = !state.noPop; setPopText(!state.noPop); save(); sfx.click(); renderMenu(); });
+// v2.8 REDEEM CODE: the code is checked on the server (supabase/redeem.sql), once per account
+$('#m-redeem').addEventListener('click', () => {
+  sfx.click();
+  const have = TICKETS.filter((g) => state.tickets?.[g] > 0).map((g) => `TIKET ${g} x${state.tickets[g]}`).join(' · ');
+  const body = openSheet('REDEEM CODE', `<p>Masukin kode hadiah dari Atmin.</p>
+    <input class="name-in" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KODE">
+    <p class="note" data-err></p>${have ? `<p class="note">PUNYA: ${have} · pakai di RAKIT</p>` : ''}
+    <div class="actions"><button class="btn btn-big" data-ok>REDEEM</button></div>`);
+  const input = body.querySelector('input'), err = body.querySelector('[data-err]'), ok = body.querySelector('[data-ok]');
+  input.addEventListener('input', () => { input.value = input.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''); });
+  const go1 = async () => {
+    const code = input.value.trim();
+    if (!code) return;
+    ok.disabled = true; err.textContent = 'NGECEK KODE...';
+    try {
+      const rw = await redeemCode(code);
+      const got = [];
+      for (const g of TICKETS) { const n = Math.max(0, Math.floor(rw?.tickets?.[g] || 0)); if (n) { state.tickets = { ...state.tickets, [g]: (state.tickets?.[g] || 0) + n }; got.push(`${n} TIKET ${g}`); } }
+      const dm = Math.max(0, Math.floor(rw?.diamond || 0)), cn = Math.max(0, Math.floor(rw?.coin || 0));
+      if (dm) { state.diamond += dm; got.push(`${dm} DIAMOND`); }
+      if (cn) { state.coin += cn; got.push(`${cn} KOIN`); }
+      save(); renderTop(); sfx.win?.(); closeSheet();
+      toast(got.length ? `DAPET ${got.join(' + ')}!` : 'KODE DIPAKAI');
+    } catch (e) {
+      ok.disabled = false;
+      err.textContent = e.message === 'offline' || e instanceof TypeError ? 'GAGAL KONEK, COBA LAGI' : String(e.message || 'KODE TIDAK VALID').toUpperCase();
+    }
+  };
+  ok.addEventListener('click', go1);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go1(); });
+  setTimeout(() => input.focus(), 60);
+});
 $('#m-tutorial').addEventListener('click', () => { state.seen = blank().seen; save(); go('hangar'); intro(); });
 $('#m-reset').addEventListener('click', () => {
   if (!confirm('Hapus semua mecha, koin dan progres di perangkat ini? Tidak bisa dibatalkan.')) return;
@@ -3161,7 +4006,20 @@ face.replaceWith(Object.assign(bitmap(FACE, { y: '#e2ad2b', d: '#22272c', c: '#4
 $('#g-mech').classList.add('orbit-zone');
 
 new MutationObserver(tintIcons).observe($('#dock'), { subtree: true, attributes: true, attributeFilter: ['class'] });
-function dockCenter(el, smooth) { const d = $('#dock'); if (el) d.scrollTo({ left: el.offsetLeft + el.offsetWidth / 2 - d.clientWidth / 2, behavior: smooth ? 'smooth' : 'auto' }); }
+function dockCenter(el, smooth) {
+  const d = $('#dock'), side = LAND();
+  if (el) d.scrollTo(side ? { top: el.offsetTop + el.offsetHeight / 2 - d.clientHeight / 2, behavior: smooth ? 'smooth' : 'auto' } : { left: el.offsetLeft + el.offsetWidth / 2 - d.clientWidth / 2, behavior: smooth ? 'smooth' : 'auto' });
+}
+// landscape UI is designed at 844x390 (phone on its side); bigger screens scale the whole UI up like a console game
+function uiZoom() {
+  const z = LAND() ? Math.max(0.8, Math.min(2.2, innerHeight / 390, innerWidth / 844)) : 1;
+  document.documentElement.style.setProperty('--uiz', z.toFixed(3));
+}
+addEventListener('resize', uiZoom);
+uiZoom();
+// landscape only: try to lock the screen on the first tap (works in fullscreen / installed app; elsewhere the rotate overlay covers portrait)
+addEventListener('pointerdown', () => window.screen.orientation?.lock?.('landscape').catch(() => {}), { once: true });
+matchMedia('(orientation: landscape)').addEventListener('change', () => { requestAnimationFrame(() => dispatchEvent(new Event('resize'))); });
 go('hangar');
 tintIcons();
 requestAnimationFrame(() => dockCenter($('.dock .dock-main'), false));

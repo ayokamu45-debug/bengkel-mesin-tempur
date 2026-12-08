@@ -100,36 +100,76 @@ export function combatStats(u, missionType = null) {
   };
 }
 
-// Default layout: melee and tankers in front, gunners in the middle, artillery/support at the back.
-// Every machine only goes where its domain can stand (ships on water, land units off it).
-export function defaultPlace(units, type, water = []) {
-  const rowOf = (c) => (c.role === 'TANKER' || c.role === 'BRAWLER' || c.role === 'ASSASSIN' || c.range <= 1 ? 5 : c.role === 'ARTILLERY' || c.role === 'SUPPORT' || c.range >= 4 ? 7 : 6);
-  const out = {};
-  const taken = new Set();
-  const list = units.map((u) => ({ u, c: combatStats(u, type) }));
-  const tight = (x) => (x.c.domain === 'sea' ? 0 : x.c.domain === 'land' ? 1 : 2);
-  list.sort((a, z) => tight(a) - tight(z));
+// v2.3 FOOTPRINT: a higher grade is a bigger machine and takes more deploy cells.
+// SS = 2x2, S = 2 wide x 1 deep, the rest 1 cell. A place entry is [col, row, w, h] (top-left cell);
+// older saved entries without w/h use the grade footprint. When a big machine cannot fit (e.g. two
+// SS ships in the 2-column sea) it falls back to a smaller footprint instead of being refused.
+const FOOT = { GOD: [3, 3], 'EX+': [3, 2], EX: [3, 2], 'SSS+': [2, 2], SSS: [2, 2], SS: [2, 2], S: [2, 1] };
+export const footOf = (grade) => FOOT[grade] || [1, 1];
+const FOOT_FALLBACK = { '3,3': [[3, 3], [3, 2], [2, 2], [2, 1], [1, 1]], '3,2': [[3, 2], [2, 2], [2, 1], [1, 1]], '2,2': [[2, 2], [2, 1], [1, 1]], '2,1': [[2, 1], [1, 1]], '1,1': [[1, 1]] };
+export const cellsOf = (cl) => { const out = []; for (let dy = 0; dy < (cl[3] || 1); dy++) for (let dx = 0; dx < (cl[2] || 1); dx++) out.push(`${cl[0] + dx},${cl[1] + dy}`); return out; };
+// Is rect `cl` (with w/h) inside the deploy rows, on the board and standable for this machine?
+export const legalCell = (c, cl, water) => {
+  if (!cl) return false;
+  const w = cl[2] || 1, h = cl[3] || 1;
+  for (let dy = 0; dy < h; dy++) if (!BOARD.deploy.includes(cl[1] + dy)) return false;
+  for (let dx = 0; dx < w; dx++) { const x = cl[0] + dx; if (x < 0 || x >= BOARD.cols || !canStand(c.domain, x, water)) return false; }
+  return true;
+};
+// Best free spot for one machine: its wanted row band first, then nearest the centre.
+// Tries the full footprint, then the fallbacks. taken: Set of "x,y".
+export function spotFor(c, foot, taken, water, want = 6) {
   const center = (BOARD.cols - 1) / 2;
-  for (const { u, c } of list) {
-    const want = rowOf(c);
+  for (const [w, h] of FOOT_FALLBACK[`${foot}`] || [[1, 1]]) {
     let best = null, bestScore = Infinity;
     for (const r of BOARD.deploy) for (let col = 0; col < BOARD.cols; col++) {
-      if (taken.has(`${col},${r}`) || !canStand(c.domain, col, water)) continue;
-      const score = Math.abs(r - want) * 10 + Math.abs(col - center) + (r === want ? 0 : 5);
-      if (score < bestScore) { bestScore = score; best = [col, r]; }
+      const cl = [col, r, w, h];
+      if (!legalCell(c, cl, water) || cellsOf(cl).some((k) => taken.has(k))) continue;
+      const cy = r + (h - 1) / 2, cx = col + (w - 1) / 2;
+      const score = Math.abs(cy - want) * 10 + Math.abs(cx - center);
+      if (score < bestScore) { bestScore = score; best = cl; }
     }
-    if (!best) best = [0, 7];
-    taken.add(`${best[0]},${best[1]}`);
-    out[u.id] = best;
+    if (best) return best;
   }
+  return null;
+}
+const rowWant = (c) => (c.role === 'TANKER' || c.role === 'BRAWLER' || c.role === 'ASSASSIN' || c.range <= 1 ? 5 : c.role === 'ARTILLERY' || c.role === 'SUPPORT' || c.range >= 4 ? 7 : 6);
+
+// Default layout: melee and tankers in front, gunners in the middle, artillery/support at the back.
+// Every machine only goes where its domain can stand (ships on water, land units off it).
+// Big footprints are placed first so they get room.
+export function defaultPlace(units, type, water = []) {
+  const list = units.map((u) => { const c = combatStats(u, type); return { u, c, f: footOf(c.s.grade) }; });
+  const tight = (x) => (x.c.domain === 'sea' ? 0 : x.c.domain === 'land' ? 1 : 2);
+  // when someone does not fit (three SS ships in the 2-column sea), shrink the biggest machine
+  // of that domain one step and lay everyone out again
+  for (let tries = 0; tries < 12; tries++) {
+    list.sort((a, z) => tight(a) - tight(z) || z.f[0] * z.f[1] - a.f[0] * a.f[1]);
+    const out = {}, taken = new Set();
+    let stuck = null;
+    for (const x of list) {
+      const best = spotFor(x.c, x.f, taken, water, rowWant(x.c));
+      if (!best) { stuck = x; break; }
+      cellsOf(best).forEach((k) => taken.add(k));
+      out[x.u.id] = best;
+    }
+    if (!stuck) return out;
+    const big = list.filter((x) => x.c.domain === stuck.c.domain && x.f[0] * x.f[1] > 1).sort((a, z) => z.f[0] * z.f[1] - a.f[0] * a.f[1])[0];
+    if (!big) break;
+    big.f = FOOT_FALLBACK[`${big.f}`][1] || [1, 1];
+  }
+  // last resort (more machines than legal cells): stack the rest on a free-ish cell
+  const out = {}, taken = new Set();
+  for (const x of list) { const best = spotFor(x.c, [1, 1], taken, water, rowWant(x.c)) || [0, 7, 1, 1]; cellsOf(best).forEach((k) => taken.add(k)); out[x.u.id] = best; }
   return out;
 }
-export const legalCell = (c, cell, water) => !!cell && BOARD.deploy.includes(cell[1]) && cell[0] >= 0 && cell[0] < BOARD.cols && canStand(c.domain, cell[0], water);
 
+// body radius grows with the footprint (keeps big machines from overlapping their neighbours)
+const FOOT_R = { '1,1': 1, '2,1': 1.3, '2,2': 1.75, '3,2': 2.1, '3,3': 2.45 };
 function makeAlly(u, type, i, hp, cell) {
   const c = combatStats(u, type);
   return {
-    side: 'ally', id: `a${i}`, uid: u.id, name: c.s.name, role: c.role, kelas: c.kelas, domain: c.domain, x: cell[0] + 0.5, y: cell[1] + 0.5, row0: cell[1], r: c.r,
+    side: 'ally', id: `a${i}`, uid: u.id, name: c.s.name, grade: c.s.grade, role: c.role, kelas: c.kelas, domain: c.domain, x: cell[0] + (cell[2] || 1) / 2, y: cell[1] + (cell[3] || 1) / 2, row0: cell[1], row1: cell[1] + (cell[3] || 1) - 1, fw: cell[2] || 1, fh: cell[3] || 1, r: c.r * FOOT_R[`${cell[2] || 1},${cell[3] || 1}`],
     hpMax: c.hpMax, hp: hp == null ? c.hpMax : clamp(hp, 1, c.hpMax), atk: c.atk * TUNE.ally, aspd: c.aspd, range: c.range, move: c.move,
     en: c.en, dodge: c.dodge, crit: c.crit, regen: c.regen, basic: c.basic, skills: c.skills, next: 0, energy: 0,
     meleeX: c.meleeX, stunK: c.stunK, launch: c.launch, launchT: c.launch ? c.launch * 0.5 : 0,
@@ -184,17 +224,25 @@ export function createBattle(mission, units, opts = {}) {
   const place = {};
   const used = new Set();
   for (const u of units) {
-    const cl = opts.place?.[u.id];
-    if (cl && legalCell(combatStats(u, type), cl, water) && !used.has(`${cl}`)) { place[u.id] = cl; used.add(`${cl}`); }
+    const saved = opts.place?.[u.id];
+    if (!saved) continue;
+    const c = combatStats(u, type);
+    const f = footOf(c.s.grade);
+    // an old 1-cell entry grows to the machine's current footprint (anchored on the same cell)
+    const cl = [saved[0], saved[1], saved[2] || f[0], saved[3] || f[1]];
+    if (legalCell(c, cl, water) && !cellsOf(cl).some((k) => used.has(k))) { place[u.id] = cl; cellsOf(cl).forEach((k) => used.add(k)); }
   }
   for (const u of units) if (!place[u.id]) {
     let cl = def[u.id];
-    if (used.has(`${cl}`)) {
+    if (cellsOf(cl).some((k) => used.has(k))) {
       const c = combatStats(u, type);
-      outer: for (const r of BOARD.deploy) for (let x = 0; x < BOARD.cols; x++) if (!used.has(`${[x, r]}`) && legalCell(c, [x, r], water)) { cl = [x, r]; break outer; }
+      cl = spotFor(c, [cl[2] || 1, cl[3] || 1], used, water, rowWant(c)) || cl;
     }
-    place[u.id] = cl; used.add(`${cl}`);
+    place[u.id] = cl; cellsOf(cl).forEach((k) => used.add(k));
   }
+  // saved spots that leave someone nowhere to go: use the (overlap-free) default layout instead
+  const all = Object.values(place).flatMap(cellsOf);
+  if (new Set(all).size < all.length) for (const u of units) place[u.id] = def[u.id];
   const allies = units.map((u, i) => makeAlly(u, type, i, opts.hp?.[u.id], place[u.id]));
   const cards = opts.cards || [];
   const syn = synergyOf(allies.map((a) => a.role));
@@ -204,7 +252,9 @@ export function createBattle(mission, units, opts = {}) {
     od: opts.od || 0, odReq: false, manual: !!opts.manual, cp: opts.cp ?? 2, cpT: 0, tac: null, over: false, win: false, lostAllies: 0, ev: [], zones: [], seq: 0,
     waves: (opts.waves || []).slice(), wave: 1, waveN: opts.endless ? '∞' : 1 + (opts.waves?.length || 0), waveT: 0,
     // v1.3 MODE INFINITE: endless(n) builds wave n on demand; score counts kills and cleared waves
-    endless: opts.endless || null, score: 0, kills: 0,
+    endless: opts.endless || null, score: 0, kills: 0, dealt: {}, dealtAll: 0, raid: !!opts.raid,
+    // v2.1 mission acts: fork ATK buff, 2-phase boss (red zones), manual combos
+    atkK: opts.atkK || 1, phases: !!opts.phases, phase2: false, rageT: 0, lastCast: -9, combos: 0, p2act: false, odManual: false,
     buff: { v: 0, t: 0 }, jam: { v: 0, t: 0 }, cards, syn,
     mod: {
       def: S('TANKER', 'def'), crit: S('ASSASSIN', 'crit') + (cards.includes('sharp') ? 0.12 : 0), steal: S('BRAWLER', 'steal'), area: S('ARTILLERY', 'area'),
@@ -218,6 +268,8 @@ export function createBattle(mission, units, opts = {}) {
   if (cards.includes('odstart')) b.od = Math.min(OD_MAX, b.od + 50);
   if (cards.includes('aegis')) blessWave(b);
   b.missileT = 4;
+  // v2.0 WORLD BOSS: the boss carries the shared HP pool (opts.raid); the fight lasts until the timer or the squad runs out
+  if (opts.raid) for (const f of b.foes) if (f.k === 'boss') { f.hpMax = opts.raid.max; f.hp = opts.raid.hp; f.raid = true; f.name = opts.raid.name; }
   return b;
 }
 
@@ -259,7 +311,7 @@ function hurt(b, src, tgt, mult, o = {}) {
   if (ally) {
     x *= 1 + b.buff.v + b.mod.mark;
     if (o.area) x *= 1 + b.mod.area;
-    if (b.cards.includes('sniper') && src.row0 === 7) x *= 1.25;
+    if (b.cards.includes('sniper') && (src.row1 ?? src.row0) === 7) x *= 1.25;
     if (b.cards.includes('tight')) x *= 1 + 0.08 * Math.min(3, b.allies.filter((c) => c !== src && c.alive && !c.summon && dist(c, src) <= 1.5).length);
     if (o.melee) x *= (src.meleeX || 1) * (src.role === 'BRAWLER' ? 1.15 : 1);
     if (src.role === 'ASSASSIN' && tgt.tgt && tgt.tgt !== src.id) x *= 1.2;
@@ -271,7 +323,7 @@ function hurt(b, src, tgt, mult, o = {}) {
     if (C.includes('fury')) x *= 1.3;
     if (o.ulti && C.includes('odstart')) x *= 1.5;
     if (o.ulti && C.includes('doom')) x *= 2;
-    x *= b.mod.dealt;
+    x *= b.mod.dealt * b.atkK;
   } else {
     x *= 1 - b.jam.v;
     if (b.foes.some((c) => c.alive && c.aura && c !== src && dist(c, src) <= 2)) x *= 1.2;
@@ -299,6 +351,8 @@ function hurt(b, src, tgt, mult, o = {}) {
   tgt.barrier -= soak;
   dmg -= soak;
   tgt.hp = Math.max(0, tgt.hp - dmg);
+  // v2.0 live damage meter: damage dealt per machine (drones count for their carrier)
+  if (ally) { const by = src.owner || src.id; b.dealt[by] = (b.dealt[by] || 0) + dmg + soak; b.dealtAll += dmg + soak; }
   const eff = tm > 1 ? 'weak' : tm < 1 ? 'tough' : null;
   push(b, { t: 'hit', from: src.id, to: tgt.id, dmg, soak, crit, eff, dmgType: o.dmg, big: mult >= 1.5, melee: !!o.melee, ulti: !!o.ulti, beam: !!o.beam });
   if (ally) {
@@ -376,15 +430,44 @@ function confine(b, u) {
 }
 
 // ---- actions ----------------------------------------------------------------------------
+// Land machines cannot walk into the sea and ships cannot leave it: a target across the shoreline
+// only counts when the attack reaches it from the nearest spot the attacker can stand on
+// (so tanks stop charging the quay at ships they could never hit; guns on the bank still fire).
+function reachable(b, u, f) {
+  if (!b.water.length || u.domain === 'air' || u.domain === 'hover' || f.domain === 'air') return true;
+  const lo = Math.min(...b.water), hi = Math.max(...b.water) + 1;
+  const sea = (x) => x >= lo && x < hi;
+  const reach = u.range + u.r + f.r + 0.15;
+  if (u.domain === 'land' && sea(f.x)) {
+    const banks = [lo > 0 ? lo - u.r : null, hi < BOARD.cols ? hi + u.r : null].filter((x) => x != null);
+    return banks.some((x) => Math.abs(x - f.x) <= reach);
+  }
+  if (u.domain === 'sea' && !sea(f.x)) return Math.abs((f.x < lo ? lo + u.r : hi - u.r) - f.x) <= reach;
+  return true;
+}
 function pickTarget(b, u) {
-  const foes = enemiesOf(b, u).filter((f) => !f.camo && canHit(u, f));
+  const foes = enemiesOf(b, u).filter((f) => !f.camo && canHit(u, f) && reachable(b, u, f));
   if (!foes.length) return null;
   const taunt = foes.find((f) => f.taunt > 0 && dist(f, u) <= 3.5);
   if (taunt) return taunt;
-  // land units dislike chasing ships they cannot reach
-  const cost = (f) => dist(f, u) - (f.obj ? 0.6 : 0) + (u.domain === 'land' && f.domain === 'sea' && u.range < 2.5 ? 2.5 : 0);
+  // v2.3 no mob fights: the field splits into small duels.
+  // - lanes: a foe across the board costs more than one straight ahead
+  // - engagement: every teammate already on a foe makes it less attractive (melee count double,
+  //   and past 2 melee on one foe it is nearly off-limits), so attackers spread over the enemy line
+  const mates = u.side === 'ally' ? b.allies : b.foes;
+  const on = new Map();
+  for (const m of mates) if (m !== u && m.alive && m.tgt) { const k = on.get(m.tgt) || { n: 0, melee: 0 }; k.n++; if (m.range < 2) k.melee++; on.set(m.tgt, k); }
+  const melee = u.range < 2;
+  const cost = (f) => {
+    const e = on.get(f.id) || { n: 0, melee: 0 };
+    const crowd = e.n * 1.4 + (melee ? e.melee * 1.2 + (e.melee >= 2 ? 4 : 0) : 0) - (f.boss ? 1.2 : 0); // bosses deserve a team
+    return dist(f, u) + Math.abs(f.x - u.x) * 0.35 + Math.max(0, crowd) - (f.obj ? 0.6 : 0)
+      + (u.domain === 'land' && f.domain === 'sea' && u.range < 2.5 ? 2.5 : 0); // land units dislike chasing ships they cannot reach
+  };
   return foes.reduce((best, f) => (cost(f) < cost(best) ? f : best));
 }
+// how many teammates of u are already on t (u itself excluded)
+const crowdOn = (b, u, t) => (u.side === 'ally' ? b.allies : b.foes).filter((m) => m !== u && m.alive && m.tgt === t.id).length;
 const byId = (b, id) => b.allies.find((x) => x.id === id) || b.foes.find((x) => x.id === id);
 // bodies are drawn ~20% wider than the combat radius: keep that much room between units so models never clip
 const BODY = 1.22;
@@ -510,7 +593,7 @@ function castSkill(b, u, t) {
 function spawnDrone(b, u, life, k, atkK = 0.35) {
   const hp = Math.round(u.hpMax * 0.12);
   const d = {
-    side: 'ally', id: `s${b.seq++}`, summon: true, owner: u.id, life, name: 'DRONE', role: null, domain: 'air', x: clamp(u.x + (k ? 0.7 : -0.7), 0.5, 5.5), y: clamp(u.y - 0.5, 0.5, 7.5), row0: 9, r: 0.25,
+    side: 'ally', id: `s${b.seq++}`, summon: true, owner: u.id, life, name: 'DRONE', role: null, domain: 'air', x: clamp(u.x + (k ? 0.7 : -0.7), 0.5, BOARD.cols - 0.5), y: clamp(u.y - 0.5, 0.5, BOARD.rows - 0.5), row0: 9, r: 0.25,
     hpMax: hp, hp, atk: u.atk * atkK, aspd: 1.2, range: 2.5, move: 1.8, en: 1, dodge: 0.15, crit: 0.05, regen: 0,
     basic: { name: 'DRONE', target: 'one', mult: 1, pow: 1, dmg: 'eng', range: 2.5 }, skills: [], next: 0, energy: 0, roleT: 99, atkT: 0.2, alive: true,
     stun: 0, slow: 0, silence: 0, guard: 0, guardT: 0, taunt: 0, barrier: 0, camo: 0, empower: 0, aimT: 0, tgt: null, retarget: 0, moved: false, fx: 0, fy: -1,
@@ -535,7 +618,7 @@ function castRole(b, u, t) {
   if (u.role === 'BRAWLER') { dashTo(b, u, t); hurt(b, u, t, 2.2 * u.en, { dmg: 'kin', melee: true, sure: true, knock: 0.4 }); if (t.alive) stunUnit(b, u, t, 1); }
   if (u.role === 'ARTILLERY') {
     const picks = [t, ...foes.filter((f) => f !== t).sort(() => rand() - 0.5)].slice(0, 3);
-    while (picks.length < 3) picks.push({ x: clamp(t.x + (rand() - 0.5) * 3, 0.5, 5.5), y: clamp(t.y + (rand() - 0.5) * 2, 0.5, 7.5) });
+    while (picks.length < 3) picks.push({ x: clamp(t.x + (rand() - 0.5) * 3, 0.5, BOARD.cols - 0.5), y: clamp(t.y + (rand() - 0.5) * 2, 0.5, BOARD.rows - 0.5) });
     for (const p of picks) { const z = { x: p.x, y: p.y, r: 1.1 * 1.15, at: b.t + 1, src: u.id, mult: 1.3 * u.en }; b.zones.push(z); push(b, { t: 'mark', x: z.x, y: z.y, r: z.r }); }
   }
   if (u.role === 'MARKSMAN') { u.aimT = 1; u.aimAt = t.id; push(b, { t: 'aim', from: u.id, to: t.id }); }
@@ -575,13 +658,14 @@ function fireUlti(b) {
   if (!live.length) return;
   const a = live.reduce((x, y) => (y.atk > x.atk ? y : x));
   const dmg = a.basic.dmg || 'kin';
+  if (b.odManual && b.phase2) b.p2act = true;
   push(b, { t: 'ulti', from: a.id, name: a.name, dmgType: dmg, to: liveFoes(b).map((f) => f.id) });
   for (const f of liveFoes(b)) hurt(b, a, f, ULTI.mult * a.en, { dmg, sure: true, ulti: true });
   if (b.cards.includes('doom')) for (const f of liveFoes(b)) { f.stun = Math.max(f.stun, 2.5 * (f.boss ? 0.5 : 1)); push(b, { t: 'stun', to: f.id }); }
   b.od = 0;
 }
 // Player button. Fires on the next tick.
-export function requestUlti(b) { if (odReady(b) && !b.over) b.odReq = true; }
+export function requestUlti(b, manual = false) { if (odReady(b) && !b.over) { b.odReq = true; b.odManual = manual; } }
 
 // Heavy beam channel: returns true while the unit is busy.
 function channel(b, u) {
@@ -617,10 +701,12 @@ export function step(b) {
   for (const z of b.zones) if (!z.done && b.t >= z.at) {
     z.done = true;
     const src = byId(b, z.src);
-    push(b, { t: 'blast', x: z.x, y: z.y, r: z.r, from: z.src, dmgType: 'ldk', big: true });
-    if (src) for (const f of liveFoes(b)) if (dist(f, z) <= z.r) hurt(b, src, f, z.mult, { dmg: 'ldk', area: true, sure: true });
+    push(b, { t: 'blast', x: z.x, y: z.y, r: z.r, from: z.src, dmgType: 'ldk', big: true, foe: !!z.foe });
+    if (z.foe) { if (src?.alive) for (const a of liveAllies(b)) if (dist(a, z) <= z.r + a.r * 0.5) hurt(b, src, a, z.mult, { sure: true }); }
+    else if (src) for (const f of liveFoes(b)) if (dist(f, z) <= z.r) hurt(b, src, f, z.mult, { dmg: 'ldk', area: true, sure: true });
   }
   b.zones = b.zones.filter((z) => !z.done);
+  if (b.phases) bossPhase(b);
   if (b.cards.includes('missiles') && (b.missileT -= DT) <= 0) {
     b.missileT = 4;
     const src = liveAllies(b).filter((a) => !a.summon).sort((p, q) => q.atk - p.atk)[0];
@@ -650,6 +736,7 @@ export function step(b) {
     }
     if (u.still || u.stun > 0) { if (u.stun > 0 && u.chan) { u.chan = null; push(b, { t: 'beamoff', from: u.id }); } continue; }
     if (u.chan && channel(b, u)) continue;
+    if (u.side === 'ally' && dodgeZone(b, u)) continue;
     // marksman lock-on
     if (u.aimT > 0) {
       u.moved = false;
@@ -669,10 +756,21 @@ export function step(b) {
     }
     u.retarget -= DT;
     let t = u.tgt && byId(b, u.tgt);
-    if (!t || !t.alive || t.camo || u.retarget <= 0) { t = pickTarget(b, u); u.tgt = t?.id || null; u.retarget = 0.6; }
-    if (!t) continue;
+    // stay on one target: only switch when it dies / hides, or a foe is clearly closer (no zig-zag)
+    if (t && !reachable(b, u, t)) t = null;
+    if (!t || !t.alive || t.camo || u.retarget <= 0) {
+      const n = pickTarget(b, u);
+      if (!t || !t.alive || t.camo || (n && n !== t && (n.taunt > 0 || dist(u, n) < dist(u, t) - 1.2 || crowdOn(b, u, t) >= 3))) t = n;
+      u.tgt = t?.id || null; u.retarget = 0.6;
+    }
+    if (!t) { closeIn(b, u, u.move * (1 - (u.slow > 0 ? 0.35 : 0)), null); continue; }
     if (u.side === 'ally' && !u.summon && u.silence <= 0 && (u.roleT = Math.max(0, u.roleT - DT)) <= 0 && (!b.manual || u.castReq)) {
-      const k = u.castReq ? 1.25 : 1;
+      let k = u.castReq ? 1.25 : 1;
+      // v2.1 COMBO: a second manual cast within 2.5 s hits 50% harder
+      if (u.castReq) {
+        if (b.t - b.lastCast <= 2.5) { k *= 1.5; b.combos++; if (b.phase2) b.p2act = true; push(b, { t: 'combo', from: u.id, n: b.combos }); }
+        b.lastCast = b.t;
+      }
       u.castReq = false;
       u.en *= k; castRole(b, u, t); u.en /= k;
       if (!t.alive || u.aimT > 0) continue;
@@ -681,12 +779,38 @@ export function step(b) {
     const d = dist(u, t);
     const haste = u.side === 'ally' ? b.mod.haste : 1;
     const slowK = 1 - (u.slow > 0 ? 0.35 : 0) - (u.side === 'foe' ? b.mod.slow : 0);
-    if (d > reach) {
-      if (u.move) { const sp = Math.min(1, (u.move * haste * slowK * DT) / d); u.x += (t.x - u.x) * sp; u.y += (t.y - u.y) * sp; u.moved = true; face(u, t); confine(b, u); }
+    // ranged units stop a bit inside their range instead of at its very edge
+    const ranged = u.range >= 3;
+    const hold = ranged ? Math.max(gap(u, t) + 0.1, reach * 0.85) : reach;
+    const spd = u.move * haste * slowK;
+    if (d > (u.moved ? hold : reach)) {
+      if (u.move) {
+        const g = goalFor(b, u, t, ranged ? hold * 0.97 : gap(u, t) + 0.05, ranged);
+        const py = u.y;
+        steer(b, u, g, spd);
+        // formation: gunners do not walk past their own front line (tankers / brawlers)
+        const fl = u.side === 'ally' && ranged ? frontLine(b) : null;
+        if (fl != null && u.y < fl + 0.9 && u.y < py) u.y = Math.min(py, fl + 0.9);
+        u.moved = true; confine(b, u);
+      }
       continue;
     }
     u.moved = false;
     face(u, t);
+    // melee in reach but not on its ring slot: slide round to it between blows (surround, not queue)
+    if (!ranged && u.move && u.atkT > 0.12 && u.domain !== 'air') {
+      const g = goalFor(b, u, t, gap(u, t) + 0.05, false);
+      if (Math.hypot(g.x - u.x, g.y - u.y) > 0.3) { steer(b, u, g, spd * 0.5); face(u, t); confine(b, u); }
+    }
+    // kiting: between shots a gunner backs off from a foe that walked into its face
+    if (ranged && u.move && u.atkT > 0.15 && !u.boss) {
+      const th = enemiesOf(b, u).find((f) => f.alive && f.domain !== 'air' && f.range < 2.5 && dist(f, u) < gap(f, u) + 1.1);
+      if (th) {
+        const dx = u.x - th.x, dy = u.y - th.y, L = Math.hypot(dx, dy) || 1, sp = u.move * 0.6 * haste * slowK * DT;
+        u.x += (dx / L) * sp; u.y += (dy / L) * sp; confine(b, u);
+      }
+    }
+    closeIn(b, u, spd, t);
     if ((u.atkT -= DT * haste * slowK) > 0) continue;
     u.atkT = 1 / u.aspd;
     if (u.side === 'ally' && u.skills.length && u.silence <= 0 && u.energy >= skillCost(u.skills[u.next % u.skills.length])) castSkill(b, u, t);
@@ -694,6 +818,73 @@ export function step(b) {
   }
   separate(b, all);
   checkEnd(b);
+}
+
+// ---- v2.3 calculated movement -------------------------------------------------------------
+// Units head for a SLOT, not the target's centre:
+// - melee: an even ring round the target, one slot per melee attacker, kept in their current angular
+//   order so paths never cross (they surround instead of queueing behind each other)
+// - ranged: the nearest point at firing distance, fanned out so gunners do not stand in one line
+// then steer() side-steps teammates in the way and eases in on arrival.
+function goalFor(b, u, t, R, ranged) {
+  const ground = (m) => (m.domain === 'air') === (u.domain === 'air');
+  const mates = (u.side === 'ally' ? b.allies : b.foes).filter((m) => m.alive && !m.summon && ground(m) && (m === u || m.tgt === t.id) && (m.range >= 3) === ranged);
+  const angOf = (m) => Math.atan2(m.y - t.y, m.x - t.x);
+  let ang = angOf(u);
+  if (mates.length > 1) {
+    mates.sort((p, q) => angOf(p) - angOf(q));
+    const n = mates.length, i = mates.indexOf(u);
+    let sx = 0, sy = 0;
+    for (const m of mates) { sx += Math.cos(angOf(m)); sy += Math.sin(angOf(m)); }
+    const mid = Math.atan2(sy, sx);
+    const step = ranged ? 0.55 : Math.min((Math.PI * 2) / n, 1.25);
+    ang = mid + (i - (n - 1) / 2) * step;
+  }
+  return { x: clamp(t.x + Math.cos(ang) * R, u.r, BOARD.cols - u.r), y: clamp(t.y + Math.sin(ang) * R, u.r, BOARD.rows - u.r) };
+}
+function steer(b, u, g, speed) {
+  let dx = g.x - u.x, dy = g.y - u.y;
+  const L = Math.hypot(dx, dy);
+  if (L < 0.02) return;
+  dx /= L; dy /= L;
+  // side-step bodies ahead (same layer: ground vs air) instead of walking into them and being shoved
+  let ax = 0, ay = 0;
+  for (const o of b.allies.concat(b.foes)) {
+    if (o === u || !o.alive || (o.domain === 'air') !== (u.domain === 'air')) continue;
+    const ox = o.x - u.x, oy = o.y - u.y, od = Math.hypot(ox, oy);
+    const min = gap(u, o) + 0.2;
+    if (od < 0.001 || od > min + 0.9 || od > L + o.r) continue;
+    const ahead = (ox * dx + oy * dy) / od;
+    if (ahead < 0.35) continue;
+    const w = Math.max(0, 1 - (od - min) / 0.9) * ahead;
+    const side = dx * oy - dy * ox > 0 ? 1 : -1; // obstacle on the left -> step right
+    ax += dy * side * w; ay += -dx * side * w;
+  }
+  let vx = dx + ax * 1.3, vy = dy + ay * 1.3;
+  const V = Math.hypot(vx, vy) || 1;
+  vx /= V; vy /= V;
+  const k = Math.min(1, 0.3 + L / 0.5); // ease in on arrival
+  const st = Math.min(L, speed * k * DT);
+  u.x += vx * st; u.y += vy * st;
+  if (st > 0.001) { u.fx = vx; u.fy = vy; }
+}
+
+// A foe no ally can reach (a frigate parked at the far edge of the sea, a land unit beyond it)
+// closes in on the shoreline (still firing), so a fight can never stall on it. Checked every 0.5 s.
+function closeIn(b, u, spd, t) {
+  if (u.side !== 'foe' || !u.move || !b.water.length || u.domain === 'air' || u.domain === 'hover') return;
+  if (((u.cutT = (u.cutT || 0) - DT)) <= 0) { u.cutT = 0.5; u.cut = !b.allies.some((a) => a.alive && !a.summon && canHit(a, u) && reachable(b, a, u)); }
+  if (!u.cut) return;
+  const lo = Math.min(...b.water), hi = Math.max(...b.water) + 1;
+  const gx = u.domain === 'sea' ? hi - u.r : u.x < lo ? lo - u.r : hi + u.r;
+  if (Math.abs(gx - u.x) > 0.05) { steer(b, u, { x: gx, y: u.y }, spd * 0.7); if (t) face(u, t); confine(b, u); }
+}
+
+// y of the ally front line (lowest y of a living tanker / brawler on the ground), or null.
+function frontLine(b) {
+  let y = null;
+  for (const c of b.allies) if (c.alive && !c.summon && c.domain !== 'air' && (c.role === 'TANKER' || c.role === 'BRAWLER')) y = y == null ? c.y : Math.min(y, c.y);
+  return y;
 }
 
 // Units push each other apart so they surround a target instead of stacking.
@@ -715,6 +906,38 @@ function separate(b, all) {
     c.x -= ax * wc; c.y -= ay * wc;
   }
   for (const u of live) { u.x = clamp(u.x, u.r, BOARD.cols - u.r); u.y = clamp(u.y, u.r, BOARD.rows - u.r); confine(b, u); }
+}
+
+// v2.1 BOSS PHASE 2: at half HP the boss enrages (+30% ATK, faster) and starts marking red zones on
+// the tightest group of machines; they land 1.8 s later. Machines inside step out on their own.
+const ZONE = { every: 6.5, delay: 1.8, r: 1.35, mult: 2.4 };
+function bossPhase(b) {
+  const f = b.foes.find((x) => x.alive && x.k === 'boss' && !x.raid);
+  if (!f) return;
+  if (!b.phase2 && f.hp <= f.hpMax * 0.5) {
+    b.phase2 = true; f.atk *= 1.3; f.aspd *= 1.15; b.rageT = 1.2;
+    push(b, { t: 'phase', to: f.id, name: f.name });
+  }
+  if (!b.phase2 || f.stun > 0 || (b.rageT -= DT) > 0) return;
+  b.rageT = ZONE.every;
+  const pool = liveAllies(b).filter((a) => !a.summon && a.domain !== 'air');
+  if (!pool.length) return;
+  const crowd = (a) => pool.filter((c) => dist(c, a) <= 1.6).length;
+  const t = pool.reduce((best, a) => (crowd(a) > crowd(best) ? a : best));
+  const z = { x: t.x, y: t.y, r: ZONE.r, at: b.t + ZONE.delay, src: f.id, mult: ZONE.mult, foe: true };
+  b.zones.push(z);
+  push(b, { t: 'mark', x: z.x, y: z.y, r: z.r, foe: true });
+}
+function dodgeZone(b, u) {
+  if (u.domain === 'air' || !u.move) return false;
+  const z = b.zones.find((q) => q.foe && !q.done && dist(q, u) < q.r + u.r * 0.5 + 0.15);
+  if (!z) return false;
+  let dx = u.x - z.x, dy = u.y - z.y, L = Math.hypot(dx, dy);
+  if (L < 0.05) { dx = u.x < BOARD.cols / 2 ? 1 : -1; dy = 0; L = 1; }
+  const sp = u.move * b.mod.haste * 1.2 * DT;
+  u.x += (dx / L) * sp; u.y += (dy / L) * sp; u.moved = true;
+  confine(b, u);
+  return true;
 }
 
 function end(b, win) { b.over = true; b.win = win; push(b, { t: 'end', win }); }

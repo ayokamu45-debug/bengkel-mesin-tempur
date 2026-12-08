@@ -196,40 +196,63 @@ const SLOTS = [
     ],
   },
   {
-    key: 'kiri', title: 'LEFT ARM', hint: 'Hardpoint kiri: melee, shield, atau senjata apa saja.', focus: 'b', extra: ['kind'],
+    key: 'kiri', title: 'LEFT ARM', hint: 'Hardpoint kiri: selalu PERISAI. Tahan damage, pancing musuh.', focus: 'b', extra: ['kind', 'form'],
+    // v0.10: the left arm is always a shield. kind = combat family (shield / eshield), form = 3D shape.
     items: [
-      ['AEGIS PRIME', 'Aegis Prime Energy Shield', 'b', 'eshield'],
-      ['REAPER', 'Reaper War Scythe', 't', 'scythe'],
-      ['GUNGNIR', 'Gungnir Particle Lance', 'e', 'lance'], ['IRON WALL', 'Iron Wall Tower Shield', 'b', 'shield'],
-      ['POSEIDON', 'Poseidon Trident', 't', 'trident'], ['THUNDER', 'Thunder War Hammer', 'b', 'hammer'], ['NOVA BEAM', 'Nova Heavy Beam', 'e', 'beam'],
-      ['PILE BNKR', 'Pile Bunker', 't', 'pile'], ['KATANA', 'Plasma Katana', 't', 'blade'], ['ARC COIL', 'Arc Emitter', 'e', 'arc'], ['REACTIVE', 'Reactive Shield', 'b', 'shield'],
-      ['GREAT AXE', 'Great Axe', 't', 'axe'], ['CHAINSAW', 'Chainsaw Arm', 't', 'chainsaw'], ['DRILL', 'Breach Drill', 't', 'drill'], ['GRENADE', 'Grenade Launcher', 't', 'grenade'], ['BUCKLER', 'Buckler', 'b', 'shield'], ['PULSE', 'Pulse Laser', 'e', 'pulse'],
-      ['CLAW', 'Grappling Claw', 'b', 'claw'], ['RIOT', 'Riot Shield', 'b', 'shield'], ['SHOTGUN', 'Combat Shotgun', 't', 'shotgun'], ['MACHETE', 'Machete', 't', 'blade'], ['ROCKET POD', 'Rocket Pod', 't', 'rocket'], ['TASER', 'Arc Taser', 'e', 'arc'], ['JACKHAMMER', 'Jackhammer', 'b', 'drill'],
-      ['POT LID', 'Pot Lid', 'b', 'shield'], ['BROOM', 'Stick Broom', 'l', 'junk'], ['RAKE', 'Garden Rake', 't', 'trident'], ['FRYPAN', 'Frying Pan', 'b', 'hammer'], ['SICKLE', 'Rusty Sickle', 't', 'scythe'], ['PLUNGER', 'Toilet Plunger', 'l', 'junk'], ['BARE HAND', 'Bare Hand', 'l', 'junk'], ['RACKET', 'Bug Zapper Racket', 'e', 'arc'],
+      ['AEGIS PRIME', 'Aegis Prime Energy Shield', 'e', 'eshield', 'energy-shield'],
+      ['BASTION', 'Bastion Folding Wall', 'b', 'shield', 'bulwark-fold'],
+      ['IRON WALL', 'Iron Wall Bulwark', 'b', 'shield', 'bulwark-fold'], ['HALO FIELD', 'Halo Field Projector', 'e', 'eshield', 'energy-shield'],
+      ['WARDEN', 'Warden Gun Shield', 't', 'shield', 'gun-shield'], ['RAMPART', 'Rampart Ram Shield', 'b', 'shield', 'ram-shield'], ['CITADEL', 'Citadel Tower Shield', 'b', 'shield', 'tower-shield'],
+      ['MANTLET', 'Mantlet Gun Shield', 't', 'shield', 'gun-shield'], ['BREAKER', 'Breaker Ram Shield', 'b', 'shield', 'ram-shield'], ['REACTIVE', 'Reactive Tower Shield', 'b', 'shield', 'tower-shield'], ['TEMPLAR', 'Templar Kite Shield', 'b', 'shield', 'kite-shield'],
+      ['PAVISE', 'Pavise Tower Shield', 'b', 'shield', 'tower-shield'], ['HERALD', 'Herald Kite Shield', 'b', 'shield', 'kite-shield'], ['WEDGE', 'Wedge Ram Shield', 'b', 'shield', 'ram-shield'], ['PORTHOLE', 'Porthole Gun Shield', 't', 'shield', 'gun-shield'], ['BUCKLER', 'Steel Buckler', 'l', 'shield', 'round-buckler'], ['FLUX', 'Flux Screen', 'e', 'eshield', 'energy-shield'],
+      ['RIOT', 'Riot Shield', 'b', 'shield', 'tower-shield'], ['HEATER', 'Heater Shield', 'b', 'shield', 'kite-shield'], ['TARGE', 'Round Targe', 'l', 'shield', 'round-buckler'], ['BLAST DOOR', 'Blast Door', 'b', 'shield', 'tower-shield'], ['PLOW', 'Plow Blade', 'b', 'shield', 'ram-shield'], ['KITE', 'Kite Shield', 'b', 'shield', 'kite-shield'], ['GUN PLATE', 'Gun Plate', 't', 'shield', 'gun-shield'],
+      ['POT LID', 'Pot Lid', 'b', 'shield', 'round-buckler'], ['TRASH LID', 'Trash Can Lid', 'b', 'shield', 'round-buckler'], ['CAR DOOR', 'Car Door', 'b', 'shield', 'tower-shield'], ['STOP SIGN', 'Stop Sign', 'b', 'shield', 'kite-shield'], ['TRAY', 'Cafeteria Tray', 'l', 'shield', 'kite-shield'], ['TABLE', 'Folding Table', 'b', 'shield', 'tower-shield'], ['TV DISH', 'Satellite Dish Lid', 'e', 'shield', 'round-buckler'], ['PLANK', 'Wood Plank', 'b', 'shield', 'ram-shield'],
     ],
   },
   {
-    key: 'kanan', title: 'RIGHT ARM', hint: 'Hardpoint kanan: biasanya serangan dasar. Melee, shield, atau senjata apa saja.', focus: 't', extra: ['kind'],
+    key: 'kanan', title: 'RIGHT ARM', hint: 'Hardpoint kanan: serangan dasar. Melee atau senjata apa saja.', focus: 't', extra: ['kind'],
     items: [
       ['RAGNAROK', 'Ragnarok Sustained Beam', 'e', 'beam'],
       ['HELLFIRE', 'Hellfire Railgun', 't', 'rail'],
-      ['PLASMA GTL', 'Plasma Gatling', 't', 'gatling'], ['EXCALIBUR', 'Excalibur Energy Blade', 'e', 'blade'],
+      ['REAPER', 'Reaper War Scythe', 't', 'scythe'], ['EXCALIBUR', 'Excalibur Energy Blade', 'e', 'blade'],
       ['STORM MSL', 'Storm Guided Missiles', 't', 'missile'], ['DEADEYE', 'Deadeye Sniper Cannon', 't', 'sniper'], ['PLASMA', 'Plasma Cannon', 'e', 'plasma'],
-      ['105MM', '105 Heavy Cannon', 't', 'cannon'], ['CLUSTER', 'Cluster Launcher', 't', 'grenade'], ['LANCE', 'Charge Lance', 't', 'lance'], ['MINIGUN', 'Rotary Minigun', 't', 'gatling'],
-      ['AUTOCANNON', 'Arm Autocannon', 't', 'cannon'], ['ROCKET', 'Rocket Launcher', 't', 'rocket'], ['LASER', 'Pulse Laser', 'e', 'pulse'], ['MORTAR', 'Arm Mortar', 't', 'grenade'], ['WARHAMMER', 'Warhammer', 'b', 'hammer'], ['FLAMER', 'Flamethrower', 't', 'flamer'],
-      ['LMG', 'Light Machine Gun', 't', 'gatling'], ['30MM', '30mm Cannon', 't', 'cannon'], ['SHOTGUN', 'Double-Barrel Shotgun', 't', 'shotgun'], ['SNIPER', 'Sniper Rifle', 't', 'sniper'], ['AXE', 'Breaching Axe', 't', 'axe'], ['GRENADIER', 'Grenade Arm', 't', 'grenade'], ['ARC GUN', 'Arc Gun', 'e', 'arc'],
+      ['105MM', '105 Heavy Cannon', 't', 'cannon'], ['PILE BNKR', 'Pile Bunker', 't', 'pile'], ['LANCE', 'Charge Lance', 't', 'lance'], ['MINIGUN', 'Rotary Minigun', 't', 'gatling'],
+      ['DRILL', 'Breach Drill', 't', 'drill'], ['ROCKET', 'Rocket Launcher', 't', 'rocket'], ['LASER', 'Pulse Laser', 'e', 'pulse'], ['CHAINSAW', 'Chainsaw Arm', 't', 'chainsaw'], ['WARHAMMER', 'Warhammer', 'b', 'hammer'], ['FLAMER', 'Flamethrower', 't', 'flamer'],
+      ['LMG', 'Light Machine Gun', 't', 'gatling'], ['CLAW', 'Grappling Claw', 'b', 'claw'], ['SHOTGUN', 'Double-Barrel Shotgun', 't', 'shotgun'], ['SNIPER', 'Sniper Rifle', 't', 'sniper'], ['AXE', 'Breaching Axe', 't', 'axe'], ['GRENADIER', 'Grenade Arm', 't', 'grenade'], ['ARC GUN', 'Arc Gun', 'e', 'arc'],
       ['WATER GUN', 'Water Pistol', 'l', 'junk'], ['NAILGUN', 'Nail Gun', 't', 'gatling'], ['FIRECRACKR', 'Firecracker String', 't', 'rocket'], ['TROWEL', 'Cement Trowel', 'b', 'blade'], ['LADLE', 'Soup Ladle', 'b', 'hammer'], ['BIG FORK', 'Big Fork', 't', 'trident'], ['FLASHLIGHT', 'Dead Flashlight', 'e', 'pulse'], ['FOAM GUN', 'Foam Blaster', 'l', 'junk'],
     ],
   },
   {
-    key: 'cat', title: 'SKEMA CAT', hint: 'Warna armor unit.', focus: 'l', extra: ['color'],
+    key: 'cat', title: 'SKEMA CAT', hint: 'Skema warna armor: warna utama, gelap, aksen.', focus: 'l', extra: ['color', 'color2', 'trim', 'metal', 'rough', 'wear'],
+    // v0.10 palettes: color = main paint, color2 = dark under-armour, trim = accent; metal/rough/wear = finish
     items: [
-      ['KAISAR', 'Emas Kaisar', 'b', '#d4a22a'],
-      ['SILUMAN', 'Karbon Siluman', 'l', '#2b303c'], ['CRIMSON', 'Merah Crimson', 't', '#8a1c28'],
-      ['VOID UNGU', 'Void Ungu', 'e', '#4a2a86'], ['OBSIDIAN', 'Obsidian Bara', 't', '#262024'], ['BIRU RAJA', 'Biru Raja', 'b', '#2f5aa0'], ['NEON', 'Hijau Neon', 'l', '#2fbf6a'], ['SAKURA', 'Pink Sakura', 'e', '#d86a9a'],
-      ['ARKTIK', 'Kamuflase Arktik', 'l', '#c9d3d8'], ['RIMBA', 'Hijau Rimba', 'l', '#3d6a34'], ['URBAN', 'Digital Kota', 'b', '#5d636b'], ['MALAM', 'Hitam Malam', 'l', '#1c2129'], ['GURUN', 'Pasir Gurun', 'b', '#b08a55'], ['TEAL', 'Teal Laut Dalam', 'e', '#1f7a80'], ['MAGMA', 'Oranye Magma', 't', '#c4521f'],
-      ['ARMY', 'Hijau Tentara', 'b', '#4b5a37'], ['ABU BAJA', 'Abu Baja', 'b', '#7d858c'], ['LUMPUR', 'Coklat Lumpur', 'l', '#6b5238'], ['ZAITUN', 'Zaitun', 'b', '#6f6a3a'], ['NAVY', 'Biru Laut', 'e', '#2d4259'], ['KREM', 'Krem Gurun', 'l', '#c8b48c'], ['HANGAR', 'Abu Hangar', 'b', '#9aa1a6'], ['BATA', 'Merah Bata', 't', '#8c4430'], ['SALJU', 'Putih Salju', 'e', '#dfe5e8'],
-      ['KELUPAS', 'Cat Mengelupas', 'b', '#8e8a7c'], ['KARAT', 'Karat Total', 'b', '#8a4b2a'], ['DISKON', 'Pink Diskon', 'l', '#e48fb0'], ['PRIMER', 'Cat Dasar Doang', 'b', '#a7a39b'], ['PILOX', 'Coretan Pilox', 'l', '#5aa86b'], ['BELANG', 'Belang Sisa', 'b', '#9b7e5b'], ['LUNTUR', 'Biru Luntur', 'e', '#8fa8c0'], ['STABILO', 'Kuning Stabilo', 'l', '#e8e04a'],
+      ['KAISAR', 'Emas Kaisar', 'b', '#d9a930', '#1d2029', '#f5ead0', 0.72, 0.28, 0.04],
+      ['SILUMAN', 'Karbon Siluman', 'l', '#2a2f3a', '#14171d', '#19e6b4', 0.62, 0.36, 0.06],
+      ['CRIMSON', 'Merah Crimson', 't', '#8e1d2a', '#22252b', '#e8b44a', 0.52, 0.4, 0.1], ['VOID UNGU', 'Void Ungu', 'e', '#4b2b8a', '#1b1830', '#ff7ad9', 0.55, 0.38, 0.08],
+      ['OBSIDIAN', 'Obsidian Bara', 't', '#2a2422', '#121011', '#ff6a1f', 0.5, 0.42, 0.1], ['BIRU RAJA', 'Biru Raja', 'b', '#2f5aa0', '#262c38', '#e2ad3b', 0.55, 0.4, 0.12], ['NEON', 'Hijau Neon', 'l', '#2a9d5c', '#1c2620', '#d9ff3d', 0.5, 0.42, 0.12],
+      ['SAKURA', 'Pink Sakura', 'e', '#d77aa0', '#3a2f38', '#fff0f5', 0.45, 0.45, 0.1], ['ARKTIK', 'Kamuflase Arktik', 'l', '#cdd6db', '#3a4652', '#ff6b2c', 0.42, 0.5, 0.18], ['RIMBA', 'Hijau Rimba', 'l', '#3d6a34', '#2a2e27', '#e5c25a', 0.42, 0.55, 0.25], ['URBAN', 'Digital Kota', 'b', '#5d636b', '#26292e', '#ffd12a', 0.44, 0.52, 0.25],
+      ['MALAM', 'Hitam Malam', 'l', '#1e232c', '#2f3642', '#4fa8ff', 0.5, 0.45, 0.2], ['GURUN', 'Pasir Gurun', 'b', '#b38d58', '#4a4036', '#d8462a', 0.38, 0.6, 0.3], ['TEAL', 'Teal Laut Dalam', 'e', '#1f7a80', '#1c2a30', '#ffb347', 0.48, 0.45, 0.18], ['MAGMA', 'Oranye Magma', 't', '#c4521f', '#2a2420', '#ffd166', 0.45, 0.5, 0.2], ['ARMY', 'Hijau Tentara', 'b', '#4f5e3a', '#2f342a', '#c8392b', 0.42, 0.55, 0.3], ['ABU BAJA', 'Abu Baja', 'b', '#7f878e', '#2f3439', '#2fa4ff', 0.55, 0.45, 0.25],
+      ['LUMPUR', 'Coklat Lumpur', 'l', '#6b5238', '#3a2f26', '#c9a36a', 0.35, 0.65, 0.4], ['ZAITUN', 'Zaitun', 'b', '#6f6a3a', '#34362a', '#e0b13c', 0.38, 0.6, 0.35], ['NAVY', 'Biru Laut', 'e', '#2d4259', '#1d2733', '#e8e2cf', 0.45, 0.5, 0.3], ['KREM', 'Krem Gurun', 'l', '#c8b48c', '#4d4639', '#b03a2e', 0.35, 0.6, 0.35], ['HANGAR', 'Abu Hangar', 'b', '#9aa1a6', '#3c4247', '#f2c230', 0.45, 0.5, 0.35], ['BATA', 'Merah Bata', 't', '#8c4430', '#3a2a25', '#e6d3b3', 0.35, 0.62, 0.35], ['SALJU', 'Putih Salju', 'e', '#dfe5e8', '#4a5560', '#d23a3a', 0.4, 0.5, 0.3],
+      ['KELUPAS', 'Cat Mengelupas', 'b', '#8e8a7c', '#4a463d', '#a8732f', 0.3, 0.75, 0.85], ['KARAT', 'Karat Total', 'b', '#8a4b2a', '#3c2e28', '#c08a2a', 0.28, 0.78, 0.9], ['DISKON', 'Pink Diskon', 'l', '#e48fb0', '#5a4a50', '#7ad3e0', 0.3, 0.7, 0.7], ['PRIMER', 'Cat Dasar Doang', 'b', '#a7a39b', '#55524d', '#c94f3a', 0.3, 0.72, 0.75], ['PILOX', 'Coretan Pilox', 'l', '#5aa86b', '#3b3f3a', '#f05a9b', 0.3, 0.72, 0.75], ['BELANG', 'Belang Sisa', 'b', '#9b7e5b', '#4a4a46', '#6b8fa8', 0.3, 0.75, 0.8], ['LUNTUR', 'Biru Luntur', 'e', '#8fa8c0', '#4a5058', '#d8c27a', 0.3, 0.72, 0.8], ['STABILO', 'Kuning Stabilo', 'l', '#e8e04a', '#3e3d34', '#ff5a36', 0.3, 0.7, 0.75],
+    ],
+    // 16 extra palettes with their own tier and ids cat-32.. (the first 32 keep their ids/tiers)
+    more: [
+      ['UNREAL', 'AURORA', 'Aurora Kutub', 'e', '#1b3a4b', '#0f1c24', '#6dffcf', 0.6, 0.36, 0.06],
+      ['MITOS', 'GARUDA', 'Garuda Merah Emas', 't', '#a8251f', '#2a1a14', '#f2c94c', 0.55, 0.38, 0.08],
+      ['LEGENDA', 'PANTHER', 'Hitam Panther', 'l', '#18191b', '#0b0b0c', '#e2c044', 0.58, 0.36, 0.1],
+      ['LEGENDA', 'MERAPI', 'Lava Merapi', 't', '#3a1d17', '#140c0a', '#ff4d1a', 0.5, 0.42, 0.12],
+      ['EPIK', 'ROSE GOLD', 'Rose Gold', 'e', '#c99a8b', '#2e2629', '#f6d2c1', 0.62, 0.34, 0.1],
+      ['EPIK', 'KOI', 'Ikan Koi', 'l', '#f2efe9', '#3a3434', '#e3462f', 0.42, 0.45, 0.12],
+      ['LANGKA', 'KOBALT', 'Biru Kobalt', 'b', '#1e3a8a', '#1c2333', '#f97316', 0.5, 0.45, 0.2],
+      ['LANGKA', 'RACING', 'Racing Biru Oranye', 'l', '#8fc6e3', '#2b2f36', '#f28c28', 0.45, 0.42, 0.18],
+      ['LANGKA', 'TOKSIK', 'Limbah Toksik', 'e', '#2e2f2a', '#151614', '#b6ff2e', 0.45, 0.5, 0.25],
+      ['BIASA', 'BADAK', 'Badak Baja', 'b', '#4a4f57', '#1f2226', '#ff9f1c', 0.5, 0.5, 0.3],
+      ['BIASA', 'KOPI', 'Kopi Susu', 'b', '#8a6a4f', '#2e241d', '#e8d9c0', 0.38, 0.6, 0.35],
+      ['BIASA', 'PATROLI', 'Putih Patroli', 'l', '#eef1f4', '#1f3a68', '#e53935', 0.42, 0.48, 0.3],
+      ['RONGSOK', 'TAKSI', 'Kuning Taksi', 'l', '#f2b705', '#202020', '#ffffff', 0.32, 0.68, 0.75],
+      ['RONGSOK', 'PERMEN', 'Permen Karet', 'e', '#ff8fc6', '#3d2b4f', '#7ee3ff', 0.3, 0.7, 0.7],
+      ['RONGSOK', 'MATCHA', 'Matcha Latte', 'l', '#a3b56b', '#3b3f2e', '#f5f0e1', 0.3, 0.72, 0.75],
+      ['RONGSOK', 'SENJA', 'Senja Jakarta', 't', '#e0703a', '#2b1f33', '#ffcf6a', 0.32, 0.7, 0.7],
     ],
   },
   {
@@ -387,7 +410,21 @@ export const WHEELS = SLOTS.map((slot) => {
     CLASS_KEYS.forEach((k, ci) => { pools[k] = buildClassPool(slot, k, ci * 8); });
     return { ...base, pools, items: Object.values(pools).flat() };
   }
-  const items = buildPool(slot, slot.items, 0);
+  let items = buildPool(slot, slot.items, 0);
+  if (slot.more) {
+    // extra rows carry their own tier; weights re-split so every tier keeps its exact odds
+    const base = slot.items.length;
+    items.push(...slot.more.map(([tier, short, name, focus, ...rest], j) => {
+      const id = `${slot.key}-${base + j}`;
+      const it = { id, slot: slot.key, short, name, tier, stats: makeStats(id, tier, focus, slot.focus) };
+      slot.extra.forEach((k, n2) => { it[k] = rest[n2]; });
+      return it;
+    }));
+    const n = {};
+    for (const it of items) n[it.tier] = (n[it.tier] || 0) + 1;
+    for (const it of items) it.w = TIER[it.tier].pct / n[it.tier];
+    items = items.sort((x, y) => TIER[y.tier].rank - TIER[x.tier].rank);
+  }
   if (slot.key === 'kanan' || slot.key === 'kiri') return { ...base, items, pools: armPools(items) };
   return { ...base, items };
 });
@@ -475,7 +512,8 @@ export function rollWheel(items) {
   return items.length - 1;
 }
 
-export const GRADES = [[208, 'SS'], [179, 'S'], [155, 'A'], [133, 'B'], [113, 'C'], [96, 'D'], [82, 'E'], [-Infinity, 'F']];
+// v2.4: five grades above SS (GOD needs an almost all-UNBOUND build)
+export const GRADES = [[540, 'GOD'], [440, 'EX+'], [360, 'EX'], [300, 'SSS+'], [250, 'SSS'], [208, 'SS'], [179, 'S'], [155, 'A'], [133, 'B'], [113, 'C'], [96, 'D'], [82, 'E'], [-Infinity, 'F']];
 
 export const MISSION_TYPES = {
   SERBU: { label: 'SERBU', stat: 'tembak' },
