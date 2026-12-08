@@ -1012,11 +1012,18 @@ export function createHangar(canvas) {
       cam.updateProjectionMatrix();
       const plate = p.plate?.visible;
       if (p.plate) p.plate.visible = false;
+      // high-res pass: render this one frame at ~2400 px wide instead of the chunky screen buffer
+      const prevW = canvas.width, prevH = canvas.height, prevPR = renderer.getPixelRatio();
+      const TW = Math.min(2400, renderer.capabilities.maxTextureSize || 2400), TH = Math.round(TW * H / W);
+      renderer.setPixelRatio(1);
+      renderer.setSize(TW, TH, false);
       renderer.render(scene, cam);
-      if (p.plate) p.plate.visible = plate;
       const out = document.createElement('canvas');
-      out.width = canvas.width; out.height = canvas.height;
+      out.width = TW; out.height = TH;
       out.getContext('2d').drawImage(canvas, 0, 0);
+      renderer.setSize(prevW, prevH, false);
+      renderer.setPixelRatio(prevPR);
+      if (p.plate) p.plate.visible = plate;
       return out;
     },
     // AURA LAB preview on the showcase unit; returns { level, el } actually shown (null = no aura)

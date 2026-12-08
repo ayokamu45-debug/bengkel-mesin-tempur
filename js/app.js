@@ -759,78 +759,7 @@ async function screenshot() {
   g.imageSmoothingEnabled = false;
   g.drawImage(src, 0, 0, out.width, out.height);
   const u = padUnit();
-  // v2.11: trading-card panel in the free space on the right: grade, name, power
-  if (u) {
-    const W = out.width, Hh = out.height, sm = sumU(u), gc = GRADE_COLOR[sm.grade];
-    const s = Math.max(2, Math.floor(Math.min(W / 340, Hh / 200)));
-    const FH = 7, ip = s * 7;
-    const cw = Math.round(W * 0.29), cx = W - cw - s * 8, inW = cw - ip * 2, mid = cx + cw / 2;
-    let gs = s * 5;
-    while (gs > s * 2 && measure(sm.grade) * gs > inW) gs--;
-    const wrap = (txt, sz) => {
-      const res = []; let line = '';
-      for (const w of txt.split(' ')) {
-        const tryL = line ? line + ' ' + w : w;
-        if (measure(tryL) * sz <= inW || !line) line = tryL; else { res.push(line); line = w; }
-      }
-      res.push(line);
-      return res;
-    };
-    let ns = s * 2, lines = wrap(sm.name, ns);
-    while (ns > s && (lines.length > 3 || lines.some((l) => measure(l) * ns > inW))) lines = wrap(sm.name, --ns);
-    lines = lines.slice(0, 3);
-    const pv = String(sm.power);
-    let ps = s * 2;
-    while (ps > s && (measure(pv) + 9) * ps > inW) ps--;
-    const cls = sm.cls.split(' · ')[0];
-    const headH = s * 14;
-    const ch = headH + s * 6 + FH * gs + s * 9 + s * 6 + lines.length * (FH * ns + s * 3) + s * 6 + FH * ps + s * 6 + ip;
-    const cy = Math.round((Hh - ch) / 2);
-    const cut = s * 8;
-    const shape = (x, y, w, hh, c) => { // chamfered top-right + bottom-left corners
-      g.beginPath();
-      g.moveTo(x, y); g.lineTo(x + w - c, y); g.lineTo(x + w, y + c); g.lineTo(x + w, y + hh); g.lineTo(x + c, y + hh); g.lineTo(x, y + hh - c); g.closePath();
-    };
-    // body: grade tint at the top fading into dark steel
-    shape(cx, cy, cw, ch, cut);
-    const bg = g.createLinearGradient(0, cy, 0, cy + ch);
-    bg.addColorStop(0, gc + '48'); bg.addColorStop(0.45, gc + '00');
-    g.fillStyle = 'rgba(8,12,19,0.94)'; g.fill(); // solid base so the hangar doesn't show through
-    g.fillStyle = bg; g.fill();
-    // glowing grade-colour border + thin inner line
-    g.save(); g.shadowColor = gc; g.shadowBlur = s * 8; g.strokeStyle = gc; g.lineWidth = s; shape(cx, cy, cw, ch, cut); g.stroke(); g.restore();
-    g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = Math.max(1, s / 2); shape(cx + s * 3, cy + s * 3, cw - s * 6, ch - s * 6, cut - s * 2); g.stroke();
-    // header: hazard stripes + class tag
-    g.save(); shape(cx, cy, cw, ch, cut); g.clip();
-    g.fillStyle = gc + '30';
-    for (let x = cx - headH; x < cx + cw; x += s * 6) { g.beginPath(); g.moveTo(x, cy + headH); g.lineTo(x + s * 3, cy + headH); g.lineTo(x + s * 3 + headH, cy); g.lineTo(x + headH, cy); g.closePath(); g.fill(); }
-    g.restore();
-    g.fillStyle = gc; g.fillRect(cx + s * 3, cy + headH, cw - s * 6, Math.max(1, s / 2));
-    const tag = `${cls} · LV ${u.lv}`;
-    const tw = measure(tag) * s + s * 6;
-    g.fillStyle = 'rgba(6,9,14,0.9)'; g.fillRect(mid - tw / 2, cy + (headH - FH * s) / 2 - s * 2, tw, FH * s + s * 4);
-    drawText(g, tag, Math.round(mid - measure(tag) * s / 2), Math.round(cy + (headH - FH * s) / 2), s, gc);
-    let y = cy + headH + s * 6;
-    // grade letter with a glow
-    g.save(); g.shadowColor = gc; g.shadowBlur = s * 10;
-    drawText(g, sm.grade, Math.round(mid - measure(sm.grade) * gs / 2), y, gs, gc);
-    g.restore();
-    drawText(g, sm.grade, Math.round(mid - measure(sm.grade) * gs / 2), y, gs, gc);
-    y += FH * gs + s * 9;
-    // divider with a diamond in the middle
-    g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(cx + ip, y, inW, Math.max(1, s / 2));
-    g.fillStyle = gc; g.beginPath(); g.moveTo(mid, y - s * 2.5); g.lineTo(mid + s * 2.5, y); g.lineTo(mid, y + s * 2.5); g.lineTo(mid - s * 2.5, y); g.closePath(); g.fill();
-    y += s * 6;
-    for (const l of lines) { drawText(g, l, Math.round(mid - measure(l) * ns / 2), y, ns, '#ffffff', '#000'); y += FH * ns + s * 3; }
-    y += s * 6;
-    // power: bolt icon + value on a dark pill
-    const bw = (measure(pv) + 9) * ps, bx = Math.round(mid - bw / 2);
-    g.fillStyle = 'rgba(255,211,107,0.12)'; g.fillRect(bx - s * 3, y - s * 2, bw + s * 6, FH * ps + s * 4);
-    g.fillStyle = '#ffd36b'; g.fillRect(bx - s * 3, y - s * 2, s, FH * ps + s * 4);
-    const u7 = ps; // bolt drawn on the same 7-row grid as the digits
-    g.beginPath(); g.moveTo(bx + 4 * u7, y); g.lineTo(bx + 1 * u7, y + 4 * u7); g.lineTo(bx + 3.5 * u7, y + 4 * u7); g.lineTo(bx + 2.5 * u7, y + 7 * u7); g.lineTo(bx + 6 * u7, y + 2.6 * u7); g.lineTo(bx + 3.6 * u7, y + 2.6 * u7); g.lineTo(bx + 4.6 * u7, y); g.closePath(); g.fill();
-    drawText(g, pv, bx + 8 * ps, y, ps, '#ffd36b', '#000');
-  }
+  if (u) await drawPhotoCard(g, out.width, out.height, u);
   sfx.shot();
   const flash = document.createElement('div');
   flash.className = 'shot-flash';
@@ -849,6 +778,199 @@ async function screenshot() {
   toast('SCREENSHOT TERSIMPAN');
 }
 $('#h-shot').addEventListener('click', screenshot);
+// v2.11b: the photo's profile card (right side): class/LV, portrait + grade, name, role, power,
+// the 4 core stats as bars, combat numbers and the pilot. Everything is laid out on a grid of
+// `s` px units (125 wide), so it scales with the photo; sections drop out on very short photos.
+async function drawPhotoCard(g, W, Hh, u) {
+  const sm = sumU(u), cs = combatStats(u), gc = GRADE_COLOR[sm.grade];
+  const R = ROLES[sm.role] ? { key: sm.role, ...ROLES[sm.role] } : null;
+  const pil = sm.by.pilot, pp = pil ? pilotPassive(pil) : null, fak = sm.by.blok;
+  const FH = 7, CW = 125;
+  const tw = (txt, sz) => measure(txt) * sz;
+  // section heights in units (name may wrap to 2 lines)
+  const nameLines = (sz) => {
+    const res = []; let line = '';
+    for (const w of sm.name.split(' ')) {
+      const tryL = line ? line + ' ' + w : w;
+      if (measure(tryL) * sz <= (CW - 14) * 1 || !line) line = tryL; else { res.push(line); line = w; }
+    }
+    res.push(line);
+    return res;
+  };
+  let nk = 2, lines = nameLines(2);
+  if (lines.length > 2 || lines.some((l) => measure(l) * 2 > CW - 14)) { nk = 1; lines = nameLines(1).slice(0, 2); }
+  const H_HEAD = 13, H_HERO = 62, H_NAME = lines.length * (FH * nk + 3) + 2, H_TAGS = 13, H_STATS = 4 * 13 + 2, H_NUM = 2 * 12 + 2, H_PIL = pil ? 26 : 0, H_FAK = fak ? 20 : 0;
+  const gap = 5;
+  let secs = [H_HEAD, H_HERO, H_NAME, H_TAGS, H_STATS, H_NUM, H_PIL, H_FAK].filter(Boolean);
+  const total = (arr) => arr.reduce((a, x) => a + x, 0) + gap * (arr.length - 1) + 14;
+  const avail = Hh - 24;
+  let s = Math.max(2, Math.floor(Math.min(avail / total(secs), (W * 0.4) / CW) * 2) / 2); // half-unit steps: fills short wide photos better
+  // short photos: the combat numbers go first, then the pilot; the faction stays
+  const showNum = total(secs) * s <= avail;
+  if (!showNum) secs.splice(secs.indexOf(H_NUM), 1);
+  const showPil = pil && total(secs) * s <= avail;
+  if (pil && !showPil) secs.splice(secs.indexOf(H_PIL), 1);
+  const cw = CW * s, ch = total(secs) * s;
+  const cx = W - cw - Math.max(12, s * 6), cy = Math.round((Hh - ch) / 2);
+  const P = 7 * s, inW = cw - P * 2;
+  const cut = s * 9;
+  const shape = (x, y, w, hh, c) => {
+    g.beginPath();
+    g.moveTo(x, y); g.lineTo(x + w - c, y); g.lineTo(x + w, y + c); g.lineTo(x + w, y + hh); g.lineTo(x + c, y + hh); g.lineTo(x, y + hh - c); g.closePath();
+  };
+  // ---- card body
+  g.save();
+  g.shadowColor = 'rgba(0,0,0,0.7)'; g.shadowBlur = s * 10; g.shadowOffsetY = s * 3;
+  shape(cx, cy, cw, ch, cut); g.fillStyle = '#080c13'; g.fill();
+  g.restore();
+  g.save(); shape(cx, cy, cw, ch, cut); g.clip();
+  const bg = g.createLinearGradient(0, cy, 0, cy + ch);
+  bg.addColorStop(0, gc + '3a'); bg.addColorStop(0.4, gc + '08'); bg.addColorStop(1, gc + '18');
+  g.fillStyle = bg; g.fillRect(cx, cy, cw, ch);
+  g.fillStyle = 'rgba(255,255,255,0.025)'; // faint scanlines
+  for (let y = cy; y < cy + ch; y += s * 2) g.fillRect(cx, y, cw, Math.max(1, s / 2));
+  g.restore();
+  g.save(); g.shadowColor = gc; g.shadowBlur = s * 7; g.strokeStyle = gc; g.lineWidth = s; shape(cx, cy, cw, ch, cut); g.stroke(); g.restore();
+  g.strokeStyle = 'rgba(255,255,255,0.16)'; g.lineWidth = Math.max(1, s / 2); shape(cx + s * 3, cy + s * 3, cw - s * 6, ch - s * 6, cut - s * 2); g.stroke();
+  // corner ticks
+  g.fillStyle = gc;
+  g.fillRect(cx + cw - s * 14, cy + ch - s * 2, s * 10, s); g.fillRect(cx + s * 4, cy + s, s * 10, s);
+  let y = cy + 7 * s;
+  const x0 = cx + P;
+  const sec = (hh) => { const top = y; y += (hh + gap) * s; return top; };
+  // ---- header: class · sub + LV
+  {
+    const top = sec(H_HEAD);
+    g.fillStyle = gc + '22'; g.fillRect(x0, top, inW, H_HEAD * s);
+    g.fillStyle = gc; g.fillRect(x0, top, s, H_HEAD * s);
+    const lv = `LV ${u.lv}`;
+    let cl = sm.cls;
+    while (cl.length > 3 && tw(cl, s) > inW - tw(lv, s) - s * 10) cl = cl.slice(0, -3).trimEnd() + '..';
+    drawText(g, cl, x0 + s * 4, top + 3 * s, s, gc);
+    drawText(g, lv, x0 + inW - tw(lv, s) - s * 3, top + 3 * s, s, '#ffffff');
+  }
+  // ---- hero: portrait of the machine on a grid, big grade letter
+  {
+    const top = sec(H_HERO), hh = H_HERO * s;
+    g.save(); g.beginPath(); g.rect(x0, top, inW, hh); g.clip();
+    const rg = g.createRadialGradient(x0 + inW * 0.62, top + hh * 0.55, 0, x0 + inW * 0.62, top + hh * 0.55, inW * 0.6);
+    rg.addColorStop(0, gc + '55'); rg.addColorStop(1, '#0a0f1700');
+    g.fillStyle = '#0a0f17'; g.fillRect(x0, top, inW, hh);
+    g.fillStyle = rg; g.fillRect(x0, top, inW, hh);
+    g.strokeStyle = gc + '22'; g.lineWidth = Math.max(1, s / 2);
+    for (let gx = x0; gx < x0 + inW; gx += s * 8) { g.beginPath(); g.moveTo(gx, top); g.lineTo(gx, top + hh); g.stroke(); }
+    for (let gy = top; gy < top + hh; gy += s * 8) { g.beginPath(); g.moveTo(x0, gy); g.lineTo(x0 + inW, gy); g.stroke(); }
+    const src = portrait(sm.by);
+    if (src) {
+      const im = new Image(); im.src = src;
+      try { await im.decode(); } catch { /* skip portrait */ }
+      if (im.naturalWidth) {
+        const ps = Math.min(hh * 1.7, inW * 0.9), k = ps / Math.max(im.naturalWidth, im.naturalHeight);
+        g.imageSmoothingEnabled = false;
+        g.drawImage(im, x0 + inW - im.naturalWidth * k + s * 6, top + (hh - im.naturalHeight * k) / 2 + s * 3, im.naturalWidth * k, im.naturalHeight * k);
+      }
+    }
+    g.restore();
+    g.strokeStyle = gc + '88'; g.lineWidth = Math.max(1, s / 2); g.strokeRect(x0, top, inW, hh);
+    // grade stack, top-left
+    let gs = s * 4;
+    while (gs > s * 2 && tw(sm.grade, gs) > inW * 0.42) gs--;
+    drawText(g, 'GRADE', x0 + s * 4, top + s * 4, s, '#8b97a6');
+    g.save(); g.shadowColor = gc; g.shadowBlur = s * 8;
+    drawText(g, sm.grade, x0 + s * 4, top + s * 14, gs, gc);
+    g.restore();
+    drawText(g, sm.grade, x0 + s * 4, top + s * 14, gs, gc, '#000');
+    const acc = ACC_NAME[sm.grade];
+    if (acc) {
+      let a2 = acc;
+      while (a2.length > 3 && tw(a2, s) > inW * 0.5) a2 = a2.slice(0, -3).trimEnd() + '..';
+      drawText(g, a2, x0 + s * 4, top + hh - s * 11, s, '#cfd8e3', '#000');
+    }
+  }
+  // ---- name
+  {
+    let top = sec(H_NAME);
+    for (const l of lines) { drawText(g, l, x0, top, nk * s, '#ffffff', '#000'); top += (FH * nk + 3) * s; }
+  }
+  // ---- role chip + power
+  {
+    const top = sec(H_TAGS), hh = H_TAGS * s;
+    let x = x0;
+    if (R) {
+      const w = tw(R.key, s) + s * 8;
+      g.fillStyle = R.col + '2a'; g.fillRect(x, top, w, hh);
+      g.fillStyle = R.col; g.fillRect(x, top, s, hh);
+      drawText(g, R.key, x + s * 5, top + 3 * s, s, R.col);
+      x += w + s * 4;
+    }
+    const pv = String(sm.power), pw = x0 + inW - x;
+    g.fillStyle = 'rgba(255,211,107,0.13)'; g.fillRect(x, top, pw, hh);
+    g.fillStyle = '#ffd36b';
+    const bx = x + s * 4, by = top + 3 * s, b = s;
+    g.beginPath(); g.moveTo(bx + 4 * b, by); g.lineTo(bx + 1 * b, by + 4 * b); g.lineTo(bx + 3.5 * b, by + 4 * b); g.lineTo(bx + 2.5 * b, by + 7 * b); g.lineTo(bx + 6 * b, by + 2.6 * b); g.lineTo(bx + 3.6 * b, by + 2.6 * b); g.lineTo(bx + 4.6 * b, by); g.closePath(); g.fill();
+    if (tw('POWER ' + pv, s) + s * 17 <= pw) drawText(g, 'POWER', bx + 9 * s, by, s, '#c9a24a');
+    drawText(g, pv, x + pw - tw(pv, s) - s * 4, by, s, '#ffd36b');
+  }
+  // ---- core stats as bars
+  {
+    let top = sec(H_STATS);
+    const mx = Math.max(1, ...STAT_KEYS.map((k) => sm.stats[k])) * 1.1;
+    for (const k of STAT_KEYS) {
+      const v = Math.max(0, sm.stats[k]), c = STAT_COLOR[k];
+      drawText(g, STAT_LABEL[k], x0, top, s, '#9aa6b4');
+      drawText(g, String(v), x0 + inW - tw(String(v), s), top, s, c);
+      const barY = top + 9 * s;
+      g.fillStyle = 'rgba(255,255,255,0.08)'; g.fillRect(x0, barY, inW, 2 * s);
+      g.fillStyle = c; g.fillRect(x0, barY, Math.max(s, inW * (v / mx)), 2 * s);
+      for (let tx = x0 + s * 6; tx < x0 + inW; tx += s * 6) { g.fillStyle = 'rgba(8,12,19,0.55)'; g.fillRect(tx, barY, Math.max(1, s / 2), 2 * s); }
+      top += 13 * s;
+    }
+  }
+  // ---- combat numbers, 2 x 2
+  if (showNum) {
+    const top = sec(H_NUM);
+    const cells = [['HP', cs.hpMax, '#5bff9b'], ['ATK', Math.round(cs.atk), '#ff8a7a'], ['CRIT', `${Math.round(cs.crit * 100)}%`, '#ffd34a'], ['DODGE', `${Math.round(cs.dodge * 100)}%`, '#45c8ff']];
+    const cwid = (inW - s * 3) / 2;
+    cells.forEach(([k, v, c], i) => {
+      const x = x0 + (i % 2) * (cwid + s * 3), yy = top + Math.floor(i / 2) * 12 * s;
+      g.fillStyle = 'rgba(255,255,255,0.05)'; g.fillRect(x, yy, cwid, 10 * s);
+      g.fillStyle = c; g.fillRect(x, yy + 10 * s - Math.max(1, s / 2), cwid, Math.max(1, s / 2));
+      drawText(g, k, x + s * 2, yy + 1.5 * s, s, '#8b97a6');
+      drawText(g, String(v), x + cwid - tw(String(v), s) - s * 2, yy + 1.5 * s, s, c);
+    });
+  }
+  // ---- pilot
+  if (showPil) {
+    const top = sec(H_PIL), hh = H_PIL * s;
+    g.fillStyle = 'rgba(255,255,255,0.04)'; g.fillRect(x0, top, inW, hh);
+    const face = pilotFace(pil), fs = hh - s * 4;
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = '#0a0f17'; g.fillRect(x0 + s * 2, top + s * 2, fs, fs);
+    g.drawImage(face, x0 + s * 2, top + s * 2, fs, fs);
+    g.strokeStyle = TIER[pil.tier].color; g.lineWidth = Math.max(1, s / 2); g.strokeRect(x0 + s * 2, top + s * 2, fs, fs);
+    const tx = x0 + fs + s * 6, tmax = x0 + inW - tx - s * 2;
+    const fit = (txt) => { while (txt.length > 3 && tw(txt, s) > tmax) txt = txt.slice(0, -3).trimEnd() + '..'; return txt; };
+    drawText(g, fit(`PILOT · ${TIER[pil.tier].label}`), tx, top + s * 2, s, TIER[pil.tier].color);
+    drawText(g, fit(pil.name), tx, top + s * 10, s, '#ffffff');
+    if (pp) drawText(g, fit(pp.name), tx, top + s * 18, s, '#9aa6b4');
+  }
+  // ---- faction: shield emblem in its colour + full name
+  if (fak) {
+    const top = sec(H_FAK), hh = H_FAK * s, fc = fak.color || gc;
+    g.fillStyle = fc + '1c'; g.fillRect(x0, top, inW, hh);
+    g.fillStyle = fc; g.fillRect(x0, top, s, hh);
+    const ex = x0 + s * 4, ey = top + s * 2, ew = s * 14, eh = hh - s * 4;
+    g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex + ew, ey); g.lineTo(ex + ew, ey + eh * 0.55); g.lineTo(ex + ew / 2, ey + eh); g.lineTo(ex, ey + eh * 0.55); g.closePath();
+    g.fill(); g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = Math.max(1, s / 2); g.stroke();
+    const ini = (fak.short || fak.name || '?').replace(/[^A-Z0-9]/gi, '')[0] || '?';
+    drawText(g, ini, Math.round(ex + (ew - tw(ini, s)) / 2), Math.round(ey + s * 3), s, '#0b1016');
+    const tx = ex + ew + s * 5, tmax = x0 + inW - tx - s * 2;
+    const fit = (txt) => { txt = txt.toUpperCase(); while (txt.length > 3 && tw(txt, s) > tmax) txt = txt.slice(0, -3).trimEnd() + '..'; return txt; };
+    drawText(g, 'FAKSI', tx, top + s * 2.5, s, '#8b97a6');
+    drawText(g, fit(fak.name || fak.short), tx, top + s * 11, s, fc);
+  }
+}
+
 
 // ---------------------------------------------------------------- AURA LAB (preview every element x level)
 const lab = { own: null, g: 0 };
