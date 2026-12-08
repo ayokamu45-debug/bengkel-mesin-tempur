@@ -22,6 +22,8 @@ const REM_DEFAULT = { MECHA: ['biped', 'block'], LANDSHIP: ['crawl2', 'casemate'
 const REM_MODULES = { pack: 'power-pack', antenna: 'sensor-mast', drone: 'drone-bay', plate: 'reactive-plate' };
 // floating machines bob gently [amplitude, speed]
 const BOB = { AIRCRAFT: [0.14, 1.6], HOVERCRAFT: [0.07, 2] };
+// v2.11: jets read too small next to mechas: the whole aircraft model is built twice as big
+const CLASS_SIZE = { AIRCRAFT: 1.5 };
 
 function remLegs(kind, r) {
   if (REM_LAND_LEGS[kind]) return REM_LAND_LEGS[kind];
@@ -315,9 +317,10 @@ function buildRemMechaRaw(by = {}, opts = {}) {
     const wear = r === 0 && !(TIER[c.tier]?.rank >= TIER.EPIK.rank) ? 0.85 : pal.wear; // junk parts rust, unless the paint is EPIK+
     return RP.TIER_TRIM[t] ? { ...pal, tier: t, wear } : { ...pal, wear };
   };
+  const CK = CLASS_SIZE[K] || 1;
   const slot = (key, obj, x, y, z, k = 1) => {
     const g = new THREE.Group();
-    const w = new THREE.Group(); w.scale.setScalar(REM_S * k); w.position.set(x, y, z); w.add(obj); g.add(w);
+    const w = new THREE.Group(); w.scale.setScalar(REM_S * k * CK); w.position.set(x * CK, y * CK, z * CK); w.add(obj); g.add(w);
     inner.add(g); parts[key] = g;
     return g;
   };

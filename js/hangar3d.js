@@ -812,8 +812,8 @@ export function createHangar(canvas) {
   // ---- camera rig: target + yaw/pitch/distance, shifted on screen via view offset -----
   // mech views look at the mecha's middle and fit its height (+1 unit) times fitK into the focus box.
   const VIEWS = {
-    hangar: { mech: true, yaw: 0.35, pitch: 0.12, fitK: 1.3, sway: 0.35 },
-    clean: { mech: true, yaw: 0.35, pitch: 0.1, fitK: 1.5, sway: 0.45 },
+    hangar: { mech: true, yaw: 0.35, pitch: 0.12, fitK: 1.0, sway: 0.35 }, // v2.11: mecha 1.3x bigger (was 1.3)
+    clean: { mech: true, yaw: 0.35, pitch: 0.1, fitK: 1.15, sway: 0.45 }, // was 1.5
     gacha: { look: [0, 4.6, -1], yaw: -0.3, pitch: 0.16, dist: 23, sway: 0.08 },
     reveal: { mech: true, yaw: -0.35, pitch: 0.14, fitK: 1.1, sway: 0.25 },
     bay: { mech: true, yaw: -0.3, pitch: 0.14, fitK: 1.25, sway: 0.15 }, // landscape RAKIT: the build fills the middle column
@@ -993,8 +993,27 @@ export function createHangar(canvas) {
       else revealLook = null;
     },
     // Render one frame now and copy it (the WebGL buffer is cleared after compositing).
-    snapshot() {
-      renderer.render(scene, camera);
+    // v2.11: own camera framed on the showcase mecha + its aura, pushed left by `shift` (share of the
+    //        width) so the other side stays free for the info card; name plate hidden
+    snapshot({ shift = 0 } = {}) {
+      const p = PADS[0], mech = p.mech;
+      const mh = mech?.hasFrame ? mech.height : 5.2, mw = mech?.hasFrame ? mech.width : 4;
+      const cam = camera.clone();
+      cam.clearViewOffset();
+      const look = new THREE.Vector3(0, 0.3 + mh * 0.5, 0);
+      const fw = W * (1 - shift * 2); // the machine + aura fit inside the part of the frame left of the card
+      const fit = (Math.max(mh + 1, (mw + 0.6) * (H / fw)) + mw * 0.3) * 1.45;
+      const d = Math.max(6, fit / (2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2))));
+      const yaw = rig.yaw + user.yaw, pitch = clamp(rig.pitch + user.pitch, -0.3, 0.9);
+      cam.position.set(look.x + Math.sin(yaw) * Math.cos(pitch) * d, look.y + Math.sin(pitch) * d, look.z + Math.cos(yaw) * Math.cos(pitch) * d);
+      cam.position.y = Math.max(0.6, cam.position.y);
+      cam.lookAt(look);
+      if (shift) cam.setViewOffset(W, H, W * shift, 0, W, H);
+      cam.updateProjectionMatrix();
+      const plate = p.plate?.visible;
+      if (p.plate) p.plate.visible = false;
+      renderer.render(scene, cam);
+      if (p.plate) p.plate.visible = plate;
       const out = document.createElement('canvas');
       out.width = canvas.width; out.height = canvas.height;
       out.getContext('2d').drawImage(canvas, 0, 0);

@@ -157,6 +157,7 @@ const ALLY_K = 1.12; // our own machines a bit smaller than the enemy's
 // SS / S match their 2x2 / 2x1 deploy footprint; below that a smaller step per grade
 const GRADE_K = { GOD: 3.1, 'EX+': 2.8, EX: 2.6, 'SSS+': 2.3, SSS: 2.15, SS: 1.95, S: 1.55, A: 1.12, B: 1, C: 0.94, D: 0.9, E: 0.86, F: 0.82 };
 const SHIP_K = 1.8; // warships drawn larger (long hulls lose out to the footprint rule)
+const AIR_K = 1; // battle: aircraft stay normal size (bigger only in the hangar)
 function box(p, mat, w, h, d, x, y, z) { const m = new THREE.Mesh(BOX, mat); m.scale.set(w, h, d); m.position.set(x, y, z); p.add(m); return m; }
 // Small quadcopter drone (enemy drones and allied summons).
 function droneModel(col, body = '#2a3038') {
@@ -317,7 +318,7 @@ export function createBoardView(canvas, b, { place = null, onPlace, onEnd, onTic
     const foot = u.summon ? 0.5 : u.side === 'ally' ? 1.02 : Math.max(0.75, (u.r || 0.4) * 2.4);
     // warships are long and low, so the footprint rule shrank them: draw them bigger
     const kls = by0?.kelas?.key;
-    const MK = (u.side === 'ally' ? ALLY_K * (u.summon ? 1 : GRADE_K[u.grade] || 1) : MECH_K) * (!u.summon && (kls === 'WARSHIP' || (kls === 'CARRIER' && u.domain === 'sea')) ? SHIP_K : 1);
+    const MK = (u.side === 'ally' ? ALLY_K * (u.summon ? 1 : GRADE_K[u.grade] || 1) : MECH_K) * (!u.summon && (kls === 'WARSHIP' || (kls === 'CARRIER' && u.domain === 'sea')) ? SHIP_K : 1) * (!u.summon && kls === 'AIRCRAFT' ? AIR_K : 1);
     const k = Math.min(foot / Math.max(0.01, Math.max(sz.x, sz.z)), (u.k === 'boss' ? 2.6 : u.boss ? 2.1 : u.summon ? 0.55 : 1.65) / Math.max(0.01, sz.y));
     mech.root.scale.setScalar(k * MK);
     mech.root.position.y = -bb.min.y * k * MK;

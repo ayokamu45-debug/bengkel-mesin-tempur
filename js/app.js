@@ -247,10 +247,33 @@ function rewriteMedia(on) {
 }
 function applyForced() {
   const want = localStorage.getItem('bmt.rot') === '1' && !realLand();
-  if (want !== ORI.forced) { ORI.forced = want; document.body.classList.toggle('forced', want); rewriteMedia(want); }
+  if (want !== ORI.forced) {
+    ORI.forced = want;
+    document.body.classList.toggle('forced', want);
+    document.documentElement.classList.toggle('forced-root', want); // locks page scroll/bounce on iOS
+    rewriteMedia(want);
+  }
   const bs = document.body.style;
-  if (want) { bs.width = `${innerHeight}px`; bs.height = `${innerWidth}px`; document.documentElement.style.setProperty('--gh', `${innerWidth / 100}px`); }
-  else bs.width = bs.height = '';
+  if (want) {
+    scrollTo(0, 0);
+    bs.width = `${innerHeight}px`; bs.height = `${innerWidth}px`;
+    document.documentElement.style.setProperty('--gh', `${innerWidth / 100}px`);
+    // iOS Safari sometimes stops painting parts of the turned page after its toolbar moves: nudge a full repaint
+    bs.visibility = 'hidden'; void document.body.offsetWidth; requestAnimationFrame(() => { bs.visibility = ''; });
+  } else bs.width = bs.height = '';
+}
+window.visualViewport?.addEventListener('resize', () => { if (ORI.forced) dispatchEvent(new Event('resize')); });
+// ?dbg in the URL: live screen numbers in a corner, for checking phones we can't test here
+if (/[?&]dbg/.test(location.search)) {
+  const d = Object.assign(document.createElement('pre'), { id: 'dbg' });
+  document.documentElement.append(d);
+  setInterval(() => {
+    const r = document.body.getBoundingClientRect(), v = window.visualViewport;
+    d.textContent = `inner ${innerWidth}x${innerHeight}  vv ${v ? `${Math.round(v.width)}x${Math.round(v.height)} @${Math.round(v.offsetLeft)},${Math.round(v.offsetTop)} s${v.scale.toFixed(2)}` : '-'}
+forced ${ORI.forced} land ${realLand()} uiz ${getComputedStyle(document.documentElement).getPropertyValue('--uiz')} dpr ${devicePixelRatio}
+body ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} scroll ${scrollX},${scrollY}
+screen ${screen.width}x${screen.height} ${screen.orientation?.type || orientation}`;
+  }, 500);
 }
 for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'click', 'dblclick']) {
   addEventListener(t, (e) => {
@@ -727,7 +750,7 @@ $('#cl-exit').addEventListener('click', () => { sfx.click(); setClean(false); })
 
 async function screenshot() {
   if (!hangar) return;
-  const src = hangar.snapshot();
+  const src = hangar.snapshot({ shift: 0.15 }); // machine left of centre, card on the right
   const k = Math.max(1, Math.round(1080 / src.width)); // nearest-neighbour upscale to ~1080px wide
   const out = document.createElement('canvas');
   out.width = src.width * k;
@@ -736,24 +759,77 @@ async function screenshot() {
   g.imageSmoothingEnabled = false;
   g.drawImage(src, 0, 0, out.width, out.height);
   const u = padUnit();
-  const s = 3 * Math.max(1, Math.round(out.width / 540));
-  drawText(g, 'BENGKEL MESIN TEMPUR', s * 3, s * 3, s, '#e2ad2b', '#000');
+  // v2.11: trading-card panel in the free space on the right: grade, name, power
   if (u) {
-    const sm = sumU(u);
-    const band = s * 26;
-    const grd = g.createLinearGradient(0, out.height - band * 1.6, 0, out.height);
-    grd.addColorStop(0, '#0b101600');
-    grd.addColorStop(1, '#0b1016ee');
-    g.fillStyle = grd;
-    g.fillRect(0, out.height - band * 1.6, out.width, band * 1.6);
-    let ns = s * 2;
-    while (ns > s && measure(sm.name) * ns > out.width - s * 40) ns -= 1;
-    drawText(g, sm.name, s * 3, out.height - s * 22, ns, '#ffffff', '#000');
-    drawText(g, `LV ${u.lv} · ${sm.cls}`, s * 3, out.height - s * 8, s, '#45e3ff', '#000');
-    const gs = s * 3;
-    drawText(g, sm.grade, out.width - s * 3 - measure(sm.grade) * gs, out.height - s * 26, gs, GRADE_COLOR[sm.grade], '#000');
-    const pw = `POWER ${sm.power}`;
-    drawText(g, pw, out.width - s * 3 - measure(pw) * s, out.height - s * 8, s, '#ffd36b', '#000');
+    const W = out.width, Hh = out.height, sm = sumU(u), gc = GRADE_COLOR[sm.grade];
+    const s = Math.max(2, Math.floor(Math.min(W / 340, Hh / 200)));
+    const FH = 7, ip = s * 7;
+    const cw = Math.round(W * 0.29), cx = W - cw - s * 8, inW = cw - ip * 2, mid = cx + cw / 2;
+    let gs = s * 5;
+    while (gs > s * 2 && measure(sm.grade) * gs > inW) gs--;
+    const wrap = (txt, sz) => {
+      const res = []; let line = '';
+      for (const w of txt.split(' ')) {
+        const tryL = line ? line + ' ' + w : w;
+        if (measure(tryL) * sz <= inW || !line) line = tryL; else { res.push(line); line = w; }
+      }
+      res.push(line);
+      return res;
+    };
+    let ns = s * 2, lines = wrap(sm.name, ns);
+    while (ns > s && (lines.length > 3 || lines.some((l) => measure(l) * ns > inW))) lines = wrap(sm.name, --ns);
+    lines = lines.slice(0, 3);
+    const pv = String(sm.power);
+    let ps = s * 2;
+    while (ps > s && (measure(pv) + 9) * ps > inW) ps--;
+    const cls = sm.cls.split(' · ')[0];
+    const headH = s * 14;
+    const ch = headH + s * 6 + FH * gs + s * 9 + s * 6 + lines.length * (FH * ns + s * 3) + s * 6 + FH * ps + s * 6 + ip;
+    const cy = Math.round((Hh - ch) / 2);
+    const cut = s * 8;
+    const shape = (x, y, w, hh, c) => { // chamfered top-right + bottom-left corners
+      g.beginPath();
+      g.moveTo(x, y); g.lineTo(x + w - c, y); g.lineTo(x + w, y + c); g.lineTo(x + w, y + hh); g.lineTo(x + c, y + hh); g.lineTo(x, y + hh - c); g.closePath();
+    };
+    // body: grade tint at the top fading into dark steel
+    shape(cx, cy, cw, ch, cut);
+    const bg = g.createLinearGradient(0, cy, 0, cy + ch);
+    bg.addColorStop(0, gc + '48'); bg.addColorStop(0.45, gc + '00');
+    g.fillStyle = 'rgba(8,12,19,0.94)'; g.fill(); // solid base so the hangar doesn't show through
+    g.fillStyle = bg; g.fill();
+    // glowing grade-colour border + thin inner line
+    g.save(); g.shadowColor = gc; g.shadowBlur = s * 8; g.strokeStyle = gc; g.lineWidth = s; shape(cx, cy, cw, ch, cut); g.stroke(); g.restore();
+    g.strokeStyle = 'rgba(255,255,255,0.18)'; g.lineWidth = Math.max(1, s / 2); shape(cx + s * 3, cy + s * 3, cw - s * 6, ch - s * 6, cut - s * 2); g.stroke();
+    // header: hazard stripes + class tag
+    g.save(); shape(cx, cy, cw, ch, cut); g.clip();
+    g.fillStyle = gc + '30';
+    for (let x = cx - headH; x < cx + cw; x += s * 6) { g.beginPath(); g.moveTo(x, cy + headH); g.lineTo(x + s * 3, cy + headH); g.lineTo(x + s * 3 + headH, cy); g.lineTo(x + headH, cy); g.closePath(); g.fill(); }
+    g.restore();
+    g.fillStyle = gc; g.fillRect(cx + s * 3, cy + headH, cw - s * 6, Math.max(1, s / 2));
+    const tag = `${cls} · LV ${u.lv}`;
+    const tw = measure(tag) * s + s * 6;
+    g.fillStyle = 'rgba(6,9,14,0.9)'; g.fillRect(mid - tw / 2, cy + (headH - FH * s) / 2 - s * 2, tw, FH * s + s * 4);
+    drawText(g, tag, Math.round(mid - measure(tag) * s / 2), Math.round(cy + (headH - FH * s) / 2), s, gc);
+    let y = cy + headH + s * 6;
+    // grade letter with a glow
+    g.save(); g.shadowColor = gc; g.shadowBlur = s * 10;
+    drawText(g, sm.grade, Math.round(mid - measure(sm.grade) * gs / 2), y, gs, gc);
+    g.restore();
+    drawText(g, sm.grade, Math.round(mid - measure(sm.grade) * gs / 2), y, gs, gc);
+    y += FH * gs + s * 9;
+    // divider with a diamond in the middle
+    g.fillStyle = 'rgba(255,255,255,0.25)'; g.fillRect(cx + ip, y, inW, Math.max(1, s / 2));
+    g.fillStyle = gc; g.beginPath(); g.moveTo(mid, y - s * 2.5); g.lineTo(mid + s * 2.5, y); g.lineTo(mid, y + s * 2.5); g.lineTo(mid - s * 2.5, y); g.closePath(); g.fill();
+    y += s * 6;
+    for (const l of lines) { drawText(g, l, Math.round(mid - measure(l) * ns / 2), y, ns, '#ffffff', '#000'); y += FH * ns + s * 3; }
+    y += s * 6;
+    // power: bolt icon + value on a dark pill
+    const bw = (measure(pv) + 9) * ps, bx = Math.round(mid - bw / 2);
+    g.fillStyle = 'rgba(255,211,107,0.12)'; g.fillRect(bx - s * 3, y - s * 2, bw + s * 6, FH * ps + s * 4);
+    g.fillStyle = '#ffd36b'; g.fillRect(bx - s * 3, y - s * 2, s, FH * ps + s * 4);
+    const u7 = ps; // bolt drawn on the same 7-row grid as the digits
+    g.beginPath(); g.moveTo(bx + 4 * u7, y); g.lineTo(bx + 1 * u7, y + 4 * u7); g.lineTo(bx + 3.5 * u7, y + 4 * u7); g.lineTo(bx + 2.5 * u7, y + 7 * u7); g.lineTo(bx + 6 * u7, y + 2.6 * u7); g.lineTo(bx + 3.6 * u7, y + 2.6 * u7); g.lineTo(bx + 4.6 * u7, y); g.closePath(); g.fill();
+    drawText(g, pv, bx + 8 * ps, y, ps, '#ffd36b', '#000');
   }
   sfx.shot();
   const flash = document.createElement('div');

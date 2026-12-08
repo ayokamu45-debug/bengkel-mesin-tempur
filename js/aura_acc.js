@@ -422,20 +422,21 @@ export function makeTrinket(grade, ctx) {
   //      snapping jaw, glowing eyes, energy mane + whiskers), a body of overlapping energy scales with
   //      steel dorsal spines, a finned tail; now and then it calls a bolt down to the ground
   const thunderDragon = () => {
-    const N = min ? 22 : 34, nB = min ? 1 : 3, SEG = 6;
+    const N = min ? 24 : 52, nB = min ? 1 : 5, SEG = 7; // v2.11: longer body, more bolts
     const g = new THREE.Group(); ctx.obj.add(g);
-    const Rd = ctx.R0 * 0.88, hs = rb * S * 0.4;
-    const bodyMat = energy('#bfe0ff', '#2a5cff', { flick: 0.35, op: 0.3 });
+    const Rd = ctx.R0 * (min ? 0.92 : 1.12), hs = rb * S * 0.4; // hangar: coil clear of wide hulls / wings
+    const bodyMat = energy('#e6f4ff', '#3a7cff', { flick: 0.35, op: min ? 0.3 : 0.42 });
     const body = bladeSet(N, bodyMat, g, 4);
-    const steel = metal('#22314f', { emissive: '#2a6cff', emissiveIntensity: 0.45, metalness: 0.85, roughness: 0.28 });
+    const halo = bladeSet(N, energy('#9fd0ff', '#1d4dff', { flick: 0.25, op: 0.16 }), g, 3); // soft glow sheath round the body
+    const steel = metal('#3a5590', { emissive: '#2a6cff', emissiveIntensity: 0.6, metalness: 0.85, roughness: 0.25 });
     const silver = metal('#dfe9ff', { emissive: '#7fb4ff', emissiveIntensity: 0.5, metalness: 0.6, roughness: 0.2 });
     // armoured body: a hex-prism steel segment inside every energy scale
-    const armour = take(add(new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 0.8, 1, 6), metal('#6f8cc8', { emissive: '#1f4cff', emissiveIntensity: 0.35, metalness: 0.8, roughness: 0.3 }), N), 4), g);
+    const armour = take(add(new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 0.8, 1, 6), metal('#9db8ea', { emissive: '#2a5cff', emissiveIntensity: 0.5, metalness: 0.8, roughness: 0.25 }), N), 4), g);
     for (let i = 0; i < N; i++) armour.setColorAt(i, new THREE.Color().setScalar(i % 2 ? 0.55 : 1)); // banded plates
     const nF = Math.floor(N / 3);
     const fins = take(add(new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 4), silver, nF), 4), g);
     // head (local +z = forward, +y = up)
-    const head = new THREE.Group(); g.add(head); head.scale.setScalar(1.35);
+    const head = new THREE.Group(); g.add(head); head.scale.setScalar(min ? 1.35 : 1.8);
     const part = (geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = take(add(new THREE.Mesh(geo, mat), 4), head); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); return m; };
     part(new THREE.BoxGeometry(hs * 0.72, hs * 0.46, hs * 0.8), steel, 0, 0, 0);
     const snout = part(new THREE.ConeGeometry(hs * 0.34, hs * 0.95, 4), steel, 0, hs * 0.04, hs * 0.75, Math.PI / 2, 0, Math.PI / 4);
@@ -456,30 +457,44 @@ export function makeTrinket(grade, ctx) {
     const bolts = bladeSet(nB * SEG, energy('#ffffff', '#8fd0ff', { shape: 1, flick: 0.9 }), g, 5);
     const flashes = Array.from({ length: nB }, () => { const m = take(add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), glowMat('#9ad4ff', SOFT())), 3), g); m.rotation.x = -Math.PI / 2; return m; });
     const strike = Array.from({ length: nB }, (_, i) => ({ at: -9, next: 0.6 + i * 0.7, pts: [] }));
+    let pearl = null, pearlCore = null, pearlGlow = null, sky = null, skyB = null;
+    if (!min) { // the thunder pearl it chases + a sky bolt that strikes it
+      pearl = new THREE.Group(); g.add(pearl);
+      pearlCore = take(add(new THREE.Mesh(new THREE.IcosahedronGeometry(hs * 0.2, 0), glowMat('#f2fbff', null)), 5), pearl);
+      pearlGlow = take(add(new THREE.Mesh(new THREE.IcosahedronGeometry(hs * 0.3, 1), glowMat('#4f86ff', null, { opacity: 0.25 })), 4), pearl);
+      skyB = bladeSet(SEG, energy('#ffffff', '#8fd0ff', { shape: 1, flick: 0.9 }), g, 5);
+      sky = { at: -9, next: 1.2, from: new THREE.Vector3() };
+    }
+    const sp0 = new THREE.Vector3(), sp1 = new THREE.Vector3();
     const P = Array.from({ length: N + 1 }, () => new THREE.Vector3());
     const pos = (sv, t, out) => {
-      const a = t * 0.7 - sv * 4.4;
-      const rr = Rd * (1 + 0.07 * Math.sin(sv * 9 - t * 3));
-      return out.set(Math.cos(a) * rr, h * (0.62 + 0.26 * Math.sin(sv * 6.5 - t * 2.1)) - sv * h * 0.12, Math.sin(a) * rr);
+      if (min) { // battlefield: the old low ring
+        const a = t * 0.7 - sv * 4.4, rr = Rd * (1 + 0.07 * Math.sin(sv * 9 - t * 3));
+        return out.set(Math.cos(a) * rr, h * (0.62 + 0.26 * Math.sin(sv * 6.5 - t * 2.1)) - sv * h * 0.12, Math.sin(a) * rr);
+      }
+      const a = t * 0.6 - sv * 8.2; // hangar: ~1.3 turns coiling down the machine
+      const rr = Rd * (1 + 0.08 * Math.sin(sv * 11 - t * 3)) * (1 - sv * 0.12);
+      return out.set(Math.cos(a) * rr, h * (1.15 - sv * 0.95) + h * 0.07 * Math.sin(sv * 12 - t * 2.6), Math.sin(a) * rr);
     };
     const d = new THREE.Vector3(), q = new THREE.Vector3(), m4 = new THREE.Matrix4(), hide = new THREE.Vector3(0, -50, 0);
     parts.push((t, f) => {
       for (let i = 0; i <= N; i++) pos(i / N, t, P[i]);
       for (let i = 0; i < N; i++) {
-        const sv = i / N, w = hs * (1.05 - 0.8 * sv) * (1 + 0.08 * Math.sin(t * 6 - i));
+        const sv = i / N, w = hs * (min ? 1 : 0.62) * (1.05 - 0.8 * sv) * (1 + 0.08 * Math.sin(t * 6 - i)); // hangar: slimmer, longer body
         d.subVectors(P[i], P[i + 1]);
         setBlade(body, i, P[i + 1], d, d.length() * 1.7, w, i * 0.5);
+        setBlade(halo, i, P[i + 1], d, d.length() * 1.9, w * 1.7, i * 0.5 + 0.8);
         o3.position.addVectors(P[i], P[i + 1]).multiplyScalar(0.5);
         o3.quaternion.setFromUnitVectors(UP, q.copy(d).normalize());
-        o3.scale.set(w * 0.4, d.length() * 1.12, w * 0.4);
+        o3.scale.set(w * 0.55, d.length() * 1.12, w * 0.55);
         o3.updateMatrix(); armour.setMatrixAt(i, o3.matrix);
       }
-      body.instanceMatrix.needsUpdate = true; armour.instanceMatrix.needsUpdate = true;
+      body.instanceMatrix.needsUpdate = true; halo.instanceMatrix.needsUpdate = true; armour.instanceMatrix.needsUpdate = true;
       for (let k = 0; k < nF; k++) { // dorsal spines on every 3rd scale
         const i = k * 3 + 1, sv = i / N;
         q.set(P[i].x, 0, P[i].z).normalize().multiplyScalar(0.35); q.y = 1; q.normalize();
         o3.quaternion.setFromUnitVectors(UP, q);
-        const L = hs * 0.42 * (1 - 0.6 * sv);
+        const L = hs * (min ? 0.42 : 0.7) * (1 - 0.6 * sv);
         o3.position.copy(P[i]).addScaledVector(q, L * 0.5 + hs * 0.1 * (1 - sv));
         o3.scale.set(hs * 0.06 * (1 - 0.5 * sv), L, hs * 0.1 * (1 - 0.5 * sv));
         o3.updateMatrix(); fins.setMatrixAt(k, o3.matrix);
@@ -509,7 +524,7 @@ export function makeTrinket(grade, ctx) {
       // lightning strikes
       strike.forEach((st, k) => {
         if (t >= st.next) {
-          st.at = t; st.next = t + 1.4 + Math.random() * 1.6;
+          st.at = t; st.next = t + 0.9 + Math.random() * 1.3;
           const o = P[Math.floor(N * (0.2 + Math.random() * 0.6))].clone();
           const end = new THREE.Vector3(o.x * 1.3, 0, o.z * 1.3), len = o.distanceTo(end);
           st.pts = Array.from({ length: SEG + 1 }, (_, j) => {
@@ -521,7 +536,7 @@ export function makeTrinket(grade, ctx) {
         }
         const age = t - st.at, on = age < 0.22 && Math.sin(age * 90) > -0.3;
         for (let j = 0; j < SEG; j++) {
-          if (on) { d.subVectors(st.pts[j + 1], st.pts[j]); setBlade(bolts, k * SEG + j, st.pts[j], d, d.length() * 1.08, hs * 0.16, j); }
+          if (on) { d.subVectors(st.pts[j + 1], st.pts[j]); setBlade(bolts, k * SEG + j, st.pts[j], d, d.length() * 1.08, hs * 0.24, j); }
           else setBlade(bolts, k * SEG + j, hide, UP, 0.0001, 0.0001);
         }
         const fl = Math.max(0, 1 - age / 0.5);
@@ -529,8 +544,31 @@ export function makeTrinket(grade, ctx) {
         flashes[k].material.opacity = fl * 0.9 * f;
       });
       bolts.instanceMatrix.needsUpdate = true;
+      if (pearl) {
+        pos(-0.06, t, pearl.position);
+        pearl.scale.setScalar(0.85 + 0.15 * Math.sin(t * 7));
+        pearl.rotation.set(t * 1.3, t * 1.7, 0);
+        pearlCore.material.opacity = f;
+        if (t >= sky.next) { sky.at = t; sky.next = t + 2.6 + Math.random() * 2; sky.from.set(pearl.position.x * 0.4, h * 3.2, pearl.position.z * 0.4); }
+        const age = t - sky.at, on = age < 0.28 && Math.sin(age * 70) > -0.4;
+        const jit = (j) => (j > 0 && j < SEG ? Math.sin(j * 12.9 + sky.at * 31) * hs * 0.9 : 0);
+        for (let j = 0; j < SEG; j++) {
+          if (!on) { setBlade(skyB, j, hide, UP, 0.0001, 0.0001); continue; }
+          sp0.copy(sky.from).lerp(pearl.position, j / SEG); sp0.x += jit(j); sp0.z -= jit(j);
+          sp1.copy(sky.from).lerp(pearl.position, (j + 1) / SEG); sp1.x += jit(j + 1); sp1.z -= jit(j + 1);
+          d.subVectors(sp1, sp0);
+          setBlade(skyB, j, sp0, d, d.length() * 1.08, hs * 0.3, j);
+        }
+        skyB.instanceMatrix.needsUpdate = true;
+        const hit = Math.max(0, 1 - age / 0.4);
+        pearlGlow.scale.setScalar(1 + hit * 0.4);
+        pearlGlow.material.opacity = (0.22 + 0.1 * Math.sin(t * 5) + hit * 0.3) * f;
+      }
     });
     if (!min) motes('#9ad8ff', true, r);
+    // the dragon is a body in the scene, not a floor effect: drop the stencil cut-out so it passes
+    // in front of / behind the machine by depth instead of vanishing where it overlaps it
+    g.traverse((o) => { for (const m of [].concat(o.material || [])) m.stencilWrite = false; });
   };
 
   // ---- EX: SIGIL ORBIT -- three bevelled metal kite blades with glowing cores on a turning ring,
