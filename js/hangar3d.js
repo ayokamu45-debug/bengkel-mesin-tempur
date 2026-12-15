@@ -7,8 +7,10 @@ import { buildMecha } from './mecha3d.js';
 import { makeAura } from './aura.js';
 import { envFor } from './env.js';
 import { TIER, WHEELS, WHEEL_INDEX, poolOf } from './data.js';
+import { hemat, onHemat, frameDrawn } from './perf.js';
 
 const PIXEL = 1.5; // CSS px per rendered pixel (v0.9: a bit finer so the machines read better)
+const PIXEL_HEMAT = 2.25; // v2.12 MODE HEMAT: ~half the pixels
 const ADD = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false };
 
 function rng(seed) {
@@ -835,13 +837,22 @@ export function createHangar(canvas) {
   function resize() {
     W = canvas.clientWidth || window.gameSize?.().w || window.innerWidth;
     H = canvas.clientHeight || window.gameSize?.().h || window.innerHeight;
-    renderer.setSize(Math.max(1, Math.ceil(W / PIXEL)), Math.max(1, Math.ceil(H / PIXEL)), false);
+    const px = hemat() ? PIXEL_HEMAT : PIXEL;
+    renderer.setSize(Math.max(1, Math.ceil(W / px)), Math.max(1, Math.ceil(H / px)), false);
     camera.aspect = W / H;
     camera.fov = W / H < 0.8 ? 56 : 44;
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
   resize();
+  // v2.12 MODE HEMAT: keep only the 4 lights that shape the mecha, drop the accent ones
+  const applyHemat = () => {
+    const low = hemat();
+    for (const l of [magenta, cyan, backWash, alarm, weldLight]) l.visible = !low;
+    resize();
+    wake();
+  };
+  onHemat(applyHemat);
   rig.fx = W / 2; rig.fy = H / 2;
 
   const lerp = (a, b, k) => a + (b - a) * k;
@@ -897,8 +908,13 @@ export function createHangar(canvas) {
   let mapTick = 0;
   let nextWeld = 2;
   function frame(now) {
+    // v2.12: on a covered screen (still) render until the camera has settled, then stop
+    if (still && now > liveUntil) { raf = 0; return; }
     raf = requestAnimationFrame(frame);
-    if (now - last < 33) return; // ~30 fps is plenty for pixel art
+    const low = hemat();
+    // ~30 fps is plenty for pixel art (~20 in MODE HEMAT); behind a full overlay 1 fps keeps new
+    // models' shaders compiled, so lifting the overlay doesn't hitch
+    if (now - last < (covered ? 1000 : low ? 48 : 33)) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     const t = (now - t0) / 1000;
@@ -938,7 +954,8 @@ export function createHangar(canvas) {
       for (const m of [PADS[0].mech.mats.paint, PADS[0].mech.mats.paint2]) m.emissive.setScalar(paintFlash * 0.8);
     }
 
-    // ambience
+    // ambience (MODE HEMAT: the hall stands still, only the centre bay moves)
+    if (!low) {
     trolley.position.x = Math.sin(t * 0.08) * 12;
     for (const a of arms) { // side-bay service arms: slow sweeps, a spark now and then
       const k = t * 0.5 + a.ph;
@@ -966,17 +983,28 @@ export function createHangar(canvas) {
       nextWeld = t + 0.25 + (Math.random() < 0.2 ? 2.5 : Math.random() * 0.6);
     }
     weldLight.intensity *= 0.7;
+    }
     stepSparks(dt);
     if (now - mapTick > 200) { mapTick = now; drawMap(t); }
 
     renderer.render(scene, camera);
+    frameDrawn(now);
   }
-  raf = requestAnimationFrame(frame);
-  let paused = false; // battle screen covers the hangar: stop rendering it
-  document.addEventListener('visibilitychange', () => {
+  // v2.12 who may render: paused = a solid screen or the battle covers the hangar (stop);
+  // covered = a full overlay such as the login (1 fps); still = the screen dims the hangar
+  // heavily, so draw just long enough for the camera to settle, then keep the last frame.
+  let paused = false, covered = false, still = false, liveUntil = 0;
+  const SETTLE_MS = 1600;
+  function kick() {
     cancelAnimationFrame(raf);
-    if (!document.hidden && !paused) raf = requestAnimationFrame(frame);
-  });
+    raf = !document.hidden && !paused ? requestAnimationFrame(frame) : 0;
+  }
+  function wake() {
+    liveUntil = performance.now() + SETTLE_MS;
+    if (!raf) kick();
+  }
+  kick();
+  document.addEventListener('visibilitychange', kick);
 
   return {
     // focus: where (CSS px) the view's target should sit on screen, and how tall the fitted area is.
@@ -984,13 +1012,15 @@ export function createHangar(canvas) {
       if (name !== viewName) { user.yaw = 0; user.pitch = 0; user.zoom = 1; }
       viewName = VIEWS[name] ? name : 'hangar';
       focus = f || null;
+      wake();
     },
-    setFocus(f) { focus = f || null; },
+    setFocus(f) { focus = f || null; wake(); },
     // Centre bay: by = parts so far (or null), label = nameplate text, reveal = slot key just added.
     setCenter(by, { label, reveal: key, aura } = {}) {
       setPad(0, by, label, aura);
       if (key && by?.[key]) startReveal(key, by[key]);
       else revealLook = null;
+      wake();
     },
     // Render one frame now and copy it (the WebGL buffer is cleared after compositing).
     // v2.11: own camera framed on the showcase mecha + its aura, pushed left by `shift` (share of the
@@ -1030,22 +1060,34 @@ export function createHangar(canvas) {
     auraLab(cfg) {
       labCfg = cfg || null;
       buildPadAura(PADS[0], labCfg);
+      wake();
       const a = PADS[0].aura;
       return a ? { level: a.level, grade: a.grade, el: a.el } : null;
     },
-    auraFlare(k = 1.4) { PADS[0].aura?.flare(k); },
-    setBanner(color) { bannerMat.color.set(color || '#a3262c'); },
+    auraFlare(k = 1.4) { PADS[0].aura?.flare(k); wake(); },
+    setBanner(color) { bannerMat.color.set(color || '#a3262c'); wake(); },
     orbit(dx, dy) {
       user.yaw = clamp(user.yaw - dx * 0.007, -1.3, 1.3);
       user.pitch = clamp(user.pitch + dy * 0.004, -0.25, 0.6);
       user.last = performance.now();
+      wake();
     },
-    zoom(f) { user.zoom = clamp(user.zoom * f, 0.4, 1.5); user.last = performance.now(); },
+    zoom(f) { user.zoom = clamp(user.zoom * f, 0.4, 1.5); user.last = performance.now(); wake(); },
     pause(on) {
       if (on === paused) return;
       paused = on;
-      cancelAnimationFrame(raf);
-      if (!on) raf = requestAnimationFrame(frame);
+      kick();
+    },
+    // v2.12: a full overlay (login) hides the hangar: draw it at 1 fps
+    cover(on) {
+      if (on === covered) return;
+      covered = on;
+      kick();
+    },
+    // v2.12: the screen dims the hangar: draw until the camera settles, then hold the last frame
+    still(on) {
+      still = on;
+      wake();
     },
   };
 }

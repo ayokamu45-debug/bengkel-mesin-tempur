@@ -191,9 +191,9 @@ export function skillOf(item, asBasic = false) {
 // type changes the goal; kind changes cost, rewards and enemy line-up.
 export const GOAL = {
   SERBU: { text: 'Hancurkan area musuh.' },
-  BERTAHAN: { text: 'Bertahan 40 detik (atau hancurkan semua).' },
-  INTAI: { text: 'Hancurkan KOMANDAN musuh.' },
-  SABOTASE: { text: 'Ledakkan GENERATOR dalam 45 detik.' },
+  BERTAHAN: { text: 'Babak 1: tahan garis 40 detik, bala bantuan musuh terus datang (atau hancurkan semua).' },
+  INTAI: { text: 'Babak 1: hancurkan KOMANDAN musuh, babak langsung beres.' },
+  SABOTASE: { text: 'Babak 1: ledakkan GENERATOR dalam 45 detik, telat = misi gagal.' },
 };
 export const ROUND_LIMIT = 12;
 // Enemy archetypes for the top-down battle: hp/atk weights, armour, row (0 front, 1 back) and
@@ -346,7 +346,7 @@ export const ROUTE = {
   elite: { name: 'SERGAPAN ELIT', tag: 'BERISIKO', col: '#ff7a3a', ic: '!', pow: 1.35, size: 5, elite: true, coin: 0.2, card: 'mini', desc: 'Pasukan elit, lebih tebel dan lebih galak.', gain: 'KARTU LANGKA · LOOT +20%' },
   ammo: { name: 'GUDANG AMUNISI', tag: 'AMAN', col: '#ffa133', ic: '✦', pow: 1, size: 4, coin: 0.05, atk: 0.1, desc: 'Rebut gudang, peluru skuad makin tajem.', gain: 'DAMAGE +10% PERMANEN' },
   repair: { name: 'BENGKEL LAPANGAN', tag: 'AMAN', col: '#57e08a', ic: '+', pow: 0.85, size: 4, coin: 0.05, heal: 0.4, desc: 'Mesin diperbaiki dulu sebelum tempur.', gain: 'HP +40% · YANG HANCUR HIDUP' },
-  supply: { name: 'PETI SUPLAI', tag: 'AMAN', col: '#3fd8ff', ic: '⚡', pow: 0.9, size: 4, coin: 0.05, od: 40, desc: 'Ambil peti amunisi skill di tengah jalan.', gain: 'OVERDRIVE +40 · KOMANDO PENUH' },
+  supply: { name: 'PETI SUPLAI', tag: 'AMAN', col: '#3fd8ff', ic: '⚡', pow: 0.9, size: 4, coin: 0.05, od: 40, desc: 'Ambil peti amunisi skill di tengah jalan.', gain: 'OVERDRIVE +40' },
   intel: { name: 'POS INTEL', tag: 'AMAN', col: '#c27dff', ic: '◆', pow: 1, size: 4, coin: 0.05, card: 'elite', desc: 'Bobol pos musuh, curi rencana tempurnya.', gain: 'PILIH 1 KARTU TAKTIK' },
 };
 // 3 route cards for babak `act`. Before a boss only the prep routes are offered (the fight is fixed).
@@ -525,29 +525,29 @@ export const CARD_ODDS = {
 };
 const CD = (tier, name, desc, o = {}) => ({ tier, name, desc, ...o });
 export const CARDS = {
-  plate: CD('BIASA', 'PELAT DEPAN', 'Mesin di baris depan: damage diterima -20%.'),
-  sniper: CD('BIASA', 'SARANG PENEMBAK', 'Mesin di baris belakang: damage +25%.'),
+  plate: CD('BIASA', 'PELAT DEPAN', 'Mesin terdepan di jalurnya: damage diterima -20%.'),
+  sniper: CD('BIASA', 'SARANG PENEMBAK', 'Damage +12%. Mesin yang berdiri di belakang kawan sejalur: +25%.'),
   sharp: CD('BIASA', 'AMUNISI TAJAM', 'Kritikal +12%.'),
   nano: CD('BIASA', 'NANO REPAIR', 'Semua mesin pulih 1% HP per detik.'),
   fix: CD('BIASA', 'PERBAIKAN TOTAL', 'Langsung pulihkan 40% HP semua mesin (sekali pakai).', { instant: true }),
-  reactor: CD('BIASA', 'REAKTOR PANAS', 'Energi skill terisi 30% lebih cepat.'),
+  reactor: CD('BIASA', 'REAKTOR PANAS', 'Skill siap 30% lebih cepat.'),
   rush: CD('LANGKA', 'SERBU KILAT', 'Gerak dan kecepatan serang +20%.'),
-  shield: CD('LANGKA', 'PERISAI AWAL', 'Tiap tempur mulai dengan perisai 20% HP.'),
-  tight: CD('LANGKA', 'FORMASI RAPAT', '+8% damage per kawan di petak sebelah (maks 3).'),
-  surge: CD('LANGKA', 'LONJAKAN DAYA', 'OVERDRIVE terisi 40% lebih cepat.'),
+  shield: CD('LANGKA', 'PERISAI AWAL', 'Tiap babak mulai dengan perisai 20% HP.'),
+  tight: CD('LANGKA', 'FORMASI RAPAT', '+8% damage per kawan di jalur sebelah (maks 3).'),
+  surge: CD('LANGKA', 'LONJAKAN DAYA', 'ULTI terisi 40% lebih cepat.'),
   caliber: CD('LANGKA', 'KALIBER BESAR', 'Damage ke musuh LAPIS dan BERAT +25%.'),
   hunter: CD('LANGKA', 'PEMBURU LANGIT & LAUT', 'Damage ke musuh udara dan kapal +40%.'),
-  boom: CD('EPIK', 'MESIN MELEDAK', 'Mesin yang hancur meledak: 300% ATK-nya ke musuh dalam 1.6 petak.'),
+  boom: CD('EPIK', 'MESIN MELEDAK', 'Mesin yang hancur meledak: 300% ATK-nya ke musuh dekat di jalurnya dan jalur sebelah.'),
   vamp: CD('EPIK', 'BAJA VAMPIR', 'Semua damage mesinmu memulihkan 10% darinya jadi HP.'),
   exec: CD('EPIK', 'EKSEKUTOR', 'Damage +45% ke musuh yang HP-nya di bawah 30%.'),
-  cmd: CD('EPIK', 'KOMANDO GANDA', 'Jeda skill ROLE -35%.'),
+  cmd: CD('EPIK', 'KOMANDO GANDA', 'Jeda skill -35%.'),
   thorns: CD('EPIK', 'DURI REAKTIF', '25% damage yang diterima dipantulkan ke penyerang.'),
-  phoenix: CD('LEGENDA', 'BANGKIT LAGI', 'Mesin pertama yang hancur tiap tempur bangkit lagi dengan 50% HP.'),
-  odstart: CD('LEGENDA', 'PEMICU OVERDRIVE', 'Tiap tempur mulai dengan OVERDRIVE +50%, damage OVERDRIVE +50%.'),
-  missiles: CD('LEGENDA', 'HUJAN RUDAL', 'Tiap 4 detik rudal menghantam musuh acak: 150% ATK mesin terkuat.'),
+  phoenix: CD('LEGENDA', 'BANGKIT LAGI', 'Mesin pertama yang hancur tiap babak bangkit lagi dengan 50% HP.'),
+  odstart: CD('LEGENDA', 'PEMICU OVERDRIVE', 'Tiap babak mulai dengan ULTI +50%, damage ULTI +50%.'),
+  missiles: CD('LEGENDA', 'HUJAN RUDAL', 'Tiap 3 detik rudal menghantam musuh acak: 250% ATK mesin terkuat, meledak kena musuh sekitarnya.'),
   fury: CD('LEGENDA', 'AMUK', 'Semua damage +30%, damage diterima +10%.'),
-  aegis: CD('MITOS', 'PERLINDUNGAN DEWA', 'Tiap gelombang baru: semua mesin pulih 30% HP dan dapat perisai 30% HP.'),
-  doom: CD('MITOS', 'KIAMAT', 'OVERDRIVE: damage x2 dan menyetrum semua musuh 2.5 detik.'),
+  aegis: CD('MITOS', 'PERLINDUNGAN DEWA', 'Tiap babak dan gelombang baru: semua mesin pulih 30% HP dan dapat perisai 30% HP.'),
+  doom: CD('MITOS', 'KIAMAT', 'ULTI: damage x2 dan menyetrum semua musuh 2.5 detik.'),
 };
 export const CARD_KEYS = Object.keys(CARDS);
 // 3 different cards; each slot rolls a rarity, then a card of that rarity the squad lacks.

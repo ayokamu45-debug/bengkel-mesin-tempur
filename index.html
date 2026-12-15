@@ -102,12 +102,12 @@
           <div class="paint" id="c-paint"></div>
         </div>
       </div>
+      <div class="slot-box" id="c-slots"></div>
       <div class="grow-box" id="c-grow"></div>
       <div class="passive" id="c-passive"></div>
       <div class="passive pilot" id="c-pilot"></div>
       <div class="acc-box" id="c-acc"></div>
       <details class="parts-box"><summary id="c-skills-sum">SKILL TEMPUR</summary><ul class="skills" id="c-skills"></ul></details>
-      <details class="parts-box"><summary id="c-parts-sum">LIHAT PART</summary><ul class="parts" id="c-parts"></ul></details>
       <div class="actions two" id="c-actions"></div>
     </div>
   </section>
@@ -163,35 +163,10 @@
     <div class="shop" id="shop"></div>
   </section>
 
-  <!-- TEMPUR (turn-based battle) -->
+  <!-- TEMPUR: one road scene per mission (march, route fork, lane battle) -->
   <section class="screen" data-screen="tempur">
-    <header class="bt-head">
-      <div class="bt-title"><small id="bt-kicker"></small><b id="bt-name"></b></div>
-      <div class="bt-round" id="bt-round"></div>
-    </header>
-    <div class="bt-goal" id="bt-goal"></div>
-    <div class="bt-dps" id="bt-dps"></div>
-    <div class="bt-stage" id="bt-stage"><canvas id="bt-canvas" class="px"></canvas></div>
-    <div class="bt-boss" id="bt-boss" hidden></div>
-    <div class="bt-combo" id="bt-combo" hidden>2 KARTU BARENGAN = COMBO x1.5</div>
+    <div class="bt-walk" id="bt-walk"></div>
     <div class="bt-fork" id="bt-fork"></div>
-    <div class="bp-panel">
-      <div class="bp-units" id="bp-units"></div>
-      <div class="bp-syn" id="bp-syn"></div>
-      <div class="bp-tac" id="bp-tac"></div>
-      <div class="bp-cards" id="bp-cards"></div>
-      <div class="bt-ctrl"><button class="u-act ghost" id="bp-reset">POSISI DEFAULT</button><button class="u-act" id="bp-go">MULAI TEMPUR</button></div>
-    </div>
-    <div class="bt-panel">
-      <div class="bt-units" id="bt-units"></div>
-      <div class="bt-sup" id="bt-sup"></div>
-      <div class="bt-odrow">
-        <div class="bt-od" id="bt-od"></div>
-        <button class="hud-btn" id="bt-auto">AUTO</button>
-        <button class="hud-btn" id="bt-speed">x1</button>
-        <button class="hud-btn quit" id="bt-quit" aria-label="Kabur">KABUR</button>
-      </div>
-    </div>
   </section>
 
   <!-- WORLD BOSS (v2.0) -->
@@ -217,7 +192,7 @@
       <button class="row-btn" id="m-sound"></button>
       <button class="row-btn" id="m-music"></button>
       <button class="row-btn" id="m-fast"></button>
-      <button class="row-btn" id="m-pop"></button>
+      <button class="row-btn" id="m-hemat"></button>
       <button class="row-btn" data-lb>LEADERBOARD MINGGUAN</button>
       <button class="row-btn" data-go="arsip">ARSIP EPISODE</button>
       <button class="row-btn" id="m-tutorial">ULANGI TUTORIAL</button>

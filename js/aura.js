@@ -17,7 +17,7 @@ export const ELEMENTS = ['fire', 'electric', 'water', 'wind', 'earth', 'void'];
 export const ELEMENT_NAME = { fire: 'API', electric: 'PETIR', water: 'AIR', wind: 'ANGIN', earth: 'BUMI', void: 'VOID' };
 // v2.4b: everything follows the GRADE letter; colours match the grade badge (GRADE_COLOR in app.js)
 export const GRADE_ORDER = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'SSS+', 'EX', 'EX+', 'GOD'];
-const GRADE_COL = { F: '#ff8a8a', E: '#e0926a', D: '#c9b38a', C: '#e6edf2', B: '#5bff9b', A: '#45c8ff', S: '#ff8fd0', SS: '#ffcf5a', SSS: '#4f86ff', 'SSS+': '#ff4d6a', EX: '#2ff5d8', 'EX+': '#8afff0', GOD: '#f1ecff' };
+export const GRADE_COL = { F: '#ff8a8a', E: '#e0926a', D: '#c9b38a', C: '#e6edf2', B: '#5bff9b', A: '#45c8ff', S: '#ff8fd0', SS: '#ffcf5a', SSS: '#4f86ff', 'SSS+': '#ff4d6a', EX: '#2ff5d8', 'EX+': '#8afff0', GOD: '#f1ecff' };
 const GRADE_ACC = { F: '#ffd0d0', E: '#ffd0a0', D: '#fff0c0', C: '#9fd8ff', B: '#d8ff6a', A: '#ffffff', S: '#ffd0f0', SS: '#ff8a3a', SSS: '#cfeaff', 'SSS+': '#ffc83a', EX: '#ffffff', 'EX+': '#c27dff', GOD: '#ffc83a' };
 // feature tier from the grade index: F-D 0 · C-B 1 · A-S 2 · SS-SSS 3 · SSS+..GOD 4
 const tierOf = (g) => (g <= 2 ? 0 : g <= 4 ? 1 : g <= 6 ? 2 : g <= 8 ? 3 : 4);

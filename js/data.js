@@ -572,6 +572,10 @@ export const NAME_B = ['LEVIATHAN', 'DRAGON', 'REAPER', 'HYDRA', 'PHOENIX', 'WAR
 // Characters the pixel font can draw.
 export const cleanName = (s) => s.toUpperCase().replace(/[^A-Z0-9 .,:!?'\-\/+#&()]/g, '').replace(/\s+/g, ' ').slice(0, 30);
 
+// Optional combat-calibrated POWER scorer registered by combat.js (avoids circular import).
+let powerHook = null;
+export function setPowerHook(fn) { powerHook = fn; }
+
 // Summary of a (possibly partial) build: picks is a list of item ids, one per spun wheel.
 // acc: { aks1, aks2, aks3 } accessory ids (optional). Accessories add stats and power, not grade.
 // u (optional): the saved unit, for stat points (sp), rank and accessory levels (accLv).
@@ -601,5 +605,7 @@ export function summarize(picks, name = '', lv = 1, acc = null, u = null) {
   const kelas = by.kelas?.key || null;
   // aura (always on a finished class): class colour + paint, stronger with rank
   const aura = kelas ? { rank, grade, kelas, col: CLASSES[kelas]?.col || '#45e3ff', col2: by.cat?.color || '#ffffff' } : null;
-  return { items, by, stats, base, power, grade, accs, fx, op, rank, rk, aura, name: name || 'TANPA NAMA', cls, paint: by.cat?.color, best, passive: passiveOf(by), lv, kelas, role: by.role?.key || null, domain: domainOf(by) };
+  const out = { items, by, stats, base, power, grade, accs, fx, op, rank, rk, aura, name: name || 'TANPA NAMA', cls, paint: by.cat?.color, best, passive: passiveOf(by), lv, kelas, role: by.role?.key || null, domain: domainOf(by) };
+  if (powerHook) out.power = powerHook(out);
+  return out;
 }

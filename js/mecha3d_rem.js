@@ -269,7 +269,6 @@ function fromTemplate(t) {
   };
 }
 /** Build (and cache) the given looks ahead of time so they never stall a running battle. */
-export function prewarmRem(list) { for (const by of list) if (by && REM_CLASSES.has(by.kelas?.key || 'MECHA')) buildRemMecha(by, { whole: true }).dispose(); }
 
 /** opts.whole: bake the whole machine as one group (battle: fewest draw calls; no per-slot parts). */
 export function buildRemMecha(by = {}, opts = {}) {

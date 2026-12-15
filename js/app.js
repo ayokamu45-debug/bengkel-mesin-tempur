@@ -12,16 +12,19 @@ import {
   TRAIN, trainRate, trainCost, trainBays, FEED, feedOfCh, feedDrop,
   ARMS, FAM, waterCols, CARD_TIERS, CARD_ODDS, SWEEP_STARS, SWEEP_MAX, INF, infWave, infPower, infReward, weekId, INF_STEP, INF_GEM_EVERY, INF_GEM, infMilestone, LB_REWARDS, lbPrize,
 } from './rules.js';
-import { createBattle, combatStats, odReady, OD_MAX, defaultPlace, requestUlti, timeLeft, timeLimit, CP_MAX, SUPPORT, TACTICS, applyTactic, requestRole, requestSupport } from './combat.js';
+import { combatStats, OD_MAX } from './combat.js';
 import { drawIllustration, lookOf } from './battle.js';
-import { createBoardView, setPopText } from './battle3d.js';
 import { setPixelText, drawText, measure } from './pixfont.js';
 import { createWheel } from './wheel.js';
 import { createHangar } from './hangar3d.js';
+import { hemat, hematMode, setHematMode, onHemat } from './perf.js';
 import { createFx } from './fx.js';
 import { createMusic } from './music.js';
 import { GRADE_ORDER, ACC_NAME } from './aura.js';
 import { portrait } from './portrait.js';
+import { layers } from './walk.js';
+import { createFront } from './front.js';
+import { createFrontView } from './frontview.js';
 import { feedIcon } from './feedart.js';
 import { bossState, bossHit, bossClaim, onlineReady, myProfile, setName, NAME_RE, submitScore, leaderboard, myId, cachedProfile, setAvatar, claimRewards, redeemCode, forumList, forumThread, forumAsk, forumAnswer, forumReport, chatFetch, chatSend, chatReport, cleanText } from './online.js';
 
@@ -320,6 +323,8 @@ function aimCamera() {
 }
 // screens drawn on a solid backdrop (no hangar behind them)
 const SOLID = new Set(['infinite', 'diskusi', 'profil', 'boss']);
+// v2.12: screens that dim the hangar to ~80% dark: draw it until the camera settles, then hold the frame
+const DIM = new Set(['misi', 'toko', 'menu', 'arsip']);
 // OPERASI on the nav covers every combat mode: campaign, infinite and the world boss
 const OPS = new Set(['misi', 'infinite', 'boss']);
 // top-left commander chip (opens PROFIL)
@@ -333,6 +338,7 @@ function go(name, arg) {
   if (bt && name !== 'tempur') endBattleScreen();
   closeSheet();
   hangar?.pause(name === 'tempur' || SOLID.has(name));
+  hangar?.still(DIM.has(name));
   screen = name;
   document.body.dataset.screen = name;
   syncMusic();
@@ -551,6 +557,23 @@ function renderTop() {
   e.replaceChildren(boltIcon(), txt(`${state.energy}/${eMax()}`), timer);
   $('#t-diamond').replaceChildren(gemIcon(), txt(state.diamond));
   $('#t-coin').replaceChildren(coinIcon(), txt(state.coin));
+  squadBadge();
+}
+// SKUAD dock button stays lit while a squad slot can be bought, or an open slot is empty
+// while the garage still has a machine to put in it
+function squadBadge() {
+  const btn = $('#dock [data-go="koleksi"]');
+  if (!btn) return;
+  const req = SLOT_UNLOCK[state.unlocked];
+  const cleared = MISSIONS.filter((m) => state.stars[m.id] > 0).length; // clearedCount() is defined further down
+  const buy = !!req && cleared >= req.need && state.coin >= req.cost;
+  const inSquad = new Set(state.slots.filter(Boolean));
+  const fill = state.slots.slice(0, state.unlocked).some((id) => !id) && state.units.some((u) => !inSquad.has(u.id));
+  let b = btn.querySelector('.dock-badge');
+  if (!b) { b = document.createElement('b'); b.className = 'dock-badge'; btn.appendChild(b); }
+  b.hidden = !buy && !fill;
+  b.textContent = buy ? 'BUKA' : 'ISI';
+  btn.title = buy ? `SLOT ${state.unlocked + 1} BISA DIBUKA (${req.cost} KOIN)` : fill ? 'ADA SLOT SKUAD KOSONG' : '';
 }
 setInterval(() => { const e0 = state.energy; renderTop(); if (state.energy !== e0) save(); }, 1000);
 $('#t-energy').addEventListener('click', () => { sfx.click(); energySheet(); });
@@ -1520,16 +1543,7 @@ function renderCard(id) {
   const all = [cs.basic, ...cs.skills];
   $('#c-skills-sum').textContent = `SERANGAN & SKILL (${all.length}) · ${all.map((k) => k.name).join(' / ')}`;
   $('#c-skills').innerHTML = all.map((sk) => `<li style="--bar:${TC(sk.tier)}"><b>${sk.name}</b><small>${SLOT_TITLE[sk.slot]} · ${sk.part}${sk.fam ? ` · ${FAM[sk.fam]}` : ''} · ${sk.desc}${sk.range ? ` · jangkauan ${sk.range}` : ''} · ${sk.basic ? 'SERANGAN DASAR' : `ENERGI ${skillCost(sk)}`}</small></li>`).join('');
-  $('#c-parts-sum').textContent = `PART TERPASANG (${s.items.length}) · TAP UNTUK GANTI`;
-  $('#c-parts').replaceChildren(...s.items.map((it, i) => {
-    const li = document.createElement('li');
-    li.style.setProperty('--bar', TC(it.tier));
-    const swap = SWAP_SLOTS.includes(it.slot);
-    if (swap) { li.dataset.swap = it.slot; li.classList.add('swap'); }
-    li.innerHTML = `<small>${WHEELS[i].title}${swap ? ' · GANTI' : ''}</small><b>${it.short}</b>`;
-    li.title = `${it.name} · ${TIER[it.tier].label}`;
-    return li;
-  }));
+  renderSlots(unit, s);
   const isShow = padUnit()?.id === unit.id;
   const busy = state.draft?.reroll === unit.id;
   $('#c-actions').innerHTML = `<button class="btn ${isShow ? 'on' : 'btn-ghost'}" data-show="${unit.id}">${isShow ? 'DI SHOWCASE' : 'PAJANG'}<small>HANGAR</small></button>
@@ -1578,7 +1592,6 @@ function removeUnits(ids) {
     state.units = state.units.filter((x) => x.id !== id);
     state.slots = state.slots.map((x) => (x === id ? null : x));
     if (state.showcase === id) state.showcase = null;
-    if (state.formation) delete state.formation[id];
     TR.bays = TR.bays.map((x) => (x === id ? null : x));
   }
   state.coin += sold;
@@ -1839,6 +1852,18 @@ function paintCard(li, u) {
   px(li.querySelector('[data-g]'), s.grade, { scale: 3, color: GRADE_COLOR[s.grade] });
   px(li.querySelector('[data-t]'), s.name, { scale: 2, maxWidth: Math.floor(($('#app').clientWidth - 48) / 2) - 16 });
 }
+const roleChip = (r) => `<i class="role-chip" style="--c:${ROLES[r].col}">${r}</i>`;
+function synergyHtml(roles) {
+  const n = {};
+  roles.forEach((r) => { n[r] = (n[r] || 0) + 1; });
+  const syn = synergyOf(roles);
+  return Object.keys(n).sort((a, z) => n[z] - n[a]).map((r) => {
+    const on = syn.find((s) => s.key === r);
+    const pips = Array.from({ length: Math.max(2, Math.min(3, n[r])) }, (_, i) => `<i class="${i < n[r] ? 'on' : ''}"></i>`).join('');
+    return `<div class="syn ${on ? 'on' : ''}" style="--c:${ROLES[r].col}"><span class="syn-pips">${pips}</span><b>${r}</b><small>${on ? on.text : `+1 lagi: ${SYNERGY[r].text(2)}`}</small></div>`;
+  }).join('');
+}
+
 function renderSquad() {
   const units = squadUnits(), bench = benchUnits();
   $('#k-sub').innerHTML = `POWER SKUAD <b>${squadPower()}</b> · SKUAD ${units.length}/${state.unlocked} · GARASI <b>${state.units.length}/${UNIT_MAX}</b> · GUDANG <b>${state.inv.length}/${INV_MAX}</b>`;
@@ -2194,6 +2219,51 @@ function itemInfo(item, alv = 1) {
   return `<div class="rv-delta">${st}${opTag}</div>${extra}`;
 }
 const swapPicks = (u, item) => { const wi = WHEELS.findIndex((w) => w.key === item.slot); const p = u.picks.slice(); p[wi] = item.id; return p; };
+// v2.12 BENGKEL PART: what the gudang has for one slot of a machine, strongest first, with the
+// power and per-stat change each part would make.
+function partOptions(u, slot) {
+  const s = sumU(u), kls = s.kelas;
+  return state.inv.filter((x) => ITEM[x.id].slot === slot && (!ITEM[x.id].cls || ITEM[x.id].cls === kls)).map((x) => {
+    const it = ITEM[x.id], ns = summarize(swapPicks(u, it), u.name, u.lv, u.acc, u);
+    return { x, it, dp: ns.power - s.power, ds: Object.fromEntries(STAT_KEYS.map((k) => [k, ns.stats[k] - s.stats[k]])) };
+  }).sort((a, b) => b.dp - a.dp || byRank(a.x, b.x));
+}
+// Put a gudang part on a machine; the old one goes back to the gudang in the same spot.
+function equipPart(u, entry) {
+  const wi = WHEELS.findIndex((w) => w.key === ITEM[entry.id].slot);
+  const old = u.picks[wi];
+  u.picks[wi] = entry.id;
+  entry.id = old;
+}
+// Card: every swappable part as a tile up top (was a folded list at the bottom of the panel),
+// a ▲ badge when the gudang has a stronger one; the platform picks show as locked chips.
+const LOCKED = ['kelas', 'blok', 'role', 'misi'];
+function renderSlots(u, s) {
+  const tiles = SWAP_SLOTS.map((k) => {
+    const it = s.by[k], up = partOptions(u, k)[0];
+    const badge = up?.dp > 0 ? `<em>▲ +${up.dp}</em>` : '';
+    return `<button class="slot-t" data-swap="${k}" style="--c:${TC(it.tier)}"><small>${SLOT_TITLE[k]}</small><b>${it.short}</b><span>${TIER[it.tier].label}</span>${badge}</button>`;
+  });
+  const ups = tiles.filter((t) => t.includes('<em>')).length;
+  $('#c-slots').innerHTML = `<small class="sec">PART MESIN · TAP BUAT GANTI${ups ? ` <button class="u-act mini" data-bestpart="${u.id}">PASANG TERBAIK · ${ups}</button>` : ''}</small>
+    <div class="slot-grid">${tiles.join('')}</div>
+    <div class="lock-row">${LOCKED.map((k) => `<button class="lock-chip" data-locked="${k}"><small><i class="lk"></i>${SLOT_TITLE[k]}</small><b>${s.by[k]?.short || '-'}</b></button>`).join('')}</div>`;
+}
+document.addEventListener('click', (e) => {
+  const lk = e.target.closest('[data-locked]');
+  if (lk) { sfx.click(); toast(`${SLOT_TITLE[lk.dataset.locked]} TERKUNCI · BAWAAN RAKITAN, GA BISA DIGANTI`); return; }
+  const bp = e.target.closest('[data-bestpart]');
+  if (!bp) return;
+  const u = unitById(bp.dataset.bestpart);
+  if (!u) return;
+  let n = 0;
+  for (const k of SWAP_SLOTS) { const top = partOptions(u, k)[0]; if (top?.dp > 0) { equipPart(u, top.x); n++; } }
+  save();
+  sfx.install();
+  toast(n ? `${n} PART DIGANTI YANG TERBAIK` : 'PART UDAH YANG TERBAIK');
+  renderTop();
+  renderCard(u.id);
+});
 function equipRows(entry) {
   const item = ITEM[entry.id];
   return squadUnits().map((u) => {
@@ -2244,15 +2314,13 @@ function swapSheet(slot) {
   if (!u) return;
   if (ACC_KEYS.includes(slot)) return accSheet(u, slot);
   const cur = sumU(u).by[slot];
-  const kls = sumU(u).kelas;
-  const list = state.inv.filter((x) => ITEM[x.id].slot === slot && (!ITEM[x.id].cls || ITEM[x.id].cls === kls)).sort(byRank);
+  const list = partOptions(u, slot);
   const body = openSheet(`GANTI ${SLOT_TITLE[slot]} · ${u.name}`, `<div class="item-head" style="--c:${TC(cur.tier)}"><div><small>TERPASANG · ${TIER[cur.tier].label}</small><div data-n></div><small>${cur.name}</small></div></div>
     ${itemInfo(cur)}
     <small class="sec">DARI GUDANG (${list.length}) · POWER</small>
-    <ul class="equip-list">${list.map((x) => {
-      const it = ITEM[x.id];
-      const dp = summarize(swapPicks(u, it), u.name, u.lv, u.acc, u).power - sumU(u).power;
-      return `<li style="--c:${TC(it.tier)}"><div class="meta"><b>${it.short}</b><small>${TIER[it.tier].label} · ${slot === 'pilot' ? pilotPassive(it).text : SKILL_SLOTS.includes(slot) ? skillOf(it).name : it.name}</small></div>
+    <ul class="equip-list">${list.map(({ x, it, dp, ds }, i) => {
+      const dst = STAT_KEYS.filter((k) => ds[k]).map((k) => `<i class="${ds[k] > 0 ? 'up' : 'down'}">${STAT_LABEL[k].slice(0, 3)} ${ds[k] > 0 ? '+' : ''}${ds[k]}</i>`).join('');
+      return `<li style="--c:${TC(it.tier)}"><div class="meta"><b>${i === 0 && dp > 0 ? '<span class="best">TERBAIK</span>' : ''}${it.short}</b><small>${TIER[it.tier].label} · ${slot === 'pilot' ? pilotPassive(it).text : SKILL_SLOTS.includes(slot) ? skillOf(it).name : it.name}</small>${dst ? `<span class="dstat">${dst}</span>` : ''}</div>
         <em class="${dp >= 0 ? 'up' : 'down'}">${dp >= 0 ? '+' : ''}${dp}</em><button class="u-act" data-equip="${x.uid}:${u.id}">PASANG</button></li>`;
     }).join('') || `<li class="empty">Belum ada ${SLOT_TITLE[slot]} di gudang.<br><button class="btn" data-go="toko">BUKA PETI DI TOKO</button></li>`}</ul>`);
   px(body.querySelector('[data-n]'), cur.short, { scale: 3, color: TC(cur.tier), maxWidth: $('#sheet-body').clientWidth - 70 });
@@ -2312,10 +2380,7 @@ document.addEventListener('click', (e) => {
       return;
     }
     if (item.cls && item.cls !== sumU(u).kelas) return toast(`PART INI KHUSUS CLASS ${item.cls}`);
-    const wi = WHEELS.findIndex((w) => w.key === item.slot);
-    const old = u.picks[wi];
-    u.picks[wi] = entry.id;
-    entry.id = old; // the old part goes back to the gudang in the same spot
+    equipPart(u, entry);
     save();
     sfx.install();
     closeSheet();
@@ -2476,14 +2541,15 @@ async function startInfinite() {
   const run = {
     m, inf: true, units, route: [], step: 0, choosing: false, atGoal: false,
     max, hp: { ...max }, dead: new Set(), od: 0, lost: 0, loot: { coin: 0, drop: 0 }, cards: [],
-    auto: state.auto, tactic: TACTICS[state.tactic] ? state.tactic : 'serbu', cp: 2, aiming: null, speed: state.btSpeed || 1, target: null, resolve: null, pick: null, b: null, view: null,
+    auto: state.auto, speed: state.btSpeed || 1, target: null, resolve: null, pick: null, b: null,
   };
   go('tempur');
   bt = run;
-  $('#bt-kicker').textContent = 'MODE INFINITE · ∞';
-  $('#bt-name').textContent = 'Gelombang Tanpa Akhir';
   ld.hidden = true;
-  const b = await fight(run, { ...infWave(1), endless: (n) => infWave(n) });
+  run.act = 1;
+  await frontMarch(run, 1, 'MODE INFINITE');
+  if (bt !== run) return;
+  const b = await frontFight(run, { ...infWave(1), endless: (n) => infWave(n) }, 'MODE INFINITE');
   if (bt !== run) return;
   finishInfinite(run, b);
 }
@@ -2789,15 +2855,14 @@ const setMode = (mode) => { btScreen().dataset.mode = mode; };
 // v1.3: short loading screen before a mission. The lobby music fades out first so the war
 // track starts clean on the battle screen.
 // the light-phone tip comes up often while damage text is still on
-const loadTip = () => (!state.noPop && Math.random() < 0.35 ? LOAD_TIPS[0] : LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)]);
+const loadTip = () => LOAD_TIPS[Math.floor(Math.random() * LOAD_TIPS.length)];
 const LOAD_TIPS = [
-  'HP berasa berat pas perang? Matiin TEKS DAMAGE di MENU.',
-  'RINGAN lemah KINETIK, LAPIS lemah LEDAK, BERAT lemah ENERGI.',
+  'Zona merah di jalur = serangan berat. Seret mesin ke baris lain sebelum meledak.',
+  'Tembakan ke musuh di baris yang sama kena penuh, beda baris cuma 60%.',
   'OVERDRIVE penuh? Tekan tombol OD buat jurus pamungkas.',
-  'KOMANDO terisi pelan-pelan dan tiap musuh hancur.',
+  'Tap part BOSS buat fokus nembak ke situ. Part hancur = boss kesetrum.',
   'BENGKEL di rute bisa menghidupkan lagi mesin yang rusak.',
-  'Sinergi role aktif kalau ada 2 mesin atau lebih dengan role yang sama.',
-  'Kartu dari ELIT dan MINI BOS berlaku sampai misi selesai.',
+  'Posisi baris mesinmu kebawa ke babak berikutnya.',
 ];
 let loading = false;
 async function startBattle(i) {
@@ -2823,12 +2888,10 @@ async function startBattle(i) {
   const run = {
     m: { ...m, enemy: enemyFor(m) }, units, act: 1, actName: 'SERBUAN', atkK: 1, elites: 0,
     max, hp: { ...max }, dead: new Set(), od: 0, lost: 0, loot: { coin: 0, drop: 0 }, cards: [],
-    auto: state.auto, tactic: TACTICS[state.tactic] ? state.tactic : 'serbu', cp: 2, aiming: null, speed: state.btSpeed || 1, target: null, resolve: null, pick: null, b: null, view: null,
+    auto: state.auto, speed: state.btSpeed || 1, target: null, resolve: null, pick: null, b: null,
   };
   go('tempur');
   bt = run;
-  $('#bt-kicker').textContent = `MISI ${m.id} · ${m.type}${m.kind !== 'normal' ? ` · ${KIND_INFO[m.kind].label}` : ''}`;
-  $('#bt-name').textContent = m.name;
   ld.hidden = true;
   runMission(run);
 }
@@ -2841,6 +2904,8 @@ const lootCoin = (run, pct) => Math.max(1, Math.round(run.m.coin * pct));
 async function runMission(run) {
   for (let act = 1; act <= ACTS; act++) {
     run.act = act;
+    await frontMarch(run, act);
+    if (bt !== run) return;
     let key = 'serbu', w;
     if (act === 1) { run.actName = 'SERBUAN'; w = actFight(run.m, 1, key); }
     else {
@@ -2850,7 +2915,7 @@ async function runMission(run) {
       run.actName = act === ACTS ? 'BOSS' : ROUTE[key].name;
     }
     const last = act === ACTS;
-    const b = await fight(run, { ...w, phases: last, quick: act > 1 });
+    const b = await frontFight(run, w);
     if (bt !== run) return;
     if (last) return finishRun(run, b);
     if (!b.win || !liveUnits(run).length) return finishRun(run, null);
@@ -2865,10 +2930,35 @@ async function runMission(run) {
   }
 }
 
+// babak track: done / now / boss
+const actTrack = (act) => Array.from({ length: ACTS }, (_, i) => {
+  const n = i + 1, cls = n < act ? 'd' : n === act ? 'n' : '';
+  return `<i class="${cls}${n === ACTS ? ' b' : ''}">${n === ACTS ? '☠' : n}</i>`;
+}).join('');
+
+// ---- v2.12 road: the squad marches to the next babak ----
+// Places along the road per biome, one per babak; the last one is the boss's stronghold.
+const PLACES = {
+  concrete: ['Jalur Pasokan', 'Gudang Hanggar Timur', 'Pos Radar', 'Landasan Retak', 'Gerbang Benteng'],
+  ruins: ['Jalan Raya Runtuh', 'Pasar Terbakar', 'Jembatan Patah', 'Stasiun Mati', 'Menara Puing'],
+  snow: ['Lereng Beku', 'Danau Es', 'Hutan Pinus', 'Celah Gletser', 'Benteng Salju'],
+  desert: ['Bukit Pasir', 'Pipa Minyak', 'Oasis Kering', 'Ngarai Merah', 'Pintu Pabrik'],
+  jungle: ['Tepi Sungai', 'Kanopi Rapat', 'Kuil Lumut', 'Rawa Kabut', 'Sarang Gerhana'],
+  neon: ['Jalan Layang', 'Distrik Iklan', 'Pasar Malam', 'Terowongan Data', 'Menara Pusat'],
+  ash: ['Ladang Abu', 'Sungai Lava', 'Kaki Gunung', 'Pembangkit Kawah', 'Bibir Kawah'],
+  toxic: ['Pagar Karantina', 'Kolam Limbah', 'Menara Pendingin', 'Bunker Bocor', 'Reaktor Inti'],
+};
+// Small things found on the road (babak 2+). Effects are applied when the walk starts.
+const hpAll = (run, k) => { for (const u of liveUnits(run)) run.hp[u.id] = Math.max(1, Math.min(run.max[u.id], run.hp[u.id] + Math.round(run.max[u.id] * k))); };
+const WALK_EV = [
+  { col: '#ffd34a', ic: '¤', text: 'Nemu peti logistik musuh', fx: (run) => { const c = lootCoin(run, 0.06); run.loot.coin += c; return `${IC.coin}+${c}`; } },
+  { col: '#57e08a', ic: '+', text: 'Bongkar bangkai mesin, ambil suku cadang', fx: (run) => { hpAll(run, 0.1); return 'SKUAD HP +10%'; } },
+  { col: '#45e3ff', ic: '⚡', text: 'Sel energi nyangkut di reruntuhan', fx: (run) => { run.od = Math.min(OD_MAX, run.od + 15); return 'OVERDRIVE +15'; } },
+  { col: '#ff5a5a', ic: '!', bad: true, text: 'Ranjau! Skuad keserempet ledakan', fx: (run) => { hpAll(run, -0.08); return 'SKUAD HP −8%'; } },
+];
+const roadLayer = (L, k) => `<div class="wk-l wk-${k}"><i style="background-image:url(${L[k]})"></i></div>`;
 // ---- route pick before every babak (pick 1 of 3) ----
 function routePick(run, act) {
-  run.view?.destroy();
-  run.view = null;
   run.b = null;
   setMode('fork');
   const boss = act === ACTS;
@@ -2879,10 +2969,7 @@ function routePick(run, act) {
     const s = sumU(u), dead = run.dead.has(u.id), r = dead ? 0 : run.hp[u.id] / run.max[u.id];
     return `<div class="fk-sq ${dead ? 'dead' : ''}" style="--c:${ROLES[roleOf(s.by)].col}"><img alt="" src="${portrait(s.by)}"><b>${escH(s.name)}</b><span class="bar"><i style="width:${r * 100}%;--c:${r > 0.5 ? '#5bff9b' : r > 0.25 ? '#ff8a3a' : '#ff5a5a'}"></i></span><small>${dead ? 'HANCUR' : `${Math.round(r * 100)}%`}</small></div>`;
   }).join('');
-  const track = Array.from({ length: ACTS }, (_, i) => {
-    const n = i + 1, cls = n < act ? 'd' : n === act ? 'n' : '';
-    return `<i class="${cls}${n === ACTS ? ' b' : ''}">${n === ACTS ? '☠' : n}</i>`;
-  }).join('');
+  const track = actTrack(act);
   const foeList = (w) => {
     const all = [w, ...w.waves].flatMap((x) => x.foes), cnt = {};
     all.forEach((k) => { cnt[k] = (cnt[k] || 0) + 1; });
@@ -2927,7 +3014,7 @@ function routePick(run, act) {
         }
         btSfx.heal?.(); toast(rev ? `DIPERBAIKI · ${rev} MESIN HIDUP LAGI` : 'SEMUA MESIN +40% HP');
       }
-      if (R.od) { run.od = Math.min(OD_MAX, run.od + R.od); run.cp = CP_MAX; toast(`OVERDRIVE +${R.od} · KOMANDO PENUH`); }
+      if (R.od) { run.od = Math.min(OD_MAX, run.od + R.od); toast(`OVERDRIVE +${R.od}`); }
       setTimeout(() => res(bt === run ? { key: x, w: fights[x] } : null), 450);
     };
     run.pick = () => res(null);
@@ -2936,304 +3023,87 @@ function routePick(run, act) {
   });
 }
 
-// ---- formation (remembered per machine between missions) ----
-function saveFormation(p) {
-  state.formation = { ...(state.formation || {}), ...Object.fromEntries(Object.entries(p).map(([k, v]) => [k, [...v]])) };
-  save();
-}
-
-// One fight inside the route: placement phase, then the auto-battle. Resolves with the finished battle.
-async function fight(run, opts) {
-  const units = liveUnits(run);
-  run.view?.destroy();
-  run.view = null;
-  // createBattle keeps saved cells that are still legal (ships on water, land units off it)
-  const b = createBattle(run.m, units, { ...opts, hp: run.hp, od: run.od, cp: run.cp, manual: !run.auto, place: state.formation || {}, cards: run.cards, atkK: run.atkK });
-  const place = b.place;
-  run.b = b;
-  setMode('place');
-  $('#bt-units').dataset.key = '';
-  const done = new Promise((res) => { run.endFight = res; });
-  setPopText(!state.noPop);
-  run.view = createBoardView($('#bt-canvas'), b, {
-    place,
-    onPlace: (p, info) => {
-      if (info?.bad) { toast(info.bad === 'sea' ? 'KAPAL CUMA BISA DI PETAK AIR' : 'MESIN DARAT TIDAK BISA MASUK AIR'); return; }
-      saveFormation(p); sfx.click(); renderPlace(run);
-    },
-    onEnd: (bb) => run.endFight?.(bb),
-    onTick: (bb) => { if (run.auto && odReady(bb)) requestUlti(bb); renderBattle(); },
+// ---- v2.13 GARIS DEPAN: side-view lane battle on the road ----
+// One scene for the whole mission (run.fv): the squad marches, stops where the enemy shows up,
+// fights, and marches on. Lanes picked by the player carry over (run.lanes).
+function frontScene(run) {
+  if (run.fv) return run.fv;
+  const box = $('#bt-walk'), L = layers(run.m.biome);
+  box.onclick = null;
+  box.innerHTML = ['sky', 'far', 'mid', 'gnd'].map((k) => roadLayer(L, k)).join('');
+  run.fv = createFrontView(box, {
+    sfx: { ...btSfx, step: () => W.thump(0.25, 1.6, 0.12), coin: () => sfx.coin?.(), click: () => sfx.click() },
+    speed: Math.min(2, run.speed), ch: run.m.ch, acts: ACTS, biome: run.m.biome, onQuit: quitSheet,
+    onAuto: (on) => { run.auto = on; state.auto = on; save(); },
+    onSpeed: (s) => { run.speed = s; state.btSpeed = s; save(); },
   });
-  run.view.setSpeed(run.speed);
-  renderPlace(run);
-  // v2.1: only the first act asks for the formation; later acts start straight away with it
-  if (!opts.quick) {
-    if (!state.seen.board11) { state.seen.board11 = true; save(); boardTips(); }
-    await new Promise((res) => { run.go = res; });
-    run.go = null;
-  }
-  if (bt !== run) return b;
-  setMode('fight');
-  applyTactic(b, run.tactic);
-  run.view.start(btSfx);
-  renderBattle();
+  return run.fv;
+}
+const keepLanes = (run, f) => { run.lanes = { ...(run.lanes || {}), ...Object.fromEntries(f.allies.map((a) => [a.uid, a.lane])) }; };
+async function frontMarch(run, act, title) {
+  run.b = null;
+  setMode('front');
+  const fv = frontScene(run);
+  const place = (PLACES[run.m.biome] || PLACES.concrete)[act - 1];
+  const ev = act > 1 && !title && Math.random() < 0.55 ? WALK_EV[Math.floor(Math.random() * WALK_EV.length)] : null;
+  const gain = ev ? ev.fx(run) : '';
+  const parade = createFront(run.m, liveUnits(run), { foes: [], enemy: 0, type: run.m.type }, { hp: run.hp, lanes: run.lanes, auto: run.auto });
+  await fv.march({ f: parade, act, title, place: `${act === ACTS ? 'MENUJU ' : ''}${place.toUpperCase()}`, ev, gain, dur: (state.fast ? 1500 : 3000) + (ev ? 900 : 0) });
+  keepLanes(run, parade);
+}
+async function frontFight(run, w, title) {
+  const f = createFront(run.m, liveUnits(run), w, { hp: run.hp, od: run.od, atkK: run.atkK, auto: run.auto, lanes: run.lanes, cards: run.cards });
+  run.b = f;
+  setMode('front');
+  const done = new Promise((res) => { run.endFight = res; });
+  frontScene(run).fight(f, { act: run.act, title, setup: run.act === 1 && !title, tip: run.act <= 2 || f.queue.some((x) => x.foes.includes('boss')), onEnd: (bb) => run.endFight?.(bb) });
   await done;
   run.endFight = null;
-  for (const a of b.allies) {
-    if (a.summon) continue;
-    if (a.alive) run.hp[a.uid] = Math.max(1, Math.round(a.hp)); else { run.dead.add(a.uid); run.lost++; }
-  }
+  keepLanes(run, f);
+  for (const a of f.allies) if (a.alive) run.hp[a.uid] = Math.max(1, Math.round(a.hp)); else { run.dead.add(a.uid); run.lost++; }
   run.dealt ??= {};
-  for (const a of b.allies) if (!a.summon) run.dealt[a.uid] = (run.dealt[a.uid] || 0) + (b.dealt[a.id] || 0);
-  run.od = Math.round(b.od);
-  run.cp = b.cp;
-  run.aiming = null;
-  run.combos = (run.combos || 0) + b.combos;
-  return b;
+  for (const a of f.allies) run.dealt[a.uid] = (run.dealt[a.uid] || 0) + (f.dealt[a.id] || 0);
+  run.od = Math.round(f.od);
+  run.broken = (run.broken || 0) + f.broken;
+  return f;
 }
 
-function boardTips() {
-  openSheet('CARA TEMPUR BARU', `<ul class="tips">
-    <li><b>Atur posisi</b> sebelum perang: seret mesin (atau tap mesin lalu tap petak) di 3 baris biru. Posisimu diingat untuk misi berikutnya.</li>
-    <li>Setelah <b>MULAI</b>, mesin bertarung sendiri: jalan ke musuh terdekat, menembak, memakai skill part saat bar energi biru penuh, dan skill ROLE tiap jeda.</li>
-    <li><b>Baris depan</b> kena serangan duluan. Taruh TANKER/BRAWLER di depan, ARTILLERY/SUPPORT/MARKSMAN di belakang.</li>
-    <li><b>ROLE</b> mesin ditentukan dari part yang terpasang. 2 mesin dengan role sama = <b>bonus SINERGI</b> tim.</li>
-    <li><b>Kelemahan armor:</b> RINGAN lemah <i style="color:#ffd34a">KINETIK</i>, LAPIS lemah <i style="color:#ff8a3a">LEDAK</i>, BERAT lemah <i style="color:#45e3ff">ENERGI</i> (titik warna di samping HP musuh).</li>
-    <li>Tugasmu saat tempur: <b>tap kartu mesin</b> saat skill ROLE-nya SIAP (manual = 25% lebih kuat), panggil <b>KOMANDO</b> (serangan udara, drop perbaikan, bom EMP) lalu tap arena, dan tekan <b>OVERDRIVE</b> di saat yang tepat. Tombol AUTO bikin semuanya jalan sendiri.</li>
-    <li>Sebelum tempur pilih <b>TAKTIK</b>: SERBU, BERTAHAN, atau KILAT.</li>
-    <li> Kalahkan <b>ELIT</b> atau <b>MINI BOS</b> = pilih <b>kartu</b> (5 kelangkaan, makin langka makin OP).</li></ul>
-    <div class="actions"><button class="btn" data-ok>SIAP</button></div>`).querySelector('[data-ok]').onclick = () => { sfx.click(); closeSheet(); };
-}
-
-const roleChip = (r) => `<i class="role-chip" style="--c:${ROLES[r].col}">${r}</i>`;
-function synergyHtml(roles) {
-  const n = {};
-  roles.forEach((r) => { n[r] = (n[r] || 0) + 1; });
-  const syn = synergyOf(roles);
-  return Object.keys(n).sort((a, z) => n[z] - n[a]).map((r) => {
-    const on = syn.find((s) => s.key === r);
-    const pips = Array.from({ length: Math.max(2, Math.min(3, n[r])) }, (_, i) => `<i class="${i < n[r] ? 'on' : ''}"></i>`).join('');
-    return `<div class="syn ${on ? 'on' : ''}" style="--c:${ROLES[r].col}"><span class="syn-pips">${pips}</span><b>${r}</b><small>${on ? on.text : `+1 lagi: ${SYNERGY[r].text(2)}`}</small></div>`;
-  }).join('');
-}
-
-function renderPlace(run) {
-  const b = run.b;
-  $('#bt-round').innerHTML = '<small>FASE</small><b>ATUR</b>';
-  const wet = b.water?.length ? ' KAPAL & CARRIER cuma bisa di petak air, mesin darat ga bisa masuk air (hover & pesawat bebas).' : '';
-  $('#bt-goal').innerHTML = `<b>ATUR POSISI</b> Seret mesin di petak biru.${wet} <em>${run.act === 1 ? GOAL[b.type].text : run.act ? `BABAK ${run.act} · ${run.actName}` : 'Pertempuran rute.'}</em>`;
-  const allies = b.allies.filter((a) => !a.summon);
-  $('#bp-units').innerHTML = allies.map((a) => {
-    const u = run.units.find((x) => x.id === a.uid), r = a.hp / a.hpMax;
-    const pos = a.row0 === 5 ? 'DEPAN' : a.row0 === 6 ? 'TENGAH' : 'BELAKANG';
-    return `<div class="bp-unit ${r < 0.35 ? 'low' : ''}" style="--c:${ROLES[a.role].col}">
-      <span class="bp-face"><img alt="" src="${u ? portrait(sumU(u).by) : ''}"></span>
-      <span class="bp-info"><span class="bp-top"><b>${a.name}</b></span>
-        <span class="bp-meta">${roleChip(a.role)}<em class="bp-pos p${a.row0}">${pos}</em><span class="bp-cls">${a.kelas}</span></span>
-        <span class="bp-hp"><i style="width:${r * 100}%"></i><em>HP ${Math.round(a.hp)}/${a.hpMax}</em></span></span></div>`;
-  }).join('');
-  $('#bp-syn').innerHTML = synergyHtml(allies.map((a) => a.role));
-  $('#bp-tac').innerHTML = `<small>TAKTIK TEMPUR</small><div>${Object.entries(TACTICS).map(([k, T]) => `<button class="tac ${run.tactic === k ? 'on' : ''}" data-tac="${k}" style="--c:${T.col}"><span class="tac-h">${hi(k)}<b>${T.name}</b></span><span>${T.desc}</span></button>`).join('')}</div>`;
-  $('#bp-cards').innerHTML = run.cards.length ? run.cards.map(cardChip).join('') : '<small class="dim">Belum ada kartu. Kalahkan ELIT atau MINI BOS untuk memilih kartu.</small>';
-}
-$('#bp-go').addEventListener('click', () => { if (bt?.go) { sfx.click(); bt.go(); } });
-$('#bp-reset').addEventListener('click', () => {
-  if (!bt?.b || !bt.go) return;
-  bt.view.setPlace(defaultPlace(liveUnits(bt), bt.b.type, bt.b.water));
-});
-
-const OBJ_TEXT = { SERBU: 'Hancurkan semua musuh', BERTAHAN: 'Bertahan sampai waktu habis', INTAI: 'Hancurkan KOMANDAN musuh', SABOTASE: 'Ledakkan GENERATOR' };
-// v2.1 objective chip (campaign): act pips, what to do + progress, clock. Bosses get a big bar.
-function objChip(run, b, left) {
-  const pips = Array.from({ length: ACTS }, (_, j) => j + 1).map((i) => `<i class="${i < run.act ? 'd' : i === run.act ? 'n' : ''}${i === ACTS ? ' b' : ''}"></i>`).join('');
-  const boss = b.foes.find((f) => f.alive && f.boss) || b.foes.find((f) => f.k === 'boss');
-  const real = b.foes.filter((f) => !f.summon);
-  let what, prog = '', n = '';
-  if (boss) what = boss.name;
-  else if (b.type === 'BERTAHAN') { what = OBJ_TEXT.BERTAHAN; prog = 1 - left / timeLimit(b); }
-  else {
-    const obj = real.find((f) => f.obj);
-    what = obj && (b.type === 'INTAI' || b.type === 'SABOTASE') ? OBJ_TEXT[b.type] : OBJ_TEXT.SERBU;
-    const dead = real.filter((f) => !f.alive).length;
-    prog = dead / Math.max(1, real.length); n = `${dead}/${real.length}`;
-  }
-  const html = `<span class="oc-what"><small>BABAK ${run.act}/${ACTS}<span class="oc-pips">${pips}</span></small><b>${what}</b></span>${prog !== '' && !n ? `<span class="oc-bar"><i style="width:${Math.round(prog * 100)}%"></i></span>` : ''}${n ? `<b class="oc-n">${n}</b>` : ''}<span class="oc-tm">${mmss(left * 1000)}</span>${run.act === ACTS ? `<span class="oc-star ${b.t <= STAR_FAST ? '' : 'off'}" title="Bintang 3: beresin babak boss sebelum ini habis">★ ${mmss(Math.max(0, STAR_FAST - b.t) * 1000)}</span>` : ''}`;
-  if (run.goalHtml !== html) { run.goalHtml = html; $('#bt-goal').innerHTML = html; }
-  const bb = $('#bt-boss');
-  bb.hidden = !boss;
-  if (boss) bb.innerHTML = `<div class="bb-row"><b>${boss.name}</b><span>${boss.k !== 'boss' ? 'MINI BOS' : b.phase2 ? 'FASE 2/2 · NGAMUK' : 'FASE 1/2'}</span></div><div class="bb-bar"><i style="width:${(Math.max(0, boss.hp) / boss.hpMax) * 100}%"></i><em></em></div>`;
-  bb.classList.toggle('rage', !!b.phase2);
-}
-function renderBattle() {
-  const run = bt;
-  if (!run?.b || btScreen().dataset.mode !== 'fight') return;
-  const { b } = run;
-  const left = Math.ceil(timeLeft(b));
-  $('#bt-round').innerHTML = `<small>GEL ${b.wave}/${b.waveN}</small><b>${left}s</b>`;
-  btScreen().dataset.act = run.act || '';
-  if (!run.act) $('#bt-boss').hidden = true;
-  if (run.boss) {
-    const html = `<b>RAID</b> Hajar ${BOSS.name} sebanyak mungkin sebelum waktu habis. <em>DAMAGE ${fmtBig(b.dealtAll)}</em>`;
-    if (run.goalHtml !== html) { run.goalHtml = html; $('#bt-goal').innerHTML = html; }
-  } else if (run.inf) {
-    const obj = b.foes.find((f) => (f.obj || f.boss) && (f.alive || b.wave === b.waveN));
-    const cleared = b.wave - 1;
-    if (cleared >= INF_GEM_EVERY && cleared % INF_GEM_EVERY === 0 && run.msShown !== cleared) { run.msShown = cleared; toast(`GELOMBANG ${cleared} TEMBUS! +${INF_GEM} DIAMOND${cleared % INF_STEP === 0 ? ' · HADIAH KEKUMPUL' : ''}`); sfx.coin(); }
-    // progress bar: the 10 waves up to the next reward, the current one filling as its enemies fall
-    const alive = b.foes.filter((f) => f.alive && !f.summon).length;
-    if (run.barWave !== b.wave) { run.barWave = b.wave; run.barTotal = Math.max(1, alive); }
-    run.barTotal = Math.max(run.barTotal, alive);
-    const frac = 1 - alive / run.barTotal, base = Math.floor((b.wave - 1) / INF_STEP) * INF_STEP;
-    const segs = Array.from({ length: INF_STEP }, (_, i) => {
-      const w = base + i + 1;
-      const cls = `${w < b.wave ? 'done' : w === b.wave ? 'cur' : ''}${w % 10 === 0 ? ' boss' : w % 5 === 0 ? ' mini' : ''}`;
-      return `<i class="${cls}"${w === b.wave ? ` style="--p:${Math.round(frac * 100)}%"` : ''}></i>`;
-    }).join('');
-    const html = `<div class="inf-prog"><div class="inf-prog-h"><b>∞ ${b.score}</b><span>GEL ${b.wave}</span><small>${b.kills} hancur</small><em>${obj?.alive && obj.boss ? `${obj.name} ${Math.round(obj.hp)}/${obj.hpMax}` : `HADIAH GEL ${base + INF_STEP}`}</em></div><div class="inf-seg">${segs}</div></div>`;
-    // onTick runs every sim step: only touch the DOM when something changed
-    if (run.goalHtml !== html) { run.goalHtml = html; $('#bt-goal').innerHTML = html; }
-  } else objChip(run, b, left);
-  // v2.1 unit cards: portrait card, cooldown shade from the top, segmented HP, ready = lifted + skill name
-  const allies = b.allies.filter((a) => !a.summon);
-  const box = $('#bt-units');
-  const key = allies.map((a) => a.uid).join('|');
-  if (box.dataset.key !== key) {
-    box.dataset.key = key;
-    box.innerHTML = allies.map((a) => {
-      const u = run.units.find((x) => x.id === a.uid);
-      return `<button class="bu" data-cast="${a.id}" style="--c:${ROLES[a.role].col}"><span class="bu-in">
-        <img class="bu-pt" alt="" src="${u ? portrait(sumU(u).by) : ''}"><span class="bu-lv">${u ? u.lv : ''}</span><span class="bu-cl" title="${a.role}">${a.role[0]}</span>
-        <span class="bu-cdv"></span><b class="bu-cd"></b><em class="bu-sk">${ROLES[a.role].active}</em>
-        <span class="bu-ft"><span class="bu-nm">${escH(a.name)}</span><span class="bu-hp"><i></i></span></span></span></button>`;
-    }).join('');
-  }
-  let ready = 0;
-  for (const a of allies) {
-    const el = box.querySelector(`[data-cast="${a.id}"]`);
-    if (!el) continue;
-    const r = a.hp / a.hpMax;
-    const cd = ROLES[a.role].cd * (a.cdK || 1);
-    const rdy = a.alive && a.roleT <= 0;
-    if (rdy && !run.auto) ready++;
-    el.classList.toggle('dead', !a.alive);
-    el.classList.toggle('ready', rdy && !run.auto);
-    el.classList.toggle('low', a.alive && r < 0.3);
-    el.disabled = !rdy || run.auto;
-    const hp = el.querySelector('.bu-hp i');
-    hp.style.width = `${Math.max(0, r) * 100}%`;
-    hp.style.setProperty('--h', r < 0.3 ? '#ff5a5a' : r < 0.55 ? '#ff8a3a' : '#5bff9b');
-    el.style.setProperty('--cd', a.alive ? Math.min(1, a.roleT / cd) : 1);
-    el.querySelector('.bu-cd').textContent = !a.alive ? 'X' : rdy ? '' : Math.ceil(a.roleT);
-    el.querySelector('.bu-sk').textContent = run.auto && rdy ? 'AUTO' : ROLES[a.role].active;
-  }
-  $('#bt-combo').hidden = ready < 2;
-  renderDps(run, allies);
-  // commander call-ins: round buttons, command points as pips
-  const cp = b.cp, sup = $('#bt-sup');
-  if (!sup.firstChild) sup.innerHTML = `<div class="cp"><small>KOMANDO</small><span class="cp-pips">${Array.from({ length: CP_MAX }, () => '<i></i>').join('')}</span></div>` +
-    Object.entries(SUPPORT).map(([k, S]) => `<button class="sup" data-sup="${k}" style="--c:${S.col}"><span class="sup-h">${hi(k)}<b>${S.short}</b></span><span class="sup-cost">${'<i></i>'.repeat(S.cost)}</span></button>`).join('');
-  sup.querySelectorAll('.cp-pips i').forEach((p, i) => { p.className = cp >= i + 1 ? 'on' : cp > i ? 'half' : ''; });
-  sup.querySelectorAll('[data-sup]').forEach((x) => { x.disabled = b.over || cp < SUPPORT[x.dataset.sup].cost; x.classList.toggle('aim', run.aiming === x.dataset.sup); });
-  const odPct = Math.round((b.od / OD_MAX) * 100), full = odReady(b);
-  const odKey = `${odPct}|${full && !b.over}|${b.phase2 && full && !run.auto}`;
-  const od = $('#bt-od');
-  if (od.dataset.k !== odKey) {
-    od.dataset.k = odKey;
-    od.innerHTML = `<button class="od-ring ${full ? 'full' : ''}" data-od style="--p:${odPct}%" ${full && !b.over ? '' : 'disabled'}><span>OVERDRIVE<b>${full ? 'LEPAS!' : `${odPct}%`}</b></span></button>${b.phase2 && full && !run.auto ? '<em class="od-now">LEPAS SEKARANG</em>' : ''}`;
-  }
-  $('#bt-auto').classList.toggle('on', run.auto);
-  $('#bt-auto').textContent = run.auto ? 'AUTO ON' : 'AUTO';
-  $('#bt-speed').textContent = `x${run.speed}`;
-}
-document.addEventListener('click', (e) => {
-  const run = bt;
-  if (!run?.b) return;
-  const tac = e.target.closest('[data-tac]');
-  if (tac) { sfx.click(); run.tactic = tac.dataset.tac; state.tactic = run.tactic; save(); renderPlace(run); return; }
-  const cast = e.target.closest('[data-cast]');
-  if (cast) { if (requestRole(run.b, cast.dataset.cast)) { sfx.click(); renderBattle(); } return; }
-  const sp = e.target.closest('[data-sup]');
-  if (sp) {
-    const k = sp.dataset.sup, S = SUPPORT[k];
-    sfx.click();
-    if (run.aiming === k) { run.aiming = null; run.view.aim(null); renderBattle(); return; }
-    if (run.b.cp < S.cost) return;
-    run.aiming = k;
-    run.view.aim(k, S.r, S.col, (x, y) => { run.aiming = null; if (requestSupport(run.b, k, x, y)) sfx.click(); renderBattle(); });
-    toast(`${S.name}: TAP AREA DI ARENA`);
-    renderBattle();
-  }
-});
-document.addEventListener('click', (e) => {
-  if (!e.target.closest('[data-od]') || !bt?.b) return;
-  if (!odReady(bt.b)) return;
-  sfx.click();
-  requestUlti(bt.b, !bt.auto);
-  renderBattle();
-});
-
-// Card chip (route panel / placement): coloured by rarity.
-const cardChip = (k) => `<span class="card-chip" style="--c:${TIER[CARDS[k].tier].color}" title="${CARDS[k].desc}">${CARDS[k].name}</span>`;
-// After an ELITE or MINI BOS fight: pick 1 of 3 cards (lasts until the mission ends).
 function pickCard(run, kind) {
   const keys = drawCards(run.cards, kind);
   if (!keys.length) return Promise.resolve(null);
   const best = Math.max(...keys.map((k) => TIER[CARDS[k].tier].rank));
+  const hurt = run.units.some((u) => !run.dead.has(u.id) && run.hp[u.id] < run.max[u.id] * 0.55);
+  const autoKey = (hurt && keys.includes('fix'))
+    ? 'fix'
+    : keys.slice().sort((a, b) => TIER[CARDS[b].tier].rank - TIER[CARDS[a].tier].rank)[0];
   return new Promise((res) => {
-    const body = openSheet(kind === 'mini' ? 'HADIAH SERGAPAN ELIT · KARTU LANGKA' : 'HADIAH POS INTEL · PILIH KARTU', `<p>Berlaku sampai misi ini selesai. Makin langka, makin OP.</p>
+    const body = openSheet(kind === 'mini' ? 'HADIAH SERGAPAN ELIT · KARTU LANGKA' : 'HADIAH POS INTEL · PILIH KARTU', `<p>Berlaku sampai misi ini selesai. Makin langka, makin OP.${run.auto ? ' <b style="color:#45e3ff">AUTO pilih dalam 2 dtk.</b>' : ''}</p>
       <div class="card-pick">${keys.map((k) => { const C = CARDS[k], T = TIER[C.tier]; return `<button class="cpk r${T.rank}" data-buff="${k}" style="--c:${T.color}"><small>${T.label}</small><b>${C.name}</b><span>${C.desc}</span></button>`; }).join('')}</div>`);
     sheetLocked = true;
     $('#sheet-x').style.visibility = 'hidden';
     if (best >= TIER.LEGENDA.rank) { const t = TIER[CARD_TIERS.find((x) => TIER[x].rank === best)]; fx.rarity(best, t.color, `KARTU ${t.label}!`, null); }
-    let picked = false;
+    let picked = false, timer = 0;
+    const choose = (k) => {
+      if (picked || bt !== run) return;
+      picked = true;
+      clearTimeout(timer);
+      sfx.done();
+      sheetLocked = false;
+      $('#sheet-x').style.visibility = '';
+      sheetClose = null;
+      closeSheet();
+      if (CARDS[k].instant) for (const u of liveUnits(run)) run.hp[u.id] = Math.min(run.max[u.id], run.hp[u.id] + Math.round(run.max[u.id] * 0.4));
+      else run.cards.push(k);
+      res(k);
+    };
     body.querySelectorAll('[data-buff]').forEach((x) => {
-      x.onclick = (ev) => {
-        ev.stopPropagation();
-        if (picked) return;
-        picked = true;
-        sfx.done();
-        sheetLocked = false;
-        $('#sheet-x').style.visibility = '';
-        sheetClose = null;
-        closeSheet();
-        const k = x.dataset.buff;
-        if (CARDS[k].instant) for (const u of liveUnits(run)) run.hp[u.id] = Math.min(run.max[u.id], run.hp[u.id] + Math.round(run.max[u.id] * 0.4));
-        else run.cards.push(k);
-        res(k);
-      };
+      x.onclick = (ev) => { ev.stopPropagation(); choose(x.dataset.buff); };
     });
+    if (run.auto) timer = setTimeout(() => { toast(`AUTO PILIH: ${CARDS[autoKey].name}`); choose(autoKey); }, 1800);
   });
 }
 
-$('#bt-auto').addEventListener('click', () => {
-  if (!bt) return;
-  sfx.click();
-  bt.auto = !bt.auto;
-  state.auto = bt.auto;
-  if (bt.b) bt.b.manual = !bt.auto;
-  save();
-  renderBattle();
-});
-$('#bt-speed').addEventListener('click', () => {
-  if (!bt) return;
-  sfx.click();
-  bt.speed = bt.speed === 1 ? 2 : bt.speed === 2 ? 3 : 1;
-  state.btSpeed = bt.speed;
-  save();
-  bt.view?.setSpeed(bt.speed);
-  renderBattle();
-});
 // ---------------------------------------------------------------- damage meter + MVP (v2.0)
-function renderDps(run, allies) {
-  const now = performance.now();
-  if (now - (run.dpsT || 0) < 400) return;
-  run.dpsT = now;
-  const b = run.b, rows = allies.map((a) => ({ a, d: b.dealt[a.id] || 0 })).sort((x, y) => y.d - x.d);
-  const top = Math.max(1, rows[0]?.d || 0), sec = Math.max(1, b.t);
-  // v2.1: a small DMG chip; tap it to open the full meter
-  $('#bt-dps').innerHTML = `<small class="dps-tg">DMG <b>${fmtBig(b.dealtAll)}</b></small>${rows.map(({ a, d }, i) => `<div class="dps ${a.alive ? '' : 'dead'}" style="--c:${ROLES[a.role].col}"><span>${i === 0 && d ? '★ ' : ''}${a.name}</span><b>${fmtBig(d)}</b><i style="width:${(d / top) * 100}%"></i></div>`).join('')}<small class="dps-s">${fmtBig(b.dealtAll / sec)}/DTK</small>`;
-}
-$('#bt-dps').addEventListener('click', (e) => { e.currentTarget.classList.toggle('open'); sfx.click(); });
 function mvpHtml(run) {
   const rows = run.units.map((u) => ({ u, d: Math.round(run.dealt?.[u.id] || 0) })).sort((x, y) => y.d - x.d);
   const all = rows.reduce((a, r) => a + r.d, 0);
@@ -3365,15 +3235,16 @@ async function startBoss() {
   const run = {
     m, boss: true, units, route: [], step: 0, choosing: false, atGoal: false,
     max, hp: { ...max }, dead: new Set(), od: 0, lost: 0, loot: { coin: 0, drop: 0 }, cards: [],
-    auto: state.auto, tactic: TACTICS[state.tactic] ? state.tactic : 'serbu', cp: 2, aiming: null, speed: state.btSpeed || 1, target: null, resolve: null, pick: null, b: null, view: null,
+    auto: state.auto, speed: state.btSpeed || 1, target: null, resolve: null, pick: null, b: null,
   };
   go('tempur');
   bt = run;
-  $('#bt-kicker').textContent = 'WORLD BOSS · RAID';
-  $('#bt-name').textContent = BOSS.name;
   ld.hidden = true;
   const pool = C ? { max: C.max, hp: Math.max(1, C.max - C.dmg) } : { max: 20000000, hp: 20000000 };
-  const b = await fight(run, { foes: m.foes, enemy: m.enemy, raid: { ...pool, name: BOSS.name } });
+  run.act = 1;
+  await frontMarch(run, ACTS, 'WORLD BOSS');
+  if (bt !== run) return;
+  const b = await frontFight(run, { foes: m.foes, enemy: m.enemy, raid: { ...pool, name: BOSS.name } }, 'WORLD BOSS');
   if (bt !== run) return;
   finishBoss(run, b);
 }
@@ -3432,14 +3303,12 @@ function quitSheet() {
   body.querySelector('[data-stay]').onclick = () => { sfx.click(); closeSheet(); };
   body.querySelector('[data-flee]').onclick = () => { sfx.lose(); go('misi'); };
 }
-$('#bt-quit').addEventListener('click', quitSheet);
 
 function endBattleScreen() {
   if (!bt) return;
   const run = bt;
   bt = null;
-  run.view?.destroy();
-  run.go?.();
+  run.fv?.destroy();
   run.endFight?.(run.b);
   run.pick?.();
 }
@@ -4074,7 +3943,7 @@ function renderMenu() {
   $('#m-sound').textContent = `SUARA: ${state.sound ? 'NYALA' : 'MATI'}`;
   $('#m-music').textContent = `MUSIK: ${state.music ? 'NYALA' : 'MATI'}`;
   $('#m-fast').textContent = `SKIP ANIMASI SPIN: ${state.fast ? 'NYALA' : 'MATI'}`;
-  $('#m-pop').textContent = `TEKS DAMAGE DI PERANG: ${state.noPop ? 'MATI (HP RINGAN)' : 'NYALA'}`;
+  $('#m-hemat').textContent = `MODE HEMAT (HP KENTANG): ${hematMode() === 'auto' ? `OTOMATIS · ${hemat() ? 'LAGI NYALA' : 'LAGI MATI'}` : hematMode() === 'on' ? 'NYALA' : 'MATI'}`;
   $('#m-odds').innerHTML = TIERS.map((t) => {
     const T = TIER[t.key];
     return `<tr><td><span class="tier-chip" style="--tier-bg:${t.color};--tier-ink:#0b1016">${t.label}</span></td><td>${T.count} part</td><td>${pct(t.pct / 100)} total</td><td>${pct(T.weight / 100)} / part</td></tr>`;
@@ -4084,7 +3953,9 @@ function renderMenu() {
 $('#m-sound').addEventListener('click', () => { state.sound = !state.sound; save(); sfx.click(); renderMenu(); });
 $('#m-music').addEventListener('click', () => { state.music = !state.music; save(); sfx.click(); syncMusic(); renderMenu(); });
 $('#m-fast').addEventListener('click', () => { state.fast = !state.fast; save(); sfx.click(); renderMenu(); });
-$('#m-pop').addEventListener('click', () => { state.noPop = !state.noPop; setPopText(!state.noPop); save(); sfx.click(); renderMenu(); });
+// v2.12 MODE HEMAT: OTOMATIS -> NYALA -> MATI
+$('#m-hemat').addEventListener('click', () => { setHematMode({ auto: 'on', on: 'off', off: 'auto' }[hematMode()]); sfx.click(); renderMenu(); });
+onHemat((on) => { if (on && hematMode() === 'auto') toast('HP KERASA BERAT · MODE HEMAT NYALA (ATUR DI MENU)'); });
 // v2.8 REDEEM CODE: the code is checked on the server (supabase/redeem.sql), once per account
 $('#m-redeem').addEventListener('click', () => {
   sfx.click();
@@ -4226,21 +4097,19 @@ function dialog(lines, done) {
 const vis = (el) => { if (!el || el.disabled) return false; const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && !el.closest('[hidden]'); };
 const sheetOpen = () => !$('#sheet').hidden;
 const GUIDE = [
-  { k: '1/6 · RAKIT', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet .lk-opt'), text: 'Pilih <b>RAKIT BIASA</b>. Mesin pertama <b>GRATIS</b>.' },
-  { k: '1/6 · RAKIT', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet [data-ok]'), text: 'Nama udah ada. Tap tombol ini buat mulai ngerakit!' },
-  { k: '1/6 · KASIH NAMA', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet .name-in'), text: 'Ketik nama mesinmu di sini, atau tap <b>ACAK NAMA</b>.' },
-  { k: '2/6 · PUTAR RODA', when: () => screen === 'gacha' && !state.units.length && !sheetOpen(), el: () => $('#g-spin'), text: `Tap terus tombol ini. Tiap roda = <b>1 part</b>, ${WHEELS.length} roda = mesin jadi. Warna makin langka = makin sakti!` },
-  { k: '1/6 · RAKIT', when: () => !state.units.length && !state.draft && !sheetOpen(), el: () => $('.dock .dock-main'), text: 'Tap <b>RAKIT</b> buat bikin mesin tempur pertamamu.' },
-  { k: '1/6 · RAKIT', when: () => !state.units.length && state.draft && screen !== 'gacha' && !sheetOpen(), el: () => $('.dock .dock-main'), text: 'Rakitanmu belum selesai. Tap <b>RAKIT</b> buat lanjut muter roda.' },
-  { k: '3/6 · OPERASI', when: () => state.units.length && !['misi', 'tempur', 'gacha'].includes(screen) && !sheetOpen(), el: () => $('.dock [data-go="misi"]'), text: 'Mesin jadi! Tap <b>OPERASI</b> buat kirim mesinmu ke misi.' },
-  { k: '3/6 · PILIH MISI', when: () => screen === 'misi' && !sheetOpen(), el: () => $$('.mi-row').find((b) => !b.disabled), text: 'Pilih <b>misi pertama</b>. Menang misi = dapet koin, diamond dan part.' },
-  { k: '3/6 · MULAI', when: () => sheetOpen(), el: () => $('#sheet [data-start]'), text: 'Tap <b>MULAI MISI</b>. Misi makan energi ⚡ yang ngisi sendiri tiap waktu.' },
+  { k: '1/5 · RAKIT', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet .lk-opt'), text: 'Pilih <b>RAKIT BIASA</b>. Mesin pertama <b>GRATIS</b>.' },
+  { k: '1/5 · RAKIT', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet [data-ok]'), text: 'Nama udah ada. Tap tombol ini buat mulai ngerakit!' },
+  { k: '1/5 · KASIH NAMA', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet .name-in'), text: 'Ketik nama mesinmu di sini, atau tap <b>ACAK NAMA</b>.' },
+  { k: '2/5 · PUTAR RODA', when: () => screen === 'gacha' && !state.units.length && !sheetOpen(), el: () => $('#g-spin'), text: `Tap terus tombol ini. Tiap roda = <b>1 part</b>, ${WHEELS.length} roda = mesin jadi. Warna makin langka = makin sakti!` },
+  { k: '1/5 · RAKIT', when: () => !state.units.length && !state.draft && !sheetOpen(), el: () => $('.dock .dock-main'), text: 'Tap <b>RAKIT</b> buat bikin mesin tempur pertamamu.' },
+  { k: '1/5 · RAKIT', when: () => !state.units.length && state.draft && screen !== 'gacha' && !sheetOpen(), el: () => $('.dock .dock-main'), text: 'Rakitanmu belum selesai. Tap <b>RAKIT</b> buat lanjut muter roda.' },
+  { k: '3/5 · OPERASI', when: () => state.units.length && !['misi', 'tempur', 'gacha'].includes(screen) && !sheetOpen(), el: () => $('.dock [data-go="misi"]'), text: 'Mesin jadi! Tap <b>OPERASI</b> buat kirim mesinmu ke misi.' },
+  { k: '3/5 · PILIH MISI', when: () => screen === 'misi' && !sheetOpen(), el: () => $$('.mi-row').find((b) => !b.disabled), text: 'Pilih <b>misi pertama</b>. Menang misi = dapet koin, diamond dan part.' },
+  { k: '3/5 · MULAI', when: () => sheetOpen(), el: () => $('#sheet [data-start]'), text: 'Tap <b>MULAI MISI</b>. Misi makan energi ⚡ yang ngisi sendiri tiap waktu.' },
   { k: 'HADIAH', when: () => sheetOpen() && screen === 'tempur', el: () => $('#sheet [data-rw-spin]'), text: 'MENANG! Tiap <b>bintang</b> = 1 putaran <b>RODA HADIAH</b>. Tap buat muter.' },
   { k: 'HADIAH', when: () => sheetOpen() && screen === 'tempur', el: () => $('#sheet [data-back]'), text: 'Hadiah udah masuk. Tap <b>KE MISI</b> buat lanjut.' },
-  { k: '4/6 · CARA TEMPUR', when: () => sheetOpen() && screen === 'tempur', el: () => $('#sheet [data-ok]'), text: 'Baca bentar cara tempurnya, terus tap <b>SIAP</b>.' },
-  { k: '4/6 · PILIH JALUR', when: () => screen === 'tempur', el: () => $('#bt-fork .fk-pk'), text: 'Tiap babak pilih <b>jalur</b>. Liat hadiah dan kekuatan musuhnya, terus tap salah satu.' },
-  { k: '5/6 · ATUR POSISI', when: () => screen === 'tempur', el: () => $('#bp-go'), text: 'Geser mesin di petak biru kalau mau (tank di depan). Terus tap <b>MULAI TEMPUR</b>.' },
-  { k: '6/6 · TEMPUR', when: () => screen === 'tempur' && bt?.b && !bt.b.over && (bt.b.t || 0) < 8, el: () => $('#bt-units > *'), text: 'Mesin nyerang sendiri. Tap <b>kartu mesin</b> pas skill SIAP biar lebih sakit, tekan <b>OVERDRIVE</b> pas penuh!' },
+  { k: '4/5 · PILIH JALUR', when: () => screen === 'tempur', el: () => $('#bt-fork .fk-pk'), text: 'Tiap babak pilih <b>jalur</b>. Liat hadiah dan kekuatan musuhnya, terus tap salah satu.' },
+  { k: '5/5 · TEMPUR', when: () => screen === 'tempur' && bt?.b && !bt.b.over && (bt.b.t || 0) < 8, el: () => $('.gd-units > *'), text: 'Mesin nembak sendiri. <b>Seret mesin</b> atas/bawah buat ngindar <b>zona merah</b>, tap tombol <b>skill</b>, tekan <b>OD</b> pas penuh.' },
 ];
 let guideStep = null;
 function guideTick() {
@@ -4362,6 +4231,7 @@ function loginScreen() {
   const enter = () => {
     sfx.click();
     el.hidden = true;
+    hangar?.cover(false);
     syncMusic();
     if (!state.seen.intro) setTimeout(intro, 400);
     else setTimeout(checkPrizes, 600);
@@ -4388,5 +4258,6 @@ function loginScreen() {
   }
   body.querySelector('[data-lg-go]').onclick = enter;
   el.hidden = false;
+  hangar?.cover(true);
 }
 loginScreen();
