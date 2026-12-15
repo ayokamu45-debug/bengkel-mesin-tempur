@@ -60,13 +60,13 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
   // ---- sprites ----
   const img = (url) => { const i = new Image(); if (url) i.src = url; return i; };
   const ally = new Map(); // by unit id, kept for the whole mission
-  const allyImg = (a) => { if (!ally.has(a.uid)) ally.set(a.uid, img(portrait(a.by, { yaw: -0.95, pitch: 0.14, size: hemat() ? 160 : 224, hangar: true }))); return ally.get(a.uid); };
+  const allyImg = (a) => { if (!ally.has(a.uid)) ally.set(a.uid, img(portrait(a.by, { yaw: -0.95, pitch: 0.14, size: hemat() ? 192 : 288, hangar: true }))); return ally.get(a.uid); };
   const foeImg = new Map(); // by enemy id, cleared every fight
   const spriteOf = (x) => {
     if (!foeImg.has(x.id)) {
       const look = x.k === 'drone' ? 'heli' : x.k === 'gen' ? 'tank' : x.k;
       const by = foeBy(look, ch);
-      foeImg.set(x.id, img(by ? portrait(by, { yaw: 1.1, pitch: 0.12, size: x.boss ? 256 : hemat() ? 128 : 176 }) : ''));
+      foeImg.set(x.id, img(by ? portrait(by, { yaw: 1.1, pitch: 0.12, size: x.boss ? 360 : hemat() ? 160 : 224, foe: true }) : ''));
     }
     return foeImg.get(x.id);
   };
@@ -84,17 +84,22 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
   const glow = (x, y, r, c, a = 1) => { g.globalAlpha = a; g.drawImage(glowOf(c), x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
 
   // ---- layout ----
-  let W = 0, H = 0, px = 2, vig = null, fg = null;
+  let W = 0, H = 0, px = 1, vig = null, fg = null;
   const resize = () => {
-    px = hemat() ? 1.6 : Math.min(1.25, 2 / (devicePixelRatio || 1) + 0.25);
+    const dpr = Math.min(1.5, devicePixelRatio || 1);
+    const targetPx = hemat() ? 1.35 : 1 / dpr;
+    px = Math.max(targetPx, host.clientWidth / 1500);
     W = Math.max(80, Math.round(host.clientWidth / px)); H = Math.max(40, Math.round(host.clientHeight / px));
     cv.width = W; cv.height = H;
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-    // vignette, painted once
+    // atmospheric vignette + bottom HUD readability shade, painted once
     vig = document.createElement('canvas'); vig.width = W; vig.height = H;
-    const v = vig.getContext('2d'), gr = v.createRadialGradient(W / 2, H * 0.55, H * 0.35, W / 2, H * 0.55, W * 0.62);
-    gr.addColorStop(0, '#0000'); gr.addColorStop(1, '#000a');
+    const v = vig.getContext('2d'), gr = v.createRadialGradient(W / 2, H * 0.48, H * 0.34, W / 2, H * 0.5, W * 0.64);
+    gr.addColorStop(0, '#0000'); gr.addColorStop(1, '#00000088');
     v.fillStyle = gr; v.fillRect(0, 0, W, H);
+    const botFade = v.createLinearGradient(0, H * 0.78, 0, H);
+    botFade.addColorStop(0, '#0000'); botFade.addColorStop(1, '#04080ecc');
+    v.fillStyle = botFade; v.fillRect(0, H * 0.78, W, H * 0.22);
     // foreground debris strip (one tile, scrolled)
     fg = document.createElement('canvas'); fg.width = W; fg.height = Math.round(H * 0.12);
     const q = fg.getContext('2d'), fh = fg.height;
@@ -178,16 +183,24 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
   let roadOff = 0, fgOff = 0;
   const drawRoad = () => {
     const top = laneY(0) - H * 0.085, bot = laneY(2) + H * 0.05;
+    // soft atmospheric horizon glow just above the road
+    const hz = g.createLinearGradient(0, top - H * 0.14, 0, top + H * 0.04);
+    hz.addColorStop(0, '#00000000'); hz.addColorStop(0.7, (L.haze || L.acc) + '22'); hz.addColorStop(1, '#00000000');
+    g.fillStyle = hz; g.fillRect(0, top - H * 0.14, W, H * 0.18);
+    // tactical road surface shading
     const gr = g.createLinearGradient(0, top, 0, bot);
-    gr.addColorStop(0, '#00000000'); gr.addColorStop(0.15, '#0000002e'); gr.addColorStop(1, '#00000040');
+    gr.addColorStop(0, '#00000018'); gr.addColorStop(0.14, '#00000038'); gr.addColorStop(1, '#00000055');
     g.fillStyle = gr; g.fillRect(0, top, W, bot - top);
     if (phase === 'fight' || phase === 'setup') {
       // our zone (behind the barricades) cyan, the kill zone faintly red
       const cx = sx(COVER_X);
-      let z = g.createLinearGradient(0, 0, cx, 0); z.addColorStop(0, phase === 'setup' ? '#45e3ff0c' : '#45e3ff00'); z.addColorStop(1, phase === 'setup' ? '#45e3ff22' : '#45e3ff14');
+      let z = g.createLinearGradient(0, 0, cx, 0); z.addColorStop(0, phase === 'setup' ? '#45e3ff0c' : '#45e3ff04'); z.addColorStop(1, phase === 'setup' ? '#45e3ff26' : '#45e3ff18');
       g.fillStyle = z; g.fillRect(0, top, cx, bot - top);
-      z = g.createLinearGradient(cx, 0, W, 0); z.addColorStop(0, '#ff3a3a00'); z.addColorStop(1, '#ff3a3a14');
+      z = g.createLinearGradient(cx, 0, W, 0); z.addColorStop(0, '#ff3a3a00'); z.addColorStop(1, '#ff3a3a16');
       g.fillStyle = z; g.fillRect(cx, top, W - cx, bot - top);
+      // crisp tactical frontline divider along the barricade line
+      g.fillStyle = '#45e3ff44'; g.fillRect(cx - 1, top, 2, bot - top);
+      g.fillStyle = '#45e3ff18'; g.fillRect(cx - 5, top, 10, bot - top);
     }
     if (phase === 'setup') {
       // clean tactical lane bands + JALUR A/B/C labels + TANKER protection marker
@@ -230,20 +243,38 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
     g.globalAlpha = 1;
   };
   const drawCover = (c) => {
-    const k = laneK(c.lane), x = sx(c.x) + c.kick * 8, y = laneY(c.lane) + H * 0.01, w = H * 0.1 * k, h = H * 0.075 * k;
-    const r = c.hp / c.hpMax, drop = Math.max(0, coverIn) * H * 0.6;
-    if (r <= 0) { g.fillStyle = '#2a2622'; for (let i = 0; i < 4; i++) g.fillRect(x - w * 0.5 + i * w * 0.24, y - h * 0.18 - (i % 2) * 2, w * 0.22, h * 0.18); return; }
-    const rows = r > 0.66 ? 3 : r > 0.33 ? 2 : 1, bag = L.gnd[0] || '#6a6a52';
-    for (let row = 0; row < rows; row++) for (let i = 0; i < 3 - (row === 2 ? 1 : 0); i++) {
-      const bx = x - w * 0.5 + i * w * 0.34 + (row % 2) * w * 0.16, by = y - drop - (row + 1) * h * 0.32;
-      g.fillStyle = '#0b0b0b'; g.fillRect(bx, by + 1, w * 0.33, h * 0.32);
-      g.fillStyle = row % 2 ? '#7d7458' : '#8a8062'; g.fillRect(bx, by, w * 0.32, h * 0.29);
-      g.fillStyle = '#ffffff22'; g.fillRect(bx, by, w * 0.32, 1);
+    const k = laneK(c.lane), x = sx(c.x) + c.kick * 8, y = laneY(c.lane) + H * 0.012, w = H * 0.105 * k, h = H * 0.082 * k;
+    const r = c.hp / c.hpMax, drop = Math.max(0, coverIn) * H * 0.6, cy = y - drop;
+    // contact shadow
+    g.fillStyle = '#0006'; g.beginPath(); g.ellipse(x, y, w * 0.62, Math.max(2, h * 0.16), 0, 0, TAU); g.fill();
+    if (r <= 0) {
+      g.fillStyle = '#25282e';
+      for (let i = 0; i < 4; i++) g.fillRect(x - w * 0.48 + i * w * 0.24, y - h * 0.16 - (i % 2) * 2, w * 0.2, h * 0.16);
+      return;
     }
-    g.fillStyle = bag + '00';
-    // metal plate + hp
-    g.fillStyle = '#3c4650'; g.fillRect(x + w * 0.44, y - drop - h * 0.95, w * 0.1, h * 0.95);
-    g.fillStyle = '#45e3ff'; g.fillRect(x + w * 0.46, y - drop - h * 0.95 * r, w * 0.04, h * 0.95 * r);
+    // sandbag / concrete base
+    const rows = r > 0.66 ? 3 : r > 0.33 ? 2 : 1;
+    for (let row = 0; row < rows; row++) for (let i = 0; i < 3 - (row === 2 ? 1 : 0); i++) {
+      const bx = x - w * 0.52 + i * w * 0.32 + (row % 2) * w * 0.14, by = cy - (row + 1) * h * 0.28;
+      g.fillStyle = '#0c0f14'; g.fillRect(bx, by + 1, w * 0.31, h * 0.27);
+      g.fillStyle = row % 2 ? '#59636e' : '#6c7782'; g.fillRect(bx, by, w * 0.3, h * 0.24);
+      g.fillStyle = '#ffffff2a'; g.fillRect(bx, by, w * 0.3, 1.5);
+    }
+    // angled armored front shield plate with hazard stripe + energy core
+    const px0 = x + w * 0.28, pw = w * 0.26, ph = h * 0.98;
+    g.fillStyle = '#18212b';
+    g.beginPath(); g.moveTo(px0, cy); g.lineTo(px0 + pw * 0.25, cy - ph); g.lineTo(px0 + pw, cy - ph * 0.92); g.lineTo(px0 + pw, cy); g.closePath(); g.fill();
+    g.strokeStyle = '#6f879c'; g.lineWidth = 1.2; g.stroke(); g.lineWidth = 1;
+    // caution stripe near bottom
+    g.fillStyle = '#e2ad2b'; g.fillRect(px0 + pw * 0.25, cy - ph * 0.26, pw * 0.65, Math.max(2, ph * 0.1));
+    // energy core strip reflecting remaining HP
+    const col = r > 0.45 ? '#45e3ff' : r > 0.22 ? '#ffd34a' : '#ff5a5a';
+    const eh = Math.max(2, ph * 0.56 * r);
+    g.fillStyle = '#0b1118'; g.fillRect(px0 + pw * 0.58, cy - ph * 0.86, Math.max(2, pw * 0.22), ph * 0.56);
+    g.fillStyle = col; g.fillRect(px0 + pw * 0.58, cy - ph * 0.3 - eh, Math.max(2, pw * 0.22), eh);
+    g.globalCompositeOperation = 'lighter';
+    glow(px0 + pw * 0.7, cy - ph * 0.55, w * 0.28, col, 0.35 + 0.15 * Math.sin(clock * 5));
+    g.globalCompositeOperation = 'source-over';
   };
   // lane set-up: clean role pills above HP bar, drag arrow, and properly measured enemy previews
   const drawSetup = () => {
@@ -291,53 +322,85 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
   const drawUnit = (u) => {
     const [cx, fy, w, h] = boxOf(u);
     const ally_ = u.side === 'ally';
-    const bob = ally_ && u.mT > 0 ? -2 : u.air ? Math.sin(clock * 3 + (u.ph || u.x || 0)) * 2 : ally_ && scrolling ? -(Math.floor(clock * 4 + u.x / 7) % 2) * 2 : 0;
+    const breathe = Math.sin(clock * 2.6 + (u.ph || u.x || 0));
+    const bob = ally_ && u.mT > 0 ? -3 : u.air ? breathe * 2.6 : ally_ && scrolling ? -(Math.floor(clock * 4 + u.x / 7) % 2) * 2.4 : breathe * 0.7;
+    const gy = fy + (u.air ? H * (ally_ ? 0.055 : 0.1) : 0);
+    // grounded contact shadow (soft double ellipse)
+    g.fillStyle = '#0005'; g.beginPath(); g.ellipse(cx, gy, w * 0.36, Math.max(2, h * 0.055), 0, 0, TAU); g.fill();
+    g.fillStyle = '#0008'; g.beginPath(); g.ellipse(cx, gy, w * 0.24, Math.max(1.5, h * 0.032), 0, 0, TAU); g.fill();
+    // grade / boss / elite ground aura
     if (ally_ && u.grade) {
-      const c = GRADE_COL[u.grade] || '#45e3ff', pulse = 0.55 + 0.25 * Math.sin(clock * 2.4 + u.x), gy = fy + (u.air ? H * 0.055 : 0);
+      const c = GRADE_COL[u.grade] || '#45e3ff', pulse = 0.55 + 0.25 * Math.sin(clock * 2.4 + u.x);
       g.globalAlpha = pulse; g.globalCompositeOperation = 'lighter';
-      g.drawImage(glowOf(c), cx - w * 0.5, gy - h * 0.1, w, h * 0.2);
+      g.drawImage(glowOf(c), cx - w * 0.54, gy - h * 0.11, w * 1.08, h * 0.22);
       g.globalCompositeOperation = 'source-over';
-      g.strokeStyle = c; g.lineWidth = Math.max(1, H / 300);
+      g.strokeStyle = c; g.lineWidth = Math.max(1.2, H / 260);
       g.beginPath(); g.ellipse(cx, gy, w * 0.36, h * 0.06, 0, 0, TAU); g.stroke();
       g.globalAlpha = 1; g.lineWidth = 1;
+    } else if (u.boss) {
+      g.globalCompositeOperation = 'lighter';
+      glow(cx, gy - h * 0.04, w * 0.48, f.phase2 ? '#ff2a4a' : '#ff5a3a', 0.36 + 0.16 * Math.sin(clock * 4));
+      g.globalCompositeOperation = 'source-over';
     }
-    if (u.elite) { g.globalCompositeOperation = 'lighter'; glow(cx, fy - h * 0.3, w * 0.55, '#ffd34a', 0.35 + 0.15 * Math.sin(clock * 4)); g.globalCompositeOperation = 'source-over'; }
-    g.fillStyle = '#0007';
-    g.beginPath(); g.ellipse(cx, fy + (u.air ? H * (ally_ ? 0.055 : 0.1) : 0), w * 0.3, Math.max(1, h * 0.04), 0, 0, TAU); g.fill();
+    if (u.elite) { g.globalCompositeOperation = 'lighter'; glow(cx, fy - h * 0.32, w * 0.58, '#ffd34a', 0.38 + 0.16 * Math.sin(clock * 4)); g.globalCompositeOperation = 'source-over'; }
+    // thruster exhaust glow for flying / hover / lane-dashing units
+    if (u.air || (ally_ && (u.kelas === 'HOVERCRAFT' || u.mT > 0))) {
+      const tx = cx + (ally_ ? -w * 0.26 : w * 0.26), ty = fy - h * 0.34 + bob;
+      const tr = h * (u.mT > 0 ? 0.14 : 0.09) * (0.85 + 0.25 * Math.sin(clock * 22 + (u.x || 0)));
+      g.globalCompositeOperation = 'lighter';
+      glow(tx, ty, tr, ally_ ? '#45e3ff' : '#ff7a3a', 0.72);
+      g.globalCompositeOperation = 'source-over';
+    }
     const im = ally_ ? allyImg(u) : spriteOf(u);
-    const ix = Math.round(cx - w / 2), iy = Math.round(fy - h + h * 0.08 + bob);
+    const tilt = (u.kick > 0 ? (ally_ ? -0.09 : 0.09) * (u.kick / 0.15) : 0) + (ally_ && u.muzzle > 0 ? -0.04 : 0);
     if (im?.complete && im.naturalWidth) {
-      g.drawImage(im, ix, iy, Math.round(w), Math.round(h));
-      if (u.flash > 0) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, u.flash * 7); g.drawImage(im, ix, iy, Math.round(w), Math.round(h)); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+      g.save();
+      g.translate(cx, fy + h * 0.08 + bob);
+      if (tilt) g.rotate(tilt);
+      g.drawImage(im, -w / 2, -h, w, h);
+      if (u.flash > 0) {
+        g.globalCompositeOperation = 'lighter';
+        g.globalAlpha = Math.min(1, u.flash * 7);
+        g.drawImage(im, -w / 2, -h, w, h);
+      }
+      g.restore();
     } else { g.fillStyle = ally_ ? '#45e3ff' : '#ff5a5a'; g.fillRect(cx - w * 0.2, fy - h * 0.5, w * 0.4, h * 0.5); }
     const my = fy - h * 0.42 + bob;
     // muzzle flash
-    if (ally_ && u.muzzle > 0) { g.globalCompositeOperation = 'lighter'; glow(cx + w * 0.3, fy - h * 0.42, h * 0.12, PCOL[u.shot] || '#ffd34a'); g.globalCompositeOperation = 'source-over'; }
+    if (ally_ && u.muzzle > 0) {
+      g.globalCompositeOperation = 'lighter';
+      glow(cx + w * 0.32, my, h * 0.15, PCOL[u.shot] || '#ffd34a', 0.95);
+      glow(cx + w * 0.32, my, h * 0.06, '#ffffff', 0.9);
+      g.globalCompositeOperation = 'source-over';
+    }
     // states
     if (u.barrier > 0 || u.guard > 0) {
-      g.strokeStyle = u.guard > 0 ? '#ffd34acc' : '#45e3ffaa'; g.lineWidth = 1.5;
+      g.strokeStyle = u.guard > 0 ? '#ffd34acc' : '#45e3ffaa'; g.lineWidth = 1.6;
       g.beginPath();
       for (let i = 0; i <= 6; i++) { const a = (i / 6) * TAU + clock * 0.6, r = w * 0.4; g[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * r, my + Math.sin(a) * r * 0.95); }
       g.stroke(); g.lineWidth = 1;
-      g.fillStyle = u.guard > 0 ? '#ffd34a14' : '#45e3ff14'; g.fill();
+      g.fillStyle = u.guard > 0 ? '#ffd34a16' : '#45e3ff16'; g.fill();
     }
     if (ally_ && u.sh > 0) {
       // directional arm shield arc in front of the machine
-      g.strokeStyle = u.shFast ? '#6bf0ffcc' : '#9ad8ffbb'; g.lineWidth = 2;
+      g.strokeStyle = u.shFast ? '#6bf0ffdd' : '#9ad8ffcc'; g.lineWidth = 2.2;
       g.beginPath(); g.arc(cx + w * 0.08, my, w * 0.34, -0.9, 0.9); g.stroke(); g.lineWidth = 1;
     }
-    if (u.stun > 0) for (let i = 0; i < 3; i++) { const a = clock * 6 + (i * TAU) / 3; g.fillStyle = '#ffd34a'; g.fillRect(cx + Math.cos(a) * w * 0.18, fy - h * 0.82 + Math.sin(a) * 3, 2, 2); }
+    if (u.stun > 0) for (let i = 0; i < 3; i++) { const a = clock * 6 + (i * TAU) / 3; g.fillStyle = '#ffd34a'; g.fillRect(cx + Math.cos(a) * w * 0.18, fy - h * 0.82 + Math.sin(a) * 3, 2.5, 2.5); }
     if (!ally_ && f.shieldOn && u.k !== 'gen' && !u.boss) { g.strokeStyle = `rgba(69,227,255,${0.35 + 0.2 * Math.sin(clock * 5)})`; g.beginPath(); g.arc(cx, fy - h * 0.4, w * 0.42, 0, TAU); g.stroke(); }
     if (!ally_ && f.auraOn && u.k !== 'cmdr') { g.fillStyle = '#ff5a5a'; g.beginPath(); g.moveTo(cx + w * 0.26, fy - h * 0.9); g.lineTo(cx + w * 0.22, fy - h * 0.84); g.lineTo(cx + w * 0.3, fy - h * 0.84); g.fill(); }
     if (u.boss) return;
-    // hp bar (+ the damage type this enemy is weak to)
-    const bw = Math.max(12, w * 0.45), r = u.hp / u.hpMax, by = fy - h * 0.86;
-    g.fillStyle = '#000b'; g.fillRect(cx - bw / 2 - 1, by - 1, bw + 2, 4);
-    g.fillStyle = ally_ ? (r > 0.5 ? '#5bff9b' : r > 0.25 ? '#ff8a3a' : '#ff5a5a') : u.elite ? '#ffd34a' : '#ff5a5a';
-    g.fillRect(cx - bw / 2, by, bw * r, 2);
-    if (u.barrier > 0 || (ally_ && u.sh > 0)) { g.fillStyle = '#45e3ff'; g.fillRect(cx - bw / 2, by + 2, bw * Math.min(1, ((u.barrier || 0) + (u.sh || 0)) / u.hpMax), 1); }
+    // crisp beveled hp bar (+ armor weakness indicator)
+    const bw = Math.max(18, w * 0.48), bh = Math.max(3, Math.round(H * 0.0085)), r = Math.max(0, u.hp / u.hpMax), by = fy - h * 0.86;
+    g.fillStyle = '#060a0fdd'; g.fillRect(cx - bw / 2 - 1.5, by - 1.5, bw + 3, bh + 3.5);
+    g.strokeStyle = '#ffffff22'; g.lineWidth = 0.8; g.strokeRect(cx - bw / 2 - 1.5, by - 1.5, bw + 3, bh + 3.5); g.lineWidth = 1;
+    g.fillStyle = ally_ ? (r > 0.5 ? '#5bff9b' : r > 0.25 ? '#ff9f43' : '#ff5252') : u.elite ? '#ffd34a' : '#ff4d6a';
+    g.fillRect(cx - bw / 2, by, bw * r, bh);
+    g.fillStyle = '#ffffff44'; g.fillRect(cx - bw / 2, by, bw * r, Math.max(1, bh * 0.32));
+    if (u.barrier > 0 || (ally_ && u.sh > 0)) { g.fillStyle = '#45e3ff'; g.fillRect(cx - bw / 2, by + bh, bw * Math.min(1, ((u.barrier || 0) + (u.sh || 0)) / u.hpMax), 1.5); }
     if (!ally_) {
-      g.fillStyle = WEAK_COL(u.armor); g.fillRect(cx - bw / 2 - 5, by - 1, 3, 4);
+      g.fillStyle = '#060a0fdd'; g.fillRect(cx - bw / 2 - 7.5, by - 1.5, 5.5, bh + 3.5);
+      g.fillStyle = WEAK_COL(u.armor); g.fillRect(cx - bw / 2 - 6.5, by - 0.5, 3.5, bh + 1.5);
       if (u.elite) { g.fillStyle = '#ffd34a'; g.font = `900 ${Math.round(H * 0.032)}px monospace`; g.fillText('ELIT', cx - bw / 2, by - 3); }
       if (u.goal) {
         // mission target: blinking green brackets + label
