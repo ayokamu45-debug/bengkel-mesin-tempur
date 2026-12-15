@@ -45,7 +45,10 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
     <div class="gd-buffs"></div>
     <div class="gd-combo"><b></b><small>COMBO</small><i><s></s></i></div>
     <div class="gd-tip off"></div><div class="gd-ev"></div>
-    <div class="gd-setup" hidden><b>ATUR JALUR</b><span>SERET MESIN ATAS/BAWAH · <i>TANKER</i> NARIK TEMBAKAN JALURNYA & JALUR SEBELAH · <i>SNIPER</i> NGINCER MESIN PALING RINGKIH</span><button data-go>MULAI TEMPUR ▶</button></div>
+    <div class="gd-setup" hidden>
+      <div class="gd-setup-txt"><b>ATUR FORMASI</b><span>SERET MESIN ATAS/BAWAH ATAU TAP KARTU BAWAH · <i>TANKER</i> JAGA JALURNYA & SEBELAH</span></div>
+      <button data-fight>MULAI TEMPUR ▶</button>
+    </div>
     <div class="gd-bar"><div class="gd-units"></div>
       <button class="gd-od"><span><b>ULTI</b><small></small></span></button>
       <div class="gd-ctl"><button data-auto>AUTO</button><button data-spd></button><button data-quit>KABUR</button></div></div>`;
@@ -178,13 +181,40 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
     const gr = g.createLinearGradient(0, top, 0, bot);
     gr.addColorStop(0, '#00000000'); gr.addColorStop(0.15, '#0000002e'); gr.addColorStop(1, '#00000040');
     g.fillStyle = gr; g.fillRect(0, top, W, bot - top);
-    if (phase === 'fight') {
+    if (phase === 'fight' || phase === 'setup') {
       // our zone (behind the barricades) cyan, the kill zone faintly red
       const cx = sx(COVER_X);
-      let z = g.createLinearGradient(0, 0, cx, 0); z.addColorStop(0, '#45e3ff00'); z.addColorStop(1, '#45e3ff14');
+      let z = g.createLinearGradient(0, 0, cx, 0); z.addColorStop(0, phase === 'setup' ? '#45e3ff0c' : '#45e3ff00'); z.addColorStop(1, phase === 'setup' ? '#45e3ff22' : '#45e3ff14');
       g.fillStyle = z; g.fillRect(0, top, cx, bot - top);
-      z = g.createLinearGradient(cx, 0, W, 0); z.addColorStop(0, '#ff3a3a00'); z.addColorStop(1, '#ff3a3a12');
+      z = g.createLinearGradient(cx, 0, W, 0); z.addColorStop(0, '#ff3a3a00'); z.addColorStop(1, '#ff3a3a14');
       g.fillStyle = z; g.fillRect(cx, top, W - cx, bot - top);
+    }
+    if (phase === 'setup') {
+      // clean tactical lane bands + JALUR A/B/C labels + TANKER protection marker
+      const cx = sx(COVER_X);
+      const tanks = f.allies.filter((a) => a.alive && a.role === 'TANKER').map((a) => a.lane);
+      for (let l = 0; l < LANES; l++) {
+        const y0 = l === 0 ? top : (laneY(l - 1) + laneY(l)) / 2 + H * 0.012;
+        const y1 = l === LANES - 1 ? bot : (laneY(l) + laneY(l + 1)) / 2 + H * 0.012;
+        const covered = tanks.some((tl) => Math.abs(tl - l) <= 1);
+        g.fillStyle = drag && dragLane === l ? '#45e3ff30' : covered ? '#45e3ff12' : '#ffffff08';
+        g.fillRect(4, y0 + 1, cx - 8, y1 - y0 - 2);
+        g.strokeStyle = drag && dragLane === l ? '#45e3ffcc' : covered ? '#45e3ff55' : '#ffffff1c';
+        g.strokeRect(4.5, y0 + 1.5, cx - 9, y1 - y0 - 3);
+        const fs = Math.max(9, Math.round(H * 0.032));
+        g.font = `900 ${fs}px monospace`;
+        const lbl = `JALUR ${'ABC'[l]}`;
+        const lw = g.measureText(lbl).width + 8;
+        g.fillStyle = '#080c11cc'; g.fillRect(8, y0 + 4, lw, fs + 5);
+        g.fillStyle = drag && dragLane === l ? '#ffd34a' : '#45e3ff';
+        g.fillText(lbl, 12, y0 + fs + 6);
+        if (covered) {
+          const jlbl = 'JAGA';
+          const jw = g.measureText(jlbl).width + 6;
+          g.fillStyle = '#103444dd'; g.fillRect(10 + lw, y0 + 4, jw, fs + 5);
+          g.fillStyle = '#9ff0ff'; g.fillText(jlbl, 13 + lw, y0 + fs + 6);
+        }
+      }
     }
     // lane dividers: dashed, scrolling with the road
     g.fillStyle = (L.gnd[2] || '#e2ad2b') + '55';
@@ -195,7 +225,7 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
     }
     g.fillStyle = '#ffffff18';
     g.fillRect(0, top + H * 0.012, W, 1); g.fillRect(0, bot - 1, W, 1);
-    if (drag) { g.fillStyle = '#45e3ff22'; const y = laneY(dragLane); g.fillRect(0, y - H * 0.07, W, H * 0.09); }
+    if (drag && phase !== 'setup') { g.fillStyle = '#45e3ff22'; const y = laneY(dragLane); g.fillRect(0, y - H * 0.07, W, H * 0.09); }
     for (const s of scorch) { g.globalAlpha = s.a; g.fillStyle = '#0a0806'; g.beginPath(); g.ellipse(s.x, s.y, s.r, s.r * 0.3, 0, 0, TAU); g.fill(); }
     g.globalAlpha = 1;
   };
@@ -215,16 +245,46 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
     g.fillStyle = '#3c4650'; g.fillRect(x + w * 0.44, y - drop - h * 0.95, w * 0.1, h * 0.95);
     g.fillStyle = '#45e3ff'; g.fillRect(x + w * 0.46, y - drop - h * 0.95 * r, w * 0.04, h * 0.95 * r);
   };
-  // lane set-up: each machine's role over its head, enemy count per lane at the right edge
+  // lane set-up: clean role pills above HP bar, drag arrow, and properly measured enemy previews
   const drawSetup = () => {
-    g.font = `900 ${Math.round(H * 0.036)}px monospace`; g.textAlign = 'center';
-    for (const a of f.allies) if (a.alive && a.role) { const [cx, fy, , h] = boxOf(a); g.fillStyle = '#000a'; const s = a.role, tw = g.measureText(s).width + 8; const ly = fy - h * 0.86 - H * 0.02; g.fillRect(cx - tw / 2, ly - H * 0.036, tw, H * 0.045); g.fillStyle = ROLES[a.role]?.col || '#fff'; g.fillText(s, cx, ly); }
+    const fs = Math.max(9, Math.round(H * 0.032)), padH = fs + 6;
+    g.font = `900 ${fs}px monospace`;
+    g.textAlign = 'center';
+    for (const a of f.allies) {
+      if (!a.alive || !a.role) continue;
+      const [cx, fy, , h] = boxOf(a);
+      const col = ROLES[a.role]?.col || '#fff', s = a.role;
+      const tw = g.measureText(s).width + 10;
+      const by = fy - h * 0.86;
+      const topY = Math.max(H * 0.14, by - padH - 4);
+      g.fillStyle = '#080c11dd'; g.fillRect(cx - tw / 2, topY, tw, padH);
+      g.fillStyle = col; g.fillRect(cx - tw / 2, topY, 2.5, padH);
+      g.fillText(s, cx + 1, topY + fs + 2);
+    }
+    if (drag && dragLane !== drag.a.lane) {
+      const [cx, fy, , h] = boxOf(drag.a);
+      const ty = laneY(dragLane) - H * 0.04;
+      g.strokeStyle = '#ffd34a'; g.lineWidth = 2; g.setLineDash([4, 3]);
+      g.beginPath(); g.moveTo(cx, fy - h * 0.35); g.lineTo(cx, ty); g.stroke();
+      g.setLineDash([]); g.lineWidth = 1;
+      g.fillStyle = '#ffd34a'; g.beginPath(); g.arc(cx, ty, 4, 0, TAU); g.fill();
+    }
     for (let l = 0; l < LANES; l++) {
-      const n = f.foes.filter((x) => x.alive && !x.boss && laneOf(x) === l).length;
-      if (!n) continue;
-      const y = laneY(l) - H * 0.03, x = W - 8;
-      g.textAlign = 'right'; g.fillStyle = '#000a'; g.fillRect(x - H * 0.2, y - H * 0.04, H * 0.2 + 4, H * 0.055);
-      g.fillStyle = '#ff5a5a'; g.fillText(`◀ ${n} MUSUH`, x, y);
+      const foes = f.foes.filter((x) => x.alive && !x.boss && laneOf(x) === l);
+      if (!foes.length) continue;
+      const txt = `◀ ${foes.length} MUSUH`;
+      const armors = [...new Set(foes.map((x) => x.armor).filter(Boolean))];
+      const dotsW = armors.length ? armors.length * 8 + 4 : 0;
+      const tw = g.measureText(txt).width + 14 + dotsW;
+      const y = laneY(l) - H * 0.03, rx = W - 8, topY = y - padH + 4;
+      g.fillStyle = '#0b1016dd'; g.fillRect(rx - tw, topY, tw, padH + 2);
+      g.fillStyle = '#ff5a5a'; g.fillRect(rx - 2, topY, 2, padH + 2);
+      armors.forEach((ar, i) => {
+        g.fillStyle = WEAK_COL(ar);
+        g.fillRect(rx - tw + 6 + i * 8, topY + (padH - 4) / 2, 5, 6);
+      });
+      g.textAlign = 'right'; g.fillStyle = '#ff7a7a';
+      g.fillText(txt, rx - 7, y);
     }
     g.textAlign = 'left';
   };
@@ -574,7 +634,7 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
     if (fight) drawDrops();
     // units + barricades, far lanes first, the boss behind everything
     const list = [...f.foes.filter((x) => x.alive && x.x < 112).map((u) => [u.boss ? -9 : u.y + (u.air ? 0.2 : 0), u]), ...f.allies.filter((a) => a.alive).map((a) => [a.y, a])];
-    if (fight) for (const c of f.cover) list.push([c.lane + 0.3, c]);
+    if (fight || phase === 'setup') for (const c of f.cover) list.push([c.lane + 0.3, c]);
     list.sort((p, q) => p[0] - q[0]);
     for (const [, u] of list) u.side ? drawUnit(u) : drawCover(u);
     if (fight) drawDrones();
@@ -724,7 +784,15 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
   cv.addEventListener('pointercancel', up);
   root.addEventListener('click', (e) => {
     const sk = e.target.closest('[data-sk]');
-    if (phase === 'setup' && e.target.closest('[data-go]')) { sfx.click?.(); goFight(); return; }
+    if (phase === 'setup' && e.target.closest('[data-fight]')) { e.stopPropagation(); sfx.click?.(); goFight(); return; }
+    if (phase === 'setup') {
+      const uc = e.target.closest('.gd-u');
+      if (uc && f) {
+        const a = f.allies.find((x) => x.id === uc.dataset.u);
+        if (a && moveTo(f, a, (a.lane + 1) % LANES)) { sfx.dash?.(); hud(); }
+        return;
+      }
+    }
     if (!f || phase !== 'fight') { if (e.target.closest('[data-quit]')) onQuit?.(); else if (e.target.closest('[data-spd]')) { speed = speed >= 2 ? 1 : 2; onSpeed?.(speed); hud(); } else if (e.target.closest('[data-auto]') && f) { f.auto = !f.auto; onAuto?.(f.auto); hud(); } return; }
     if (sk) { const [id, i] = sk.dataset.sk.split(':'); if (useSkill(f, f.allies.find((a) => a.id === id), +i)) hud(); return; }
     if (e.target.closest('.gd-od')) { if (useOd(f)) hud(); return; }
@@ -801,14 +869,14 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
     },
     // fight right where the squad stands; resolves through o.onEnd(f) when it is over
     fight(nf, o = {}) {
-      f = nf; act = o.act ?? act; title = o.title ?? title; ended = false; onEnd = o.onEnd; acc = 0; coverIn = 1;
+      f = nf; act = o.act ?? act; title = o.title ?? title; ended = false; onEnd = o.onEnd; acc = 0; coverIn = o.setup ? 0 : 1;
       foeImg.clear(); cards();
       goFight = () => {
-        $('.gd-setup').hidden = true; phase = 'fight'; hud();
+        $('.gd-setup').hidden = true; root.classList.remove('in-setup'); phase = 'fight'; hud();
         if (f.goal) setTimeout(() => !dead && f === nf && banner(GOAL_START[f.goal], 'warn'), 600);
         if (o.tip) showTip('SERET MESIN ATAS/BAWAH BUAT NGINDAR <b>ZONA MERAH</b> & PELURU · TAP <b>MUSUH</b> BUAT FOKUS TEMBAK · TAP <b>ITEM</b> YANG JATUH' + (f.queue.some((w) => w.foes.includes('boss')) || f.boss ? ' · TAP <b>PART BOSS</b> BUAT DIHANCURIN' : ''));
       };
-      if (o.setup) { phase = 'setup'; place = 'ATUR JALUR'; $('.gd-setup').hidden = false; hud(); } else goFight();
+      if (o.setup) { phase = 'setup'; place = 'ATUR FORMASI'; $('.gd-setup').hidden = false; root.classList.add('in-setup'); hud(); } else goFight();
     },
     setSpeed(s) { speed = s; },
     destroy() { dead = true; cancelAnimationFrame(raf); ro.disconnect(); clearTimeout(tipT); document.removeEventListener('visibilitychange', vis); root.remove(); host.classList.remove('wide', 'stop'); marchEnd?.(); },

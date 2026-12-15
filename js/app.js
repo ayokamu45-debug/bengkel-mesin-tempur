@@ -366,7 +366,7 @@ function go(name, arg) {
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-go]');
-  if (!b) return;
+  if (!b || !b.dataset.go) return;
   sfx.click();
   go(b.dataset.go);
 });

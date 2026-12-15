@@ -209,16 +209,15 @@ function roleDmg(f, a, x, o) {
 function airImmune(f, a) {
   if (a.flyTxtT <= 0) { a.flyTxtT = 1.2; f.fx.push({ k: 'txt', x: a.x, y: a.y, h: 0.44, s: 'TERBANG!', c: '#45e3ff', ttl: 0.8 }); }
 }
-// v2.15 formation: an echelon, far lane furthest forward so the sprites don't stack on each
-// other; a second machine in the same lane stands behind the first. Recomputed every step,
-// so the line closes up when a machine dies or is dragged to another lane.
-const LANE_X = [32, 26, 20];
+// v2.16 formation: gentle echelon behind barricades; dynamic spacing keeps up to 5 machines
+// cleanly inside the left edge of the road. Recomputed every step as lanes change.
+const LANE_X = [31, 28, 25];
 function formX(f) {
   const out = new Map();
   for (let l = 0; l < LANES; l++) {
     // a TANKER always takes the front spot of its lane
     const inL = liveA(f).filter((a) => a.lane === l).sort((p, q) => (q.role === 'TANKER') - (p.role === 'TANKER'));
-    const sp = inL.length > 2 ? 8 : 12;
+    const sp = inL.length <= 1 ? 0 : Math.min(10, (LANE_X[l] - 8) / (inL.length - 1));
     inL.forEach((a, r) => out.set(a, LANE_X[l] - r * sp));
   }
   return out;
