@@ -10,7 +10,8 @@ self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
   const { request: q } = e, page = q.mode === 'navigate' && q.destination === 'document';
   if (q.method !== 'GET' || !wanted(q.url)) return;
-  e.respondWith(fetch(q).then((res) => {
+  // the page is always asked for anew: the browser may otherwise show the previous version for 10 minutes
+  e.respondWith((page ? fetch(q.url, { cache: 'no-cache', redirect: 'manual' }) : fetch(q)).then((res) => {
     if (!page) e.waitUntil(store(q.url, res.clone()).catch(() => {})); // a full disk must not break the game
     return res;
   }, async (err) => { const hit = await caches.match(page ? PAGE : q.url, { ignoreVary: true }); if (hit) return hit; throw err; }));

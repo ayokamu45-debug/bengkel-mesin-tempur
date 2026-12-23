@@ -3916,6 +3916,13 @@ async function claimArena() {
   for (const [g, n] of Object.entries(p.tickets)) state.tickets = { ...state.tickets, [g]: (state.tickets?.[g] || 0) + n };
   save(); renderTop(); return p;
 }
+// the server is newer than this copy of the game: fetch the new page past the browser's own cache and start it, at most once a minute
+async function newGame(e) {
+  if (e.code !== 'VERSI' || Date.now() - Number(sessionStorage.getItem('bmt.newgame')) < 60000) throw e;
+  sessionStorage.setItem('bmt.newgame', Date.now()); toast('ADA VERSI BARU, MUAT ULANG...'); save();
+  await fetch(location.pathname, { cache: 'reload' }).catch(() => {});
+  location.reload(); throw e;
+}
 async function openArena(tab = null) {
   if (arenaFr || !needOnline()) return;
   const from = screen;
@@ -3928,7 +3935,7 @@ async function openArena(tab = null) {
     units: () => state.units.map((u) => structuredClone(arenaTeam(u))), team: () => state.tn?.team || [], keepTeam: (ids) => { state.tn = { ...state.tn, team: ids }; save(); },
     id: myId, name: () => cachedProfile()?.name || 'KAMU', avatar: myAvatar, power: squadPower, tab: () => tab,
     sound: () => state.sound, musicOn: () => state.music, fighting: (on) => { arenaFight = on; syncMusic(); },
-    rpc: arenaRpc, edge: arenaCall, flair: syncFlair, keepFlair, claim: claimArena,
+    rpc: arenaRpc, edge: (b) => arenaCall(b).catch(newGame), flair: syncFlair, keepFlair, claim: claimArena,
     season: (s) => { state.tn = { ...state.tn, ends: Date.now() + s.left_s * 1000 }; save(); },
     // the server tells the total ever won; what was already paid is in the same save as the coins
     take: async () => {
