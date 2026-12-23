@@ -6,7 +6,7 @@
 // Rarer parts get glowing trim in their tier colour; v1.0 adds a material finish per rarity,
 // glowing seams, and spark auras / energy shards on LEGENDA and above (see RARITY FINISH).
 import * as THREE from '../vendor/three.module.js';
-import { TIER, armFits, isMeleeKind } from './data.js';
+import { TIER, armFits, isMeleeKind } from './data.js?v=10';
 import { buildRemMecha, REM_CLASSES } from './mecha3d_rem.js';
 
 // Remotion part designs (mecha3d_rem.js) replace the procedural look for every class that has them.

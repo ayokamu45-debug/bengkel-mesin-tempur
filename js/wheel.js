@@ -1,5 +1,5 @@
 // Pixel gacha wheel. Slice size follows drop chance (with a minimum width); items arrive rarest → commonest.
-import { TIER, sliceWeight } from './data.js';
+import { TIER, sliceWeight } from './data.js?v=10';
 import { drawText, measure } from './pixfont.js';
 
 const TAU = Math.PI * 2;
@@ -94,32 +94,55 @@ export function createWheel(canvas, { onTick } = {}) {
     const c = size / 2;
     ctx.clearRect(0, 0, size, size);
     ctx.imageSmoothingEnabled = false;
-    // rim
-    ctx.fillStyle = '#0b1016';
-    ctx.beginPath(); ctx.arc(c, c, R + 5, 0, TAU); ctx.fill();
-    ctx.fillStyle = '#2b3a48';
-    ctx.beginPath(); ctx.arc(c, c, R + 3, 0, TAU); ctx.fill();
-    // rotated art
+    // Heavy industrial pixel-beveled armored wheel bezel!
+    ctx.fillStyle = '#070a10';
+    ctx.beginPath(); ctx.arc(c, c, R + 6, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#243344';
+    ctx.beginPath(); ctx.arc(c, c, R + 4, 0, TAU); ctx.fill();
+    ctx.strokeStyle = '#5c7691'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(c, c, R + 3.5, -Math.PI * 0.85, Math.PI * 0.15); ctx.stroke();
+    ctx.strokeStyle = '#0f1722'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(c, c, R + 1, 0, TAU); ctx.stroke();
+
+    // Rotated slice art
     ctx.save();
     ctx.translate(c, c);
     ctx.rotate(rotation);
     ctx.drawImage(art, -c, -c);
     ctx.restore();
-    // bolts on the rim
-    ctx.fillStyle = '#5a6f82';
+
+    // 24 industrial rim bolts + 8 illuminated golden tactical rivet clasps!
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * TAU;
-      ctx.fillRect(Math.round(c + Math.cos(a) * (R + 2)) - 1, Math.round(c + Math.sin(a) * (R + 2)) - 1, 2, 2);
+      const bx = Math.round(c + Math.cos(a) * (R + 2.5));
+      const by = Math.round(c + Math.sin(a) * (R + 2.5));
+      if (i % 3 === 0) {
+        ctx.fillStyle = '#070a10'; ctx.fillRect(bx - 2, by - 2, 5, 5);
+        ctx.fillStyle = '#ffb703'; ctx.fillRect(bx - 1, by - 1, 3, 3);
+        ctx.fillStyle = '#fff5cc'; ctx.fillRect(bx - 1, by - 1, 1, 1);
+      } else {
+        ctx.fillStyle = '#6f879e'; ctx.fillRect(bx - 1, by - 1, 2, 2);
+      }
     }
-    // hub
-    const hub = R * 0.3;
-    ctx.fillStyle = '#0b1016';
+
+    // Armored Mechanical Center Hub with cyan energy ring & corner screws
+    const hub = R * 0.31;
+    ctx.fillStyle = '#070a10';
+    ctx.beginPath(); ctx.arc(c, c, hub + 2, 0, TAU); ctx.fill();
+    ctx.fillStyle = '#182433';
     ctx.beginPath(); ctx.arc(c, c, hub, 0, TAU); ctx.fill();
-    ctx.strokeStyle = '#2b3a48'; ctx.lineWidth = 3;
+    ctx.strokeStyle = '#45e3ff'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(c, c, hub - 2, 0, TAU); ctx.stroke();
+    ctx.fillStyle = '#0b111a';
+    ctx.beginPath(); ctx.arc(c, c, hub - 5, 0, TAU); ctx.fill();
+    for (let i = 0; i < 4; i++) {
+      const a = i * (TAU / 4) + Math.PI / 4;
+      ctx.fillStyle = '#ffd34a';
+      ctx.fillRect(Math.round(c + Math.cos(a) * (hub - 3)) - 1, Math.round(c + Math.sin(a) * (hub - 3)) - 1, 2, 2);
+    }
     if (hubText) {
       const s = hub > 40 ? 2 : 1;
-      drawText(ctx, hubText, Math.round(c - (measure(hubText) * s) / 2), Math.round(c - (7 * s) / 2), s, '#e6edf2');
+      drawText(ctx, hubText, Math.round(c - (measure(hubText) * s) / 2), Math.round(c - (7 * s) / 2), s, '#eef7ff', '#070a10');
     }
   }
 

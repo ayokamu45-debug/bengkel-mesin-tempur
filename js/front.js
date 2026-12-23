@@ -1,15 +1,21 @@
-// v2.14 GARIS DEPAN: side-view battle on the walk road. The squad holds the left side in 3 lanes
-// behind barricades, enemies march in from the right. Basic fire is automatic and every shot is a
+// v2.14 GARIS DEPAN, v2.18 HOLD THE LINE: side-view battle on a still battlefield. The squad holds
+// the left side in 3 lanes, enemies march in from the right and come to it. No barricades: melee
+// machines (blades, hammers, shields, rams) are the VANGUARD, they step out of the line to meet the
+// enemy in their lane and block it, ranged machines fire from behind them. Enemy brutes rush the
+// line and brawl whoever stands in front. Basic fire is automatic and every shot is a
 // real projectile (bullets, shells, rockets, lasers, plasma...). Enemy shots fly at a lane, so
 // moving a machine dodges them; each enemy type has its own move (sniper lock-on, brute charge,
 // drone dive, jet strafe, artillery barrage, commander aura, generator shield). Damage types
 // matter against enemy armour. Kills chain combos and drop pickups; the player can tap an enemy to
 // focus fire, tap boss parts to break them, fire part skills and the ULTI.
-import { combatStats, OD_MAX, TUNE, MIX } from './combat.js';
-import { FOES, ARMS, SYNERGY, synergyOf, CLASS_RT, typeMult } from './rules.js';
+import { combatStats, OD_MAX, TUNE, MIX } from './combat.js?v=93';
+import { FOES, ARMS, SYNERGY, synergyOf, CLASS_RT, typeMult } from './rules.js?v=94';
 
 export const LANES = 3;
-export const COVER_X = 37;
+export const HOLD_X = 36; // edge of the squad's ground (view only)
+const ENGAGE_X = 84; // vanguards go after enemies up to here
+const MELEE_K = 1.35; // a melee hit vs a ranged shot of the same weapon power
+const GAP = 6; // how close a walking enemy gets to the machine blocking its lane
 const DT = 0.05;
 const T_LIMIT = 150; // seconds per babak
 // v2.15 mission objectives (babak 1 = the mission's own line-up, w.type = mission type):
@@ -19,7 +25,7 @@ export const GOAL_T = { BERTAHAN: 40, SABOTASE: 45 };
 const GOAL_FOE = { INTAI: 'cmdr', SABOTASE: 'gen' };
 const GOAL_HP = 2.5;
 // v2.16 Garis Depan balance on top of the old grid TUNE (re-tuned for active class/role/synergy/shield passives)
-export const FT = { hp: 2, atk: 2.6, boss: 0.74 }; // gacha squad at the mission's power wins ~75% (auto), loses 1-2 machines
+export const FT = { hp: 2, atk: 2.25, boss: 0.72 }; // v2.18 no barricades; gacha squad at the mission's power wins ~75% (auto), loses 1-2 machines
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const R = Math.random;
 const rnd = (a, b) => a + R() * (b - a);
@@ -28,19 +34,19 @@ const pick = (a) => a[Math.floor(R() * a.length)];
 // enemy behaviour: walk speed (% screen/s), stand-off range, basic gun, shots per volley, special move
 const AI = {
   drone: { spd: 14, stop: [58, 76], gun: 'bullet', n: 1, act: 'dive', T: 6, air: 1, weave: 1 },
-  trooper: { spd: 9, stop: [56, 74], gun: 'bullet', n: 3 },
+  trooper: { spd: 9, stop: [50, 70], gun: 'bullet', n: 3 },
   tank: { spd: 6, stop: [64, 80], gun: 'shell', n: 1, act: 'barrage', T: 9 },
   arty: { spd: 6, stop: [82, 90], gun: 'mortar', n: 1, act: 'barrage', T: 10 },
   cmdr: { spd: 7, stop: [74, 86], gun: 'bullet', n: 2, act: 'barrage', T: 9, aura: 1 },
   gen: { spd: 8, stop: [86, 90], gun: null, shield: 1 },
   boss: { spd: 5, stop: [80, 80], gun: 'shell', n: 2 },
-  mini: { spd: 7, stop: [66, 74], gun: 'shell', n: 2, act: 'charge', T: 7 },
+  mini: { spd: 7, stop: [10, 16], gun: 'shell', n: 2, act: 'charge', T: 7, melee: 1 },
   jet: { spd: 22, stop: [60, 76], gun: 'bullet', n: 2, act: 'strafe', T: 7, air: 1 },
   heli: { spd: 11, stop: [66, 82], gun: 'rocket', n: 2, act: 'hop', T: 4, air: 1 },
-  gunboat: { spd: 8, stop: [60, 76], gun: 'bullet', n: 3 },
+  gunboat: { spd: 8, stop: [52, 70], gun: 'bullet', n: 3 },
   frigate: { spd: 6, stop: [72, 86], gun: 'rocket', n: 2, act: 'barrage', T: 9 },
   sniper: { spd: 8, stop: [84, 92], gun: null, act: 'aim', T: 4.5 },
-  brute: { spd: 10, stop: [58, 66], gun: 'bullet', n: 1, act: 'charge', T: 6.5 },
+  brute: { spd: 10, stop: [8, 14], gun: 'bullet', n: 1, act: 'charge', T: 6.5, melee: 1 },
   hover: { spd: 15, stop: [56, 72], gun: 'bullet', n: 2, act: 'hop', T: 2.4 },
 };
 // projectile flight speed (% screen/s); lobbed ones use a fixed flight time
@@ -57,7 +63,7 @@ export function createFront(m, units, w, o = {}) {
     // MODE INFINITE: endless(n) builds wave n, each wave has its own timer; WORLD BOSS: the boss carries the shared pool
     endless: w.endless || null, raid: w.raid || null, score: 0, kills: 0, dealtAll: 0, waveT: 0, tLimit: w.endless || w.raid ? 90 : T_LIMIT,
     od: Math.min(OD_MAX, (o.od || 0) + ((o.cards || []).includes('odstart') ? 50 : 0)), over: false, win: false, dealt: {}, atkK: o.atkK || 1, auto: !!o.auto,
-    tele: [], aims: [], pr: [], ulti: [], drones: [], fx: [], ev: [], drops: [], cover: [], target: null, focus: null, boss: null, broken: 0, phase2: false, seq: 0, lost: 0,
+    tele: [], aims: [], pr: [], ulti: [], drones: [], fx: [], ev: [], drops: [], target: null, focus: null, boss: null, broken: 0, phase2: false, seq: 0, lost: 0,
     combo: 0, bestCombo: 0, lastKill: -9, buffT: 0, buff: 0, powT: 0, jamT: 0, shieldOn: false, auraOn: false, summonT: 11,
     // v2.15 mission cards (CARDS in rules.js), picked on the route; they last the whole mission
     cards: new Set(o.cards || []), phx: false, missT: 3,
@@ -70,6 +76,7 @@ export function createFront(m, units, w, o = {}) {
   units.forEach((u, i) => {
     const c = combatStats(u, w.type || m.type);
     const W = ARMS[c.basic.armKind] || null;
+    const van = !!(W ? W.melee : c.basic.melee) || !SHOT[c.basic.armKind];
     const shMax = c.shield ? Math.round(c.hpMax * c.shield.k) : 0;
     f.allies.push({
       side: 'ally', id: `a${i}`, uid: u.id, name: c.s.name, grade: c.s.grade, by: c.s.by, kelas: c.kelas, role: c.role, air: c.kelas === 'AIRCRAFT',
@@ -78,6 +85,7 @@ export function createFront(m, units, w, o = {}) {
       move: c.move, regen: c.regen || 0, meleeX: c.meleeX || 1, stunK: c.stunK ?? 1, launch: c.launch || 0, launchT: c.launch ? Math.min(3.5, c.launch * 0.35) : 0,
       shMax, sh: shMax, shFast: !!c.shield?.fast, shWait: 0, flyTxtT: 0,
       arm: c.basic.armKind, shot: SHOT[c.basic.armKind] || 'slash', dmg: c.basic.dmg || 'kin', W: W || c.basic, bm: c.basic.mult || 0.8,
+      van, reach: 6 + 3 * Math.max(0, ((W || c.basic).range || 1) - 1), eng: null, lunge: 0,
       alive: true, atkT: R() * 0.6, barrier: 0, barT: 0, guard: 0, stun: 0, kick: 0, flash: 0, dodgeIn: 0, beam: null,
       sk: c.skills.slice(0, 2).map((s) => ({ s, name: String(s.name || s.part || 'SKILL').toUpperCase(), type: skType(s), cd: Math.round((7 * (s.cd || 1)) / c.en * 10) / 10, t: 2 })),
     });
@@ -99,9 +107,7 @@ export function createFront(m, units, w, o = {}) {
     if (C.has('aegis')) aegis(a);
     for (const k of a.sk) k.cd = Math.round(k.cd * cdK * 10) / 10;
   }
-  const hpAvg = f.allies.reduce((s, a) => s + a.hpMax, 0) / Math.max(1, f.allies.length);
   settle(f, true);
-  if (w.foes.length && f.allies.length) for (let l = 0; l < LANES; l++) f.cover.push({ lane: l, x: COVER_X, hpMax: hpAvg * 0.45, hp: hpAvg * 0.45, kick: 0 });
   spawn(f, w);
   if (f.goal) {
     // the target is the point of the babak: tougher than its share of the power pool, so it takes a real push
@@ -209,21 +215,23 @@ function roleDmg(f, a, x, o) {
 function airImmune(f, a) {
   if (a.flyTxtT <= 0) { a.flyTxtT = 1.2; f.fx.push({ k: 'txt', x: a.x, y: a.y, h: 0.44, s: 'TERBANG!', c: '#45e3ff', ttl: 0.8 }); }
 }
-// v2.16 formation: gentle echelon behind barricades; dynamic spacing keeps up to 5 machines
-// cleanly inside the left edge of the road. Recomputed every step as lanes change.
+// formation: gentle echelon; dynamic spacing keeps up to 5 machines inside the left edge of the
+// road. Recomputed every step as lanes change. Vanguards out fighting are not in it.
 const LANE_X = [31, 28, 25];
+const front_ = (a) => (a.role === 'TANKER' ? 2 : 0) + (a.van ? 1 : 0);
 function formX(f) {
   const out = new Map();
   for (let l = 0; l < LANES; l++) {
     // a TANKER always takes the front spot of its lane
-    const inL = liveA(f).filter((a) => a.lane === l).sort((p, q) => (q.role === 'TANKER') - (p.role === 'TANKER'));
+    const inL = liveA(f).filter((a) => a.lane === l && !a.eng).sort((p, q) => front_(q) - front_(p));
     const sp = inL.length <= 1 ? 0 : Math.min(10, (LANE_X[l] - 8) / (inL.length - 1));
     inL.forEach((a, r) => out.set(a, LANE_X[l] - r * sp));
   }
   return out;
 }
 function settle(f, snap) {
-  for (const [a, tx] of formX(f)) a.x = snap ? tx : a.x + (tx - a.x) * Math.min(1, DT * 3);
+  // back to the line at walking pace (no teleport after a vanguard fight)
+  for (const [a, tx] of formX(f)) a.x = snap ? tx : a.x + clamp((tx - a.x) * DT * 3, -DT * 30, DT * 30);
 }
 const liveF = (f) => f.foes.filter((x) => x.alive);
 const onRoad = (x) => x.x < 100 && x.x > -4;
@@ -372,7 +380,7 @@ export function collect(f, id) {
   const d = f.drops.find((z) => z.id === id);
   if (!d || f.over) return false;
   f.drops = f.drops.filter((z) => z !== d);
-  if (d.kind === 'repair') { for (const a of liveA(f)) a.hp = Math.min(a.hpMax, a.hp + a.hpMax * 0.12); for (const c of f.cover) c.hp = Math.min(c.hpMax, c.hp + c.hpMax * 0.4); }
+  if (d.kind === 'repair') { for (const a of liveA(f)) a.hp = Math.min(a.hpMax, a.hp + a.hpMax * 0.12); }
   else if (d.kind === 'od') f.od = Math.min(OD_MAX, f.od + 25);
   else f.powT = 6;
   f.fx.push({ k: 'txt', x: d.x, y: d.y, h: 0.2, s: d.kind === 'repair' ? 'PERBAIKAN +12%' : d.kind === 'od' ? 'OD +25' : 'DAMAGE +40%', c: d.kind === 'repair' ? '#5bff9b' : d.kind === 'od' ? '#45e3ff' : '#ffd34a', ttl: 1.1 });
@@ -447,6 +455,48 @@ function fireBasic(f, a) {
     });
   }
   a.muzzle = 0.06;
+  return true;
+}
+
+// ---- vanguard: melee machines leave the line to meet the enemy in their lane ----
+// the enemy a vanguard goes for: the focus target if it is in its lane, else the nearest one
+function vanTarget(f, a) {
+  const ok = (x) => onRoad(x) && inLane(x, a.lane) && (!x.air || a.air) && x.x < (x.boss ? 100 : ENGAGE_X) && (x.st === 'walk' || x.st === 'stand' || x.st === 'lock' || x.st === 'back');
+  const fo = f.focus && liveF(f).find((x) => x.id === f.focus);
+  if (fo && ok(fo)) return fo;
+  return liveF(f).filter(ok).sort((p, q) => p.x - q.x)[0] || null;
+}
+// where a vanguard stands to hit x
+const meleeSpot = (a, x) => x.x - (x.boss ? a.reach + 9 : a.reach);
+function meleeHit(f, a, x) {
+  const W = a.W || {}, hits = W.hits || 1;
+  const crit = R() < a.crit;
+  const base = (a.atk * f.atkK * a.bm * MELEE_K * (crit ? 1.8 : 1)) / hits;
+  const o = { crit, dmg: a.dmg, stun: W.stun, knock: W.knock || 0, sure: !!W.sure, quiet: hits > 1, melee: true };
+  for (let i = 0; i < hits; i++) hurtFoe(f, a, x, base, o);
+  // cleave (scythe, ram, axe...) hits the ones next to the target, a thrust (lance, trident) the ones behind
+  const near = W.cleave ? 9 * W.cleave : W.line ? 0 : 4;
+  for (const z of liveF(f)) {
+    if (z === x || !onRoad(z) || !inLane(z, laneOf(x)) || (z.air && !a.air)) continue;
+    const d = z.x - x.x;
+    if (Math.abs(d) < near) hurtFoe(f, a, z, base * hits * 0.5, { ...o, quiet: true });
+    else if (W.line && d > 0 && d < 10 * W.line) hurtFoe(f, a, z, base * hits * 0.7, { ...o, quiet: true });
+  }
+  if (W.pull && x.alive && !x.boss && !x.big) x.x = Math.max(a.x + a.reach - 1, x.x - 4);
+  a.lunge = 0.2;
+  f.fx.push({ k: 'swing', x: a.x + a.reach * 0.75, y: a.y, h: 0.2, big: crit, dmg: a.dmg, ttl: 0.24 });
+  f.ev.push({ t: 'melee', big: crit });
+}
+// returns true when the vanguard is busy (moving to or fighting an enemy) this step
+function stepVan(f, a) {
+  const x = vanTarget(f, a);
+  if (!x) { a.eng = null; return false; }
+  a.eng = x.id;
+  const goal = Math.max(a.x - 1.5, Math.min(meleeSpot(a, x), ENGAGE_X - 2));
+  const spd = 30 * Math.max(0.7, a.move || 1);
+  if (a.x < goal - 0.8) { a.x = Math.min(goal, a.x + spd * DT); return true; }
+  if (a.x > meleeSpot(a, x) + 1.5) a.x = Math.max(meleeSpot(a, x), a.x - spd * 0.6 * DT); // enemy got pushed back closer
+  if ((a.atkT -= DT) <= 0) { a.atkT = 1 / a.aspd; meleeHit(f, a, x); }
   return true;
 }
 
@@ -554,6 +604,35 @@ export function glide(f) { for (const a of liveA(f)) glideOne(a); }
 export function prep(f) { glide(f); settle(f, false); }
 
 // ---- enemies ----
+// the machine blocking an enemy's lane: the one furthest forward in it (ground enemies only)
+function blocker(f, x) {
+  if (x.air || x.boss) return null;
+  const l = laneOf(x);
+  let b = null;
+  for (const a of f.allies) if (a.alive && Math.abs(a.y - l) < 0.5 && a.x < x.x && (!b || a.x > b.x)) b = a;
+  return b;
+}
+const holdX = (f, x) => { const b = blocker(f, x); return b ? Math.max(x.stop, b.x + GAP) : x.stop; };
+// brutes: hit whoever stands in front of them, or go to the lane where the squad is
+function brawl(f, x) {
+  const b = blocker(f, x);
+  if (b && x.x - b.x < GAP + 3) {
+    if ((x.atkT -= DT) <= 0) {
+      x.atkT = 1 / Math.max(0.2, x.aspd);
+      hurtAlly(f, b, (x.perSec / x.aspd) * (f.auraOn && x.k !== 'cmdr' ? 1.25 : 1), x);
+      x.lunge = 0.2;
+      f.fx.push({ k: 'swing', x: b.x + 3, y: b.y, h: 0.2, foe: true, ttl: 0.22 });
+      f.ev.push({ t: 'melee', foe: true });
+    }
+    return true;
+  }
+  if (!b) {
+    const al = liveA(f).filter((a) => !a.air);
+    const t = al.sort((p, q) => Math.abs(p.lane - laneOf(x)) - Math.abs(q.lane - laneOf(x)))[0];
+    if (t && t.lane !== laneOf(x)) x.ty = t.lane;
+  }
+  return false;
+}
 function foeShoot(f, x) {
   const al = liveA(f);
   if (!al.length) return;
@@ -600,21 +679,33 @@ function stepFoe(f, x) {
   if (ai.weave && x.st === 'stand') x.ty = clamp(x.lane + Math.sin(f.t * 1.1 + x.ph) * 1.05, 0, LANES - 1);
   if (x.y !== x.ty) x.y += clamp(x.ty - x.y, -DT * 2.4, DT * 2.4);
   const al = liveA(f);
-  if (x.st === 'walk') { x.x -= x.spd * DT; if (x.x <= x.stop) { x.x = x.stop; x.st = 'stand'; } }
+  x.lunge = Math.max(0, (x.lunge || 0) - DT);
+  if (x.st === 'walk') {
+    // brutes pick the lane where the squad stands while they are still coming
+    if (ai.melee && !blocker(f, x)) { const t = liveA(f).sort((p, q) => Math.abs(p.lane - x.y) - Math.abs(q.lane - x.y))[0]; if (t) x.ty = t.lane; }
+    const lim = holdX(f, x); x.x -= x.spd * DT; if (x.x <= lim) { x.x = lim; x.st = 'stand'; }
+  }
   else if (x.st === 'charge') {
     x.x -= 44 * DT;
-    const lane = laneOf(x), c = f.cover[lane];
+    const lane = laneOf(x);
     const t = al.find((a) => !a.air && Math.abs(a.y - lane) < 0.45 && x.x <= a.x + 7);
     if (!t) for (const a of al) if (a.air && Math.abs(a.y - lane) < 0.45 && Math.abs(x.x - a.x) < 6) airImmune(f, a);
-    if (c && c.hp > 0 && x.x <= c.x + 4) {
-      // barricade takes the hit and breaks, the charger is dazed
-      c.hp = 0; x.st = 'back'; x.stun = 1.4;
-      f.fx.push({ k: 'boom', x: c.x, y: lane, h: 0.06, ttl: 0.7 }); f.ev.push({ t: 'knock' }, { t: 'cover' });
-    } else if (t) {
-      hurtAlly(f, t, x.perSec * 3.5, x); t.stun = Math.max(t.stun, 0.6 * (t.stunK ?? 1)); t.kick = 0.4;
-      x.st = 'back'; f.fx.push({ k: 'boom', x: t.x + 4, y: t.lane, h: 0.12, ttl: 0.5 }); f.ev.push({ t: 'knock' });
+    if (t) {
+      // a TANKER or a guarding machine takes the charge and stops it cold
+      const hold = t.role === 'TANKER' || t.guard > 0;
+      hurtAlly(f, t, x.perSec * 3.5 * (hold ? 0.6 : 1), x);
+      if (!hold) t.stun = Math.max(t.stun, 0.6 * (t.stunK ?? 1));
+      t.kick = 0.4;
+      if (hold) { x.stun = 1.2; f.fx.push({ k: 'txt', x: t.x, y: t.lane, h: 0.46, s: 'DITAHAN!', c: '#ffd34a', ttl: 0.9 }); f.ev.push({ t: 'block' }); }
+      x.st = x.ai.melee ? 'stand' : 'back'; x.x = Math.max(x.x, t.x + GAP); f.fx.push({ k: 'boom', x: t.x + 4, y: t.lane, h: 0.12, ttl: 0.5 }); f.ev.push({ t: 'knock' });
     } else if (x.x < 8) x.st = 'back';
   } else if (x.st === 'back') { x.x += 26 * DT; if (x.x >= x.stop) { x.x = x.stop; x.st = 'stand'; } }
+  else if (x.st === 'stand' && !x.air && !x.boss) {
+    // the machine in the way stepped back or fell: keep coming
+    const lim = holdX(f, x);
+    if (x.x > lim + 1.5) x.st = 'walk';
+    else if (x.x < lim - 0.5) x.x = Math.min(lim, x.x + 20 * DT); // shoved by a vanguard
+  }
   else if (x.st === 'dive') {
     x.x -= 36 * DT;
     const t = al.find((a) => Math.abs(a.y - x.y) < 0.45 && x.x <= a.x + 5);
@@ -627,6 +718,8 @@ function stepFoe(f, x) {
     if (x.x < -10) { x.x = 112; x.st = 'walk'; x.stop = rnd(ai.stop[0], ai.stop[1]); }
   }
   if (!onRoad(x) || x.st !== 'stand') return;
+  if (ai.melee && brawl(f, x)) return;
+  if (ai.melee && x.x > x.stop + 1.5 && x.st === 'stand' && !blocker(f, x)) { x.st = 'walk'; return; }
   if (ai.gun && (x.atkT -= DT) <= 0) { x.atkT = 1 / Math.max(0.2, x.aspd); foeShoot(f, x); }
   if (ai.act && (x.actT -= DT) <= 0) { x.actT = (ai.T / (1 - (f.syn.slow || 0))) * rnd(0.85, 1.15) * (f.phase2 ? 0.8 : 1); special(f, x); }
   if (x.parts) {
@@ -681,17 +774,6 @@ function stepShots(f) {
       if (k >= 1) p.done = true;
       continue;
     }
-    // enemy direct fire is stopped by a standing barricade on its lane
-    if (p.side === 'foe' && !p.lob && !p.air) {
-      const l = Math.round(p.y), c = f.cover[l];
-      if (c && c.hp > 0 && Math.abs(p.y - l) < 0.3 && p.x <= c.x + 1 && p.x0 > c.x + 1) {
-        c.hp = Math.max(0, c.hp - p.dmg); c.kick = 0.12; p.done = true;
-        f.fx.push({ k: 'hit', x: c.x + 1, y: l, h: 0.08, kind: p.kind, side: 'foe', cover: true, ttl: 0.25 });
-        if (c.hp <= 0) { f.fx.push({ k: 'boom', x: c.x, y: l, h: 0.05, ttl: 0.7 }); f.ev.push({ t: 'cover' }); }
-        else f.ev.push({ t: 'block' });
-        continue;
-      }
-    }
     if (k >= 1) { land(f, p); p.done = true; }
   }
   f.pr = f.pr.filter((p) => !p.done);
@@ -709,6 +791,7 @@ export function step(f) {
   // squad
   const alNow = liveA(f);
   for (const a of alNow) {
+    a.lunge = Math.max(0, a.lunge - DT);
     a.kick = Math.max(0, a.kick - DT); a.flash = Math.max(0, a.flash - DT); a.muzzle = Math.max(0, (a.muzzle || 0) - DT);
     if (a.flyTxtT > 0) a.flyTxtT -= DT;
     if (a.barT > 0 && (a.barT -= DT) <= 0) a.barrier = 0;
@@ -735,7 +818,7 @@ export function step(f) {
     }
     if (a.stun > 0) { a.stun -= DT; continue; }
     if (a.dodgeIn > 0 && (a.dodgeIn -= DT) <= 0) moveTo(f, a, safeLane(f, a.lane));
-    if (glideOne(a)) continue;
+    if (glideOne(a)) { a.eng = null; continue; }
     if (a.beam) {
       // channelled beam burns the whole lane
       a.beam.t -= DT;
@@ -744,6 +827,7 @@ export function step(f) {
       continue;
     }
     if (f.auto) a.sk.forEach((s, i) => { if (s.t <= 0 && (s.type === 'heal' ? liveA(f).some((z) => z.hp < z.hpMax * 0.6) : s.type === 'shield' || s.type === 'guard' ? a.hp < a.hpMax * 0.6 : s.type === 'emp' ? f.tele.length + f.aims.length > 0 : true)) useSkill(f, a, i); });
+    if (a.van && stepVan(f, a)) continue;
     if ((a.atkT -= DT) <= 0 && fireBasic(f, a)) { a.atkT = 1 / a.aspd; f.ev.push({ t: 'shot', side: 'ally', arm: a.arm }); }
   }
   if (f.auto && f.od >= OD_MAX) useOd(f);
@@ -784,7 +868,6 @@ export function step(f) {
   if (f.auto) for (const d of f.drops) if (d.t > 1.2) collect(f, d.id);
   for (const d of f.drops) { d.t += DT; d.ttl -= DT; }
   f.drops = f.drops.filter((d) => d.ttl > 0);
-  for (const c of f.cover) c.kick = Math.max(0, c.kick - DT);
   // enemies
   for (const x of liveF(f)) stepFoe(f, x);
   stepShots(f);
@@ -817,11 +900,10 @@ export function step(f) {
   if (!liveF(f).length) {
     f.focus = null;
     if (f.endless && f.gap === 0) {
-      // breather: survivors patch up 10% HP (25% after every 5th wave), barricades half repaired
+      // breather: survivors patch up 10% HP (25% after every 5th wave)
       f.score += 50 * f.wave;
       const k = f.wave % 5 === 0 ? 0.25 : 0.1;
       for (const a of liveA(f)) a.hp = Math.min(a.hpMax, a.hp + a.hpMax * k);
-      for (const c of f.cover) c.hp = Math.min(c.hpMax, c.hp + c.hpMax * 0.5);
       if (!f.queue.length) f.queue.push(f.endless(f.wave + 1));
       f.foes = [];
     }
@@ -830,5 +912,5 @@ export function step(f) {
   }
   if (f.t - (f.endless ? f.waveT : 0) >= f.tLimit) end(f, false);
 }
-function end(f, win) { f.over = true; f.win = win; f.tele.length = 0; f.aims.length = 0; f.pr.length = 0; f.ulti.length = 0; f.drones.length = 0; for (const a of f.allies) a.beam = null; }
+function end(f, win) { f.over = true; for (const a of f.allies) a.eng = null; f.win = win; f.tele.length = 0; f.aims.length = 0; f.pr.length = 0; f.ulti.length = 0; f.drones.length = 0; for (const a of f.allies) a.beam = null; }
 export const timeLeftF = (f) => Math.max(0, f.tLimit - (f.t - (f.endless ? f.waveT : 0)));

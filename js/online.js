@@ -16,10 +16,65 @@ const keep = (s) => { sess = s; if (s) localStorage.setItem(SKEY, JSON.stringify
 
 export const onlineReady = () => !!(ONLINE.url && ONLINE.key);
 
-async function req(path, { method = 'GET', body, auth = true, headers = {} } = {}) {
+// ---- Google account (v13): Supabase's hosted sign-in, tokens come back in the address after '#' ----
+// Google becomes the only way in once it is switched on in Supabase (see supabase/google.sql); the answer is remembered
+// so a player without a connection still gets the right title screen.
+const GKEY = 'bmt.google';
+export const googleReady = () => localStorage.getItem(GKEY) === '1';
+export async function googleCheck() {
+  if (!onlineReady()) return false;
+  try {
+    const r = await fetch(`${ONLINE.url}/auth/v1/settings`, { headers: { apikey: ONLINE.key }, signal: AbortSignal.timeout?.(6000) });
+    if (r.ok) localStorage.setItem(GKEY, (await r.json())?.external?.google ? '1' : '0');
+  } catch { /* offline: keep the last answer */ }
+  return googleReady();
+}
+export const account = () => { const u = sess?.user; return { google: !!u && !u.is_anonymous, id: u?.id, email: u?.email }; };
+const backTo = () => encodeURIComponent(location.origin + location.pathname);
+export async function googleStart(fresh = false) {
+  // an older nickname account is linked, so its name, scores and prizes stay
+  if (!fresh && sess?.refresh_token && !account().google) {
+    try {
+      const r = await req(`/auth/v1/user/identities/authorize?provider=google&skip_http_redirect=true&redirect_to=${backTo()}`);
+      if (r?.url) { location.href = r.url; return; }
+    } catch { /* linking is off on the server: a plain sign-in still works */ }
+  }
+  location.href = `${ONLINE.url}/auth/v1/authorize?provider=google&redirect_to=${backTo()}`;
+}
+export async function takeRedirect() {
+  const q = new URLSearchParams(location.hash.slice(1) || location.search.slice(1)), tok = q.get('access_token'), bad = q.get('error_code') || q.get('error');
+  if (!tok && !bad) return null;
+  history.replaceState(history.state, '', location.pathname);
+  if (bad) return bad === 'identity_already_exists' ? { again: true } : { error: 'Login batal atau gagal. Coba lagi.' };
+  try {
+    const r = await fetch(`${ONLINE.url}/auth/v1/user`, { headers: { apikey: ONLINE.key, Authorization: `Bearer ${tok}` } });
+    if (!r.ok) throw new Error('login');
+    const user = await r.json();
+    keep({ access_token: tok, refresh_token: q.get('refresh_token'), expires_at: Date.now() / 1000 + Number(q.get('expires_in') || 3600), user, profile: sess?.user?.id === user.id ? sess.profile : null });
+    return { ok: true };
+  } catch { return { error: 'Login gagal. Cek internet, terus coba lagi.' }; }
+}
+export async function signOut() {
+  try { await req('/auth/v1/logout?scope=local', { method: 'POST' }); } catch { /* the token dies by itself */ }
+  keep(null);
+}
+// ---- cloud save: one row per account, only its owner can read or write it ----
+export async function cloudGet() { const rows = await req(`/rest/v1/saves?user_id=eq.${uid()}&select=data`); return rows[0]?.data || null; }
+export async function cloudAt() { const rows = await req(`/rest/v1/saves?user_id=eq.${uid()}&select=at:data->at`); return Number(rows[0]?.at) || 0; }
+export async function cloudPut(data, last = false) {
+  await req('/rest/v1/saves?on_conflict=user_id', { method: 'POST', body: { user_id: uid(), data }, headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, keepalive: last });
+}
+// ---- the weekly champion's video: weeks won but not answered yet, and the answer ----
+export async function videoWeeks() {
+  const [won, sent] = await Promise.all([req('/rest/v1/claims?rank=eq.1&select=week&order=week.desc'), req('/rest/v1/video_requests?select=week')]), done = new Set(sent.map((r) => r.week));
+  return won.map((r) => r.week).filter((w) => !done.has(w));
+}
+export async function videoSend(week, machine, note) { return req('/rest/v1/rpc/request_video', { method: 'POST', body: { p_week: week, p_machine: machine, p_note: note } }); }
+
+async function req(path, { method = 'GET', body, auth = true, headers = {}, keepalive = false } = {}) {
   const h = { apikey: ONLINE.key, 'Content-Type': 'application/json', ...headers };
   if (auth) { await session(); h.Authorization = `Bearer ${sess.access_token}`; }
-  const r = await fetch(`${ONLINE.url}${path}`, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+  const r = await fetch(`${ONLINE.url}${path}`, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body), keepalive: keepalive && JSON.stringify(body).length < 60000 });
   const text = await r.text();
   const data = text ? JSON.parse(text) : null;
   if (!r.ok) { const e = new Error(data?.message || data?.msg || data?.error_description || `HTTP ${r.status}`); e.status = r.status; e.code = data?.code; throw e; }
@@ -36,8 +91,12 @@ async function session() {
       const s = await req('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: sess.refresh_token } });
       keep({ ...s, expires_at: now + s.expires_in, profile: sess.profile || null });
       return sess;
-    } catch { /* refresh token gone: fall through to a new account */ }
+    } catch (e) {
+      if (account().google && !(e.status >= 400 && e.status < 500)) throw e; // only offline: the account is still ours
+      if (account().google) keep(null);
+    }
   }
+  if (googleReady()) throw new Error('Login Google dulu ya.');
   const s = await req('/auth/v1/signup', { method: 'POST', auth: false, body: { data: {} } });
   keep({ ...s, expires_at: now + s.expires_in, profile: null });
   return sess;

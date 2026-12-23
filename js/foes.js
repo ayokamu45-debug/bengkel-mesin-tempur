@@ -1,6 +1,6 @@
 // Enemy machine looks: each enemy type is built from the same part kit as the player's machines,
 // in a hostile paint scheme (portrait.js renders them).
-import { WHEELS } from './data.js';
+import { WHEELS } from './data.js?v=10';
 
 const findItem = (slot, pred) => WHEELS.find((w) => w.key === slot).items.find(pred);
 
@@ -19,6 +19,8 @@ const FOE_LOOK = {
   brute: { kelas: 'MECHA', legs: ['biped', 'quad'], body: ['block', 'barrel'], kanan: ['hammer', 'drill', 'chainsaw'], kiri: ['shield', 'claw'] },
   hover: { kelas: 'HOVERCRAFT', legs: ['skirt', 'fans', 'disc'], body: ['pod', 'saucer'], kanan: ['pulse', 'gatling'], turret: ['mg', 'cannon'] },
 };
+// where each enemy's gun barrel ends (foe_art.js): x in world units, z in height
+export const FOE_MZ = { trooper: [66, -33], sniper: [116, -43], cmdr: [88, -43], boss: [150, -67], tank: [104, -47], arty: [84, -88], gen: [0, -78], hover: [92, -20], gunboat: [84, -41], frigate: [112, -48], jet: [66, -46], heli: [62, -37], drone: [30, -41] };
 const FOE_PAINT = ['#7a2b2b', '#5d3b2a', '#4a2a3a', '#6a4a22', '#3a2a2e', '#7a3a1a', '#5a1e2a', '#4e4a3a'];
 const FOE_TIER = ['BIASA', 'LANGKA', 'EPIK'];
 const pickR = (a) => a[Math.floor(Math.random() * a.length)];

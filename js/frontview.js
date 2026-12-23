@@ -1,18 +1,20 @@
 // v2.14 GARIS DEPAN view: a 2D canvas over the walk road (the parallax layers stay as the
 // backdrop) plus a DOM HUD. Sprites are the cached hangar-lit 3D portraits. The canvas adds the
-// arena: lane road, barricades, scorch marks, wrecks, biome weather, foreground debris, and all
+// arena: lane road, scorch marks, wrecks, biome weather, foreground debris, and all
 // the combat effects (tracers, shells, rockets with smoke, lasers, plasma, rail beams, lightning,
 // explosions, shockwaves, damage numbers, lock-on lasers, artillery zones, orbital ULTI).
 // One view lives through the whole mission: march -> fight -> march ...
-import { step, glide, prep, moveTo, useSkill, useOd, collect, focus, timeLeftF, LANES, COVER_X, laneOf, SK_LABEL } from './front.js';
-import { OD_MAX } from './combat.js';
-import { DMG, ARMOR, CARDS, ROLES } from './rules.js';
+// v2.18: the battlefield stands still during a fight (the road only rolls on the march), no
+// barricades; vanguards run out to brawl, every machine gets a team rim light, lean, lunge, damage smoke.
+import { step, glide, prep, moveTo, useSkill, useOd, collect, focus, timeLeftF, LANES, HOLD_X, laneOf, SK_LABEL } from './front.js';
+import { OD_MAX } from './combat.js?v=93';
+import { DMG, ARMOR, CARDS, ROLES } from './rules.js?v=94';
 // v2.15 mission objective texts (babak 1)
 const GOAL_TXT = { BERTAHAN: 'TAHAN GARIS', INTAI: 'BUNUH KOMANDAN', SABOTASE: 'LEDAKKAN GENERATOR' };
 const GOAL_START = { BERTAHAN: 'TAHAN GARIS 40 DETIK', INTAI: 'BURU KOMANDAN MUSUH', SABOTASE: 'LEDAKKAN GENERATOR · 45 DETIK' };
-import { portrait } from './portrait.js';
-import { foeBy } from './foes.js';
-import { GRADE_COL } from './aura.js';
+import { portrait } from './portrait.js?v=97';
+import { foeBy } from './foes.js?v=11';
+import { GRADE_COL } from './mecha2d.js?v=97';
 import { lookOf } from './walk.js';
 import { hemat, frameDrawn } from './perf.js';
 
@@ -46,7 +48,7 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
     <div class="gd-combo"><b></b><small>COMBO</small><i><s></s></i></div>
     <div class="gd-tip off"></div><div class="gd-ev"></div>
     <div class="gd-setup" hidden>
-      <div class="gd-setup-txt"><b>ATUR FORMASI</b><span>SERET MESIN ATAS/BAWAH ATAU TAP KARTU BAWAH · <i>TANKER</i> JAGA JALURNYA & SEBELAH</span></div>
+      <div class="gd-setup-txt"><b>ATUR FORMASI</b><span>SERET MESIN ATAS/BAWAH ATAU TAP KARTU BAWAH · <i>TANKER</i> JAGA JALURNYA · MESIN <i>JARAK DEKAT</i> MAJU NYEGAT</span></div>
       <button data-fight>MULAI TEMPUR ▶</button>
     </div>
     <div class="gd-bar"><div class="gd-units"></div>
@@ -60,13 +62,13 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
   // ---- sprites ----
   const img = (url) => { const i = new Image(); if (url) i.src = url; return i; };
   const ally = new Map(); // by unit id, kept for the whole mission
-  const allyImg = (a) => { if (!ally.has(a.uid)) ally.set(a.uid, img(portrait(a.by, { yaw: -0.95, pitch: 0.14, size: hemat() ? 192 : 288, hangar: true }))); return ally.get(a.uid); };
+  const allyImg = (a) => { if (!ally.has(a.uid)) ally.set(a.uid, img(portrait(a.by, { yaw: -0.95, pitch: 0.14, size: hemat() ? 224 : 384, hangar: true }))); return ally.get(a.uid); };
   const foeImg = new Map(); // by enemy id, cleared every fight
   const spriteOf = (x) => {
     if (!foeImg.has(x.id)) {
       const look = x.k === 'drone' ? 'heli' : x.k === 'gen' ? 'tank' : x.k;
       const by = foeBy(look, ch);
-      foeImg.set(x.id, img(by ? portrait(by, { yaw: 1.1, pitch: 0.12, size: x.boss ? 360 : hemat() ? 160 : 224, foe: true }) : ''));
+      foeImg.set(x.id, img(by ? portrait(by, { yaw: 1.1, pitch: 0.12, size: x.boss ? 420 : hemat() ? 192 : 288, foe: true }) : ''));
     }
     return foeImg.get(x.id);
   };
@@ -82,6 +84,22 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
     return o;
   };
   const glow = (x, y, r, c, a = 1) => { g.globalAlpha = a; g.drawImage(glowOf(c), x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
+  // team rim light: the sprite's silhouette, grown a few pixels and filled with the team colour,
+  // drawn behind the sprite so every machine reads clearly against the battlefield
+  const rims = new WeakMap();
+  const RIM = 5;
+  const rimOf = (im, col) => {
+    let m = rims.get(im);
+    if (!m) rims.set(im, (m = {}));
+    if (m[col]) return m[col];
+    const w = im.naturalWidth, h = im.naturalHeight, o = document.createElement('canvas');
+    o.width = w + RIM * 2; o.height = h + RIM * 2;
+    const q = o.getContext('2d');
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; q.drawImage(im, RIM + Math.cos(a) * RIM, RIM + Math.sin(a) * RIM); }
+    q.globalCompositeOperation = 'source-in'; q.fillStyle = col; q.fillRect(0, 0, o.width, o.height);
+    q.globalCompositeOperation = 'destination-out'; q.drawImage(im, RIM, RIM);
+    return (m[col] = o);
+  };
 
   // ---- layout ----
   let W = 0, H = 0, px = 1, vig = null, fg = null;
@@ -121,9 +139,9 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
   const wy = (y, h = 0) => laneY(y) - H * h * laneK(y); // world (lane, height) -> screen y
   // sprite box of a unit: [cx, feetY, w, h]
   const boxOf = (u) => {
-    if (u.side === 'ally') { const k = laneK(u.y), h = H * (f.allies.length > 3 ? 0.33 : 0.38) * k; return [sx(u.x) - u.kick * 20, laneY(u.y) - (u.air ? H * 0.055 : 0), h, h]; }
+    if (u.side === 'ally') { const k = laneK(u.y), h = H * (f.allies.length > 3 ? 0.37 : 0.43) * k; return [sx(u.x) - u.kick * 20, laneY(u.y) - (u.air ? H * 0.055 : 0), h, h]; }
     if (u.boss) { const h = H * 0.7; return [sx(u.x) + u.kick * 10, laneY(2) + H * 0.02, h, h]; }
-    const k = laneK(u.y), h = H * (u.big ? 0.42 : 0.32) * k * (u.elite ? 1.12 : 1);
+    const k = laneK(u.y), h = H * (u.big ? 0.44 : 0.35) * k * (u.elite ? 1.12 : 1);
     return [sx(u.x) + u.kick * 20, laneY(u.y) - (u.air ? H * 0.1 : 0), h, h];
   };
   const partAt = (p) => { const [cx, fy, w, h] = boxOf(f.boss); return [cx + p.dx * w, fy - p.dy * h, Math.max(7, w * 0.1)]; };
@@ -192,19 +210,22 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
     gr.addColorStop(0, '#00000018'); gr.addColorStop(0.14, '#00000038'); gr.addColorStop(1, '#00000055');
     g.fillStyle = gr; g.fillRect(0, top, W, bot - top);
     if (phase === 'fight' || phase === 'setup') {
-      // our zone (behind the barricades) cyan, the kill zone faintly red
-      const cx = sx(COVER_X);
+      // our ground cyan, the kill zone faintly red
+      const cx = sx(HOLD_X);
       let z = g.createLinearGradient(0, 0, cx, 0); z.addColorStop(0, phase === 'setup' ? '#45e3ff0c' : '#45e3ff04'); z.addColorStop(1, phase === 'setup' ? '#45e3ff26' : '#45e3ff18');
       g.fillStyle = z; g.fillRect(0, top, cx, bot - top);
       z = g.createLinearGradient(cx, 0, W, 0); z.addColorStop(0, '#ff3a3a00'); z.addColorStop(1, '#ff3a3a16');
       g.fillStyle = z; g.fillRect(cx, top, W - cx, bot - top);
-      // crisp tactical frontline divider along the barricade line
-      g.fillStyle = '#45e3ff44'; g.fillRect(cx - 1, top, 2, bot - top);
-      g.fillStyle = '#45e3ff18'; g.fillRect(cx - 5, top, 10, bot - top);
+      // painted hold line on the asphalt (just paint: anything can cross it)
+      const st = H * 0.03;
+      for (let l = 0; l < LANES; l++) {
+        const y = laneY(l), k = laneK(l), x = cx + (l - 1) * W * 0.012;
+        for (let i = -1; i < 2; i++) { g.fillStyle = i ? '#e2ad2b55' : '#11151a88'; g.fillRect(x - st * 0.18 * k + i * st * 0.36 * k, y - H * 0.075 * k, st * 0.36 * k, H * 0.09 * k); }
+      }
     }
     if (phase === 'setup') {
       // clean tactical lane bands + JALUR A/B/C labels + TANKER protection marker
-      const cx = sx(COVER_X);
+      const cx = sx(HOLD_X);
       const tanks = f.allies.filter((a) => a.alive && a.role === 'TANKER').map((a) => a.lane);
       for (let l = 0; l < LANES; l++) {
         const y0 = l === 0 ? top : (laneY(l - 1) + laneY(l)) / 2 + H * 0.012;
@@ -215,7 +236,7 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
         g.strokeStyle = drag && dragLane === l ? '#45e3ffcc' : covered ? '#45e3ff55' : '#ffffff1c';
         g.strokeRect(4.5, y0 + 1.5, cx - 9, y1 - y0 - 3);
         const fs = Math.max(9, Math.round(H * 0.032));
-        g.font = `900 ${fs}px monospace`;
+        g.font = `400 ${fs}px Tiny5, monospace`;
         const lbl = `JALUR ${'ABC'[l]}`;
         const lw = g.measureText(lbl).width + 8;
         g.fillStyle = '#080c11cc'; g.fillRect(8, y0 + 4, lw, fs + 5);
@@ -242,44 +263,10 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
     for (const s of scorch) { g.globalAlpha = s.a; g.fillStyle = '#0a0806'; g.beginPath(); g.ellipse(s.x, s.y, s.r, s.r * 0.3, 0, 0, TAU); g.fill(); }
     g.globalAlpha = 1;
   };
-  const drawCover = (c) => {
-    const k = laneK(c.lane), x = sx(c.x) + c.kick * 8, y = laneY(c.lane) + H * 0.012, w = H * 0.105 * k, h = H * 0.082 * k;
-    const r = c.hp / c.hpMax, drop = Math.max(0, coverIn) * H * 0.6, cy = y - drop;
-    // contact shadow
-    g.fillStyle = '#0006'; g.beginPath(); g.ellipse(x, y, w * 0.62, Math.max(2, h * 0.16), 0, 0, TAU); g.fill();
-    if (r <= 0) {
-      g.fillStyle = '#25282e';
-      for (let i = 0; i < 4; i++) g.fillRect(x - w * 0.48 + i * w * 0.24, y - h * 0.16 - (i % 2) * 2, w * 0.2, h * 0.16);
-      return;
-    }
-    // sandbag / concrete base
-    const rows = r > 0.66 ? 3 : r > 0.33 ? 2 : 1;
-    for (let row = 0; row < rows; row++) for (let i = 0; i < 3 - (row === 2 ? 1 : 0); i++) {
-      const bx = x - w * 0.52 + i * w * 0.32 + (row % 2) * w * 0.14, by = cy - (row + 1) * h * 0.28;
-      g.fillStyle = '#0c0f14'; g.fillRect(bx, by + 1, w * 0.31, h * 0.27);
-      g.fillStyle = row % 2 ? '#59636e' : '#6c7782'; g.fillRect(bx, by, w * 0.3, h * 0.24);
-      g.fillStyle = '#ffffff2a'; g.fillRect(bx, by, w * 0.3, 1.5);
-    }
-    // angled armored front shield plate with hazard stripe + energy core
-    const px0 = x + w * 0.28, pw = w * 0.26, ph = h * 0.98;
-    g.fillStyle = '#18212b';
-    g.beginPath(); g.moveTo(px0, cy); g.lineTo(px0 + pw * 0.25, cy - ph); g.lineTo(px0 + pw, cy - ph * 0.92); g.lineTo(px0 + pw, cy); g.closePath(); g.fill();
-    g.strokeStyle = '#6f879c'; g.lineWidth = 1.2; g.stroke(); g.lineWidth = 1;
-    // caution stripe near bottom
-    g.fillStyle = '#e2ad2b'; g.fillRect(px0 + pw * 0.25, cy - ph * 0.26, pw * 0.65, Math.max(2, ph * 0.1));
-    // energy core strip reflecting remaining HP
-    const col = r > 0.45 ? '#45e3ff' : r > 0.22 ? '#ffd34a' : '#ff5a5a';
-    const eh = Math.max(2, ph * 0.56 * r);
-    g.fillStyle = '#0b1118'; g.fillRect(px0 + pw * 0.58, cy - ph * 0.86, Math.max(2, pw * 0.22), ph * 0.56);
-    g.fillStyle = col; g.fillRect(px0 + pw * 0.58, cy - ph * 0.3 - eh, Math.max(2, pw * 0.22), eh);
-    g.globalCompositeOperation = 'lighter';
-    glow(px0 + pw * 0.7, cy - ph * 0.55, w * 0.28, col, 0.35 + 0.15 * Math.sin(clock * 5));
-    g.globalCompositeOperation = 'source-over';
-  };
   // lane set-up: clean role pills above HP bar, drag arrow, and properly measured enemy previews
   const drawSetup = () => {
     const fs = Math.max(9, Math.round(H * 0.032)), padH = fs + 6;
-    g.font = `900 ${fs}px monospace`;
+    g.font = `400 ${fs}px Tiny5, monospace`;
     g.textAlign = 'center';
     for (const a of f.allies) {
       if (!a.alive || !a.role) continue;
@@ -323,7 +310,14 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
     const [cx, fy, w, h] = boxOf(u);
     const ally_ = u.side === 'ally';
     const breathe = Math.sin(clock * 2.6 + (u.ph || u.x || 0));
-    const bob = ally_ && u.mT > 0 ? -3 : u.air ? breathe * 2.6 : ally_ && scrolling ? -(Math.floor(clock * 4 + u.x / 7) % 2) * 2.4 : breathe * 0.7;
+    const running = ally_ && u.eng && phase === 'fight' && Math.abs(u.x - (u.px ?? u.x)) > 0.05;
+    const walking = !ally_ && u.st === 'walk';
+    const bob = ally_ && u.mT > 0 ? -3 : u.air ? breathe * 2.6 : (ally_ && scrolling) || running || walking ? -(Math.floor(clock * (running ? 9 : 4) + u.x / 7) % 2) * 2.2 : breathe * 0.7;
+    // vanguard kicking up dust as it runs out
+    if (running && !u.air && R() < 0.5) add({ k: 'smoke', x: cx - w * 0.22, y: fy - 2, vx: -30 - R() * 20, vy: -6, g: 0, life: 0.45, max: 0.45, r: 2 + R() * 2.5, c: '#5d554b' });
+    // burning when badly hurt
+    if (u.hp < u.hpMax * 0.35 && R() < 0.25) smoke(cx + (R() - 0.5) * w * 0.3, fy - h * 0.45, 1, 0.8, '#2b2e33');
+    if (u.hp < u.hpMax * 0.2 && R() < 0.15) sparks(cx + (R() - 0.5) * w * 0.3, fy - h * 0.4, '#ffb347', 2, 0.6);
     const gy = fy + (u.air ? H * (ally_ ? 0.055 : 0.1) : 0);
     // grounded contact shadow (soft double ellipse)
     g.fillStyle = '#0005'; g.beginPath(); g.ellipse(cx, gy, w * 0.36, Math.max(2, h * 0.055), 0, 0, TAU); g.fill();
@@ -352,11 +346,20 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
       g.globalCompositeOperation = 'source-over';
     }
     const im = ally_ ? allyImg(u) : spriteOf(u);
-    const tilt = (u.kick > 0 ? (ally_ ? -0.09 : 0.09) * (u.kick / 0.15) : 0) + (ally_ && u.muzzle > 0 ? -0.04 : 0);
+    const dir = ally_ ? 1 : -1, lg = (u.lunge || 0) / 0.2;
+    const tilt = (u.kick > 0 ? -dir * 0.09 * (u.kick / 0.15) : 0) + (ally_ && u.muzzle > 0 ? -0.04 : 0) + (running ? 0.07 : 0) + dir * lg * 0.12;
+    const sq = 1 + breathe * 0.012;
     if (im?.complete && im.naturalWidth) {
       g.save();
-      g.translate(cx, fy + h * 0.08 + bob);
+      g.translate(cx + dir * lg * w * 0.14, fy + h * 0.08 + bob);
       if (tilt) g.rotate(tilt);
+      g.scale(1, sq);
+      // rim light in the team colour (gold on elites, hot red on the boss when enraged)
+      const rc = ally_ ? '#45e3ff' : u.elite ? '#ffd34a' : u.boss && f.phase2 ? '#ff2a4a' : '#ff4d5e';
+      const rim = rimOf(im, rc), rk = w / im.naturalWidth;
+      g.globalAlpha = 0.55 + (u.id === f.focus ? 0.4 : 0) + 0.1 * Math.sin(clock * 3 + (u.ph || 0));
+      g.drawImage(rim, -w / 2 - RIM * rk, -h - RIM * rk, rim.width * rk, rim.height * (h / im.naturalHeight));
+      g.globalAlpha = 1;
       g.drawImage(im, -w / 2, -h, w, h);
       if (u.flash > 0) {
         g.globalCompositeOperation = 'lighter';
@@ -401,14 +404,14 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
     if (!ally_) {
       g.fillStyle = '#060a0fdd'; g.fillRect(cx - bw / 2 - 7.5, by - 1.5, 5.5, bh + 3.5);
       g.fillStyle = WEAK_COL(u.armor); g.fillRect(cx - bw / 2 - 6.5, by - 0.5, 3.5, bh + 1.5);
-      if (u.elite) { g.fillStyle = '#ffd34a'; g.font = `900 ${Math.round(H * 0.032)}px monospace`; g.fillText('ELIT', cx - bw / 2, by - 3); }
+      if (u.elite) { g.fillStyle = '#ffd34a'; g.font = `400 ${Math.round(H * 0.032)}px Tiny5, monospace`; g.fillText('ELIT', cx - bw / 2, by - 3); }
       if (u.goal) {
         // mission target: blinking green brackets + label
         const on = Math.floor(clock * 3) % 2 === 0, tw = w * 0.62, th = h * 0.8, ty = fy - th;
         g.strokeStyle = on ? '#5bff9b' : '#5bff9b77'; g.lineWidth = 2;
         for (const [px, py, dx, dy] of [[cx - tw / 2, ty, 1, 1], [cx + tw / 2, ty, -1, 1], [cx - tw / 2, fy, 1, -1], [cx + tw / 2, fy, -1, -1]]) { g.beginPath(); g.moveTo(px + dx * 8, py); g.lineTo(px, py); g.lineTo(px, py + dy * 8); g.stroke(); }
-        g.fillStyle = '#5bff9b'; g.font = `900 ${Math.round(H * 0.034)}px monospace`; g.fillText('TARGET', cx - bw / 2, by - 3);
-      } else if (u.k === 'gen' || u.k === 'cmdr') { g.fillStyle = u.k === 'gen' ? '#45e3ff' : '#ff8a8a'; g.font = `900 ${Math.round(H * 0.032)}px monospace`; g.fillText(u.k === 'gen' ? 'PERISAI' : 'AURA', cx - bw / 2, by - 3); }
+        g.fillStyle = '#5bff9b'; g.font = `400 ${Math.round(H * 0.034)}px Tiny5, monospace`; g.fillText('TARGET', cx - bw / 2, by - 3);
+      } else if (u.k === 'gen' || u.k === 'cmdr') { g.fillStyle = u.k === 'gen' ? '#45e3ff' : '#ff8a8a'; g.font = `400 ${Math.round(H * 0.032)}px Tiny5, monospace`; g.fillText(u.k === 'gen' ? 'PERISAI' : 'AURA', cx - bw / 2, by - 3); }
     }
     if (u.id === f.focus) {
       const s = w * 0.36 + Math.sin(clock * 8) * 2, y0 = fy - h * 0.42;
@@ -417,6 +420,28 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
       g.lineWidth = 1;
     }
     if (u === drag?.a) { g.strokeStyle = '#45e3ff'; g.strokeRect(cx - w * 0.3, fy - h * 0.8, w * 0.6, h * 0.8); }
+    u.px = u.x;
+  };
+  // melee swings: a bright crescent at the point of contact + sparks
+  const drawSwings = () => {
+    for (const z of f.fx) {
+      if (z.k !== 'swing') continue;
+      const x = sx(z.x), y = wy(z.y, z.h), k = 1 - z.ttl / 0.24, r = H * (z.big ? 0.13 : 0.1) * laneK(z.y), dir = z.foe ? -1 : 1;
+      const c = z.foe ? '#ff6a4a' : DMG[z.dmg]?.col || '#bff6ff';
+      if (!seen.has(z)) {
+        seen.add(z);
+        sparks(x + dir * r * 0.4, y, z.foe ? '#ffb08a' : '#fff4c0', z.big ? 14 : 7, z.big ? 1.4 : 1);
+        if (z.big) { shake = Math.max(shake, 4); add({ k: 'ring', x: x + dir * r * 0.4, y, life: 0.25, max: 0.25, r: H * 0.08, c, w: 3 }); }
+      }
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = Math.max(0, 1 - k);
+      const a0 = -1.3 + k * 0.6, a1 = a0 + 2.1;
+      g.strokeStyle = c; g.lineWidth = r * 0.28 * (1 - k * 0.6);
+      g.beginPath(); dir > 0 ? g.arc(x - r * 0.5, y, r, a0, a1) : g.arc(x + r * 0.5, y, r, Math.PI - a1, Math.PI - a0); g.stroke();
+      g.strokeStyle = '#ffffff'; g.lineWidth = Math.max(1, r * 0.08);
+      g.beginPath(); dir > 0 ? g.arc(x - r * 0.5, y, r, a0 + 0.2, a1 - 0.2) : g.arc(x + r * 0.5, y, r, Math.PI - a1 + 0.2, Math.PI - a0 - 0.2); g.stroke();
+      g.globalAlpha = 1; g.lineWidth = 1; g.globalCompositeOperation = 'source-over';
+    }
   };
   // telegraphs: artillery zones + lock-ons
   const drawThreats = () => {
@@ -439,7 +464,7 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
         g.fillRect(cx - 1, y - 1, 2, 2);
         if (k < 0.3) { g.strokeStyle = '#ffd0a0aa'; g.beginPath(); g.moveTo(cx + 20 * k * 10, y - H * k * 3); g.lineTo(cx + 22 * k * 10, y - H * k * 3 - 10); g.stroke(); }
       }
-      g.font = `900 ${Math.round(H * 0.045)}px monospace`; g.fillStyle = '#ff6a6a'; g.fillText('! ARTILERI', 6, y - hh * 0.35);
+      g.font = `400 ${Math.round(H * 0.045)}px Tiny5, monospace`; g.fillStyle = '#ff6a6a'; g.fillText('! ARTILERI', 6, y - hh * 0.35);
     }
     for (const z of f.aims) {
       const x = f.foes.find((q) => q.id === z.src); if (!x) continue;
@@ -458,7 +483,7 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
         g.fillStyle = '#ff6a6a';
         const o = (clock * 60) % 24;
         for (let cx = sx(x.x) - o; cx > 0; cx -= 24) { g.beginPath(); g.moveTo(cx, y - H * 0.05); g.lineTo(cx - 8, y - H * 0.025); g.lineTo(cx, y); g.lineTo(cx - 3, y - H * 0.025); g.fill(); }
-        g.font = `900 ${Math.round(H * 0.04)}px monospace`;
+        g.font = `400 ${Math.round(H * 0.04)}px Tiny5, monospace`;
         g.fillText(z.kind === 'charge' ? '! SERUDUK' : z.kind === 'dive' ? '! DRONE BUNUH DIRI' : '! SERANGAN UDARA', 6, y - H * 0.075);
       }
     }
@@ -562,7 +587,6 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
       } else if (z.k === 'hit') {
         const x = sx(z.x), y = wy(z.y, z.h), foe = z.side === 'foe';
         const c = foe ? '#ff8a5a' : PCOL[z.kind] || '#ffe28a';
-        if (z.cover) { sparks(x, y, '#c8b890', 5, 0.7); smoke(x, y, 1, 0.6, '#6a6250'); continue; }
         if (z.big) explode(x, y, false);
         else if (z.kind === 'laser' || z.kind === 'plasma' || z.kind === 'slash') { add({ k: 'ring', x, y, life: 0.2, max: 0.2, r: H * 0.04, c }); sparks(x, y, c, 5); }
         else sparks(x, y, c, z.crit ? 9 : 3, z.crit ? 1.3 : 0.8);
@@ -622,7 +646,7 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
       g.globalCompositeOperation = 'lighter'; glow(x, y, r * 2.4, c, 0.7); g.globalCompositeOperation = 'source-over';
       g.fillStyle = '#0b1118'; g.strokeStyle = c; g.lineWidth = 1.5;
       g.beginPath(); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + Math.PI / 6; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * r, y + Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); g.lineWidth = 1;
-      g.fillStyle = c; g.font = `900 ${Math.round(r * 0.9)}px monospace`; g.textAlign = 'center';
+      g.fillStyle = c; g.font = `400 ${Math.round(r * 0.9)}px Tiny5, monospace`; g.textAlign = 'center';
       g.fillText(d.kind === 'repair' ? '+' : d.kind === 'od' ? 'OD' : 'x2', x, y + r * 0.32); g.textAlign = 'left';
     }
   };
@@ -633,12 +657,13 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
       const max = z.crit ? 0.9 : z.k === 'txt' ? 1 : 0.7, k = 1 - z.ttl / max, x = sx(z.x) + (z.k === 'num' ? Math.sin((z.x + z.v) * 7) * 8 : 0), y = wy(z.y, z.h) - k * H * 0.08;
       g.globalAlpha = Math.min(1, z.ttl * 4);
       const big = z.crit || z.tag === 'weak';
-      g.font = `900 ${Math.round(H * (z.k === 'txt' ? 0.045 : big ? 0.055 : 0.038) * (z.crit && k < 0.2 ? 1.3 : 1))}px monospace`;
+      g.font = `400 ${Math.round(H * (z.k === 'txt' ? 0.045 : big ? 0.055 : 0.038) * (z.crit && k < 0.2 ? 1.3 : 1))}px Tiny5, monospace`;
       const s = z.k === 'txt' ? z.s : fmt(z.v) + (z.crit ? '!' : '');
-      g.fillStyle = '#000'; g.fillText(s, x + 1, y + 1);
+      g.lineJoin = 'round'; g.lineWidth = Math.max(2.5, H * 0.009); g.strokeStyle = '#05080c';
+      g.strokeText(s, x, y);
       g.fillStyle = z.c || (z.crit ? '#fff3a0' : z.tag === 'weak' ? '#ffb34a' : z.tag === 'tough' || z.tag === 'shield' ? '#8a9aa8' : '#ffffff');
       g.fillText(s, x, y);
-      if (z.tag && z.k === 'num' && k < 0.6) { g.font = `900 ${Math.round(H * 0.026)}px monospace`; g.fillStyle = z.tag === 'weak' ? '#ffb34a' : '#8a9aa8'; g.fillText(z.tag === 'weak' ? 'EFEKTIF' : z.tag === 'shield' ? 'DIPERISAI' : 'TAHAN', x, y - H * 0.045); }
+      if (z.tag && z.k === 'num' && k < 0.6) { g.font = `400 ${Math.round(H * 0.026)}px Tiny5, monospace`; g.fillStyle = z.tag === 'weak' ? '#ffb34a' : '#8a9aa8'; g.fillText(z.tag === 'weak' ? 'EFEKTIF' : z.tag === 'shield' ? 'DIPERISAI' : 'TAHAN', x, y - H * 0.045); }
     }
     g.globalAlpha = 1; g.textAlign = 'left';
   };
@@ -664,7 +689,7 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
       if (!c) return;
       const y = laneY(l) - H * 0.06, x = W - 4 - (Math.floor(clock * 4) % 2) * 2;
       g.fillStyle = '#ff4d6a'; g.beginPath(); g.moveTo(x, y); g.lineTo(x - 7, y - 6); g.lineTo(x - 7, y + 6); g.fill();
-      g.font = `900 ${Math.round(H * 0.035)}px monospace`; g.textAlign = 'right'; g.fillText(`${c}`, x - 9, y + 4); g.textAlign = 'left';
+      g.font = `400 ${Math.round(H * 0.035)}px Tiny5, monospace`; g.textAlign = 'right'; g.fillText(`${c}`, x - 9, y + 4); g.textAlign = 'left';
     });
   };
   // CARRIER combat drones hovering ahead of their launcher
@@ -695,12 +720,11 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
     if (fight) drawThreats();
     drawWrecks(dt, drift);
     if (fight) drawDrops();
-    // units + barricades, far lanes first, the boss behind everything
+    // units, far lanes first, the boss behind everything
     const list = [...f.foes.filter((x) => x.alive && x.x < 112).map((u) => [u.boss ? -9 : u.y + (u.air ? 0.2 : 0), u]), ...f.allies.filter((a) => a.alive).map((a) => [a.y, a])];
-    if (fight || phase === 'setup') for (const c of f.cover) list.push([c.lane + 0.3, c]);
     list.sort((p, q) => p[0] - q[0]);
-    for (const [, u] of list) u.side ? drawUnit(u) : drawCover(u);
-    if (fight) drawDrones();
+    for (const [, u] of list) drawUnit(u);
+    if (fight) { drawDrones(); drawSwings(); }
     // boss parts: tap targets
     if (f.boss?.alive) for (const p of f.boss.parts) {
       const [x, y, r] = partAt(p);
@@ -730,7 +754,7 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
       // tactical bullet-time tint while dragging a machine between lanes
       g.fillStyle = 'rgba(20,90,130,0.14)'; g.fillRect(0, 0, W, H);
       g.strokeStyle = '#45e3ff88'; g.lineWidth = 2; g.strokeRect(1, 1, W - 2, H - 2); g.lineWidth = 1;
-      g.font = `900 ${Math.round(H * 0.034)}px monospace`; g.textAlign = 'center';
+      g.font = `400 ${Math.round(H * 0.034)}px Tiny5, monospace`; g.textAlign = 'center';
       g.fillStyle = '#000a'; g.fillRect(W / 2 - H * 0.24, H * 0.14, H * 0.48, H * 0.052);
       g.fillStyle = '#45e3ff'; g.fillText('TAKTIK · GERAK LAMBAT', W / 2, H * 0.178);
       g.textAlign = 'left';
@@ -819,8 +843,9 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
         const [bx, by, r] = partAt(p);
         if (Math.hypot(x - bx, y - by) < r * 1.8) { f.target = f.target === p.key ? null : p.key; sfx.skill?.(); hud(); return; }
       }
-      // tap an enemy (right of the barricades) to focus fire on it
-      if (x > sx(COVER_X + 4)) {
+      // tap an enemy to focus fire on it (a machine under the finger wins: it gets dragged)
+      const onAlly = f.allies.some((u) => { if (!u.alive) return false; const [cx, fy, w, h] = boxOf(u); return Math.abs(x - cx) < w * 0.3 && y < fy + 4 && y > fy - h * 0.8; });
+      if (!onAlly) {
         const hit = f.foes.filter((u) => u.alive && !u.boss && u.x < 100).map((u) => { const [cx, fy, w, h] = boxOf(u); return [Math.hypot(x - cx, (y - (fy - h * 0.4)) * 1.4), u, w]; }).filter((q) => q[0] < q[2] * 0.6).sort((p, q) => p[0] - q[0])[0];
         if (hit) { focus(f, hit[1].id); sfx.click?.(); hud(); return; }
       }
@@ -870,9 +895,9 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
     boom: (e) => sfx.boom?.(e.big), blast: () => sfx.blast?.(), skill: () => sfx.skill?.(), ulti: () => sfx.ulti?.(),
     break: (e) => { sfx.boom?.(true); banner(`${e.name} HANCUR · BOSS KESETRUM`); },
     rage: () => { sfx.wave?.({ boss: true }); banner('BOSS NGAMUK · SERANGAN MAKIN CEPET'); },
-    wave: (e) => { sfx.wave?.(e); coverIn = 0; banner(e.boss ? 'BOSS DATANG' : f.endless && f.wave % 5 === 1 && f.wave > 1 ? `GELOMBANG ${f.wave} · SKUAD DIPERBAIKI` : `GELOMBANG ${f.wave}`); },
+    wave: (e) => { sfx.wave?.(e); banner(e.boss ? 'BOSS DATANG' : f.endless && f.wave % 5 === 1 && f.wave > 1 ? `GELOMBANG ${f.wave} · SKUAD DIPERBAIKI` : `GELOMBANG ${f.wave}`); },
     tele: () => sfx.charge?.(), lock: () => sfx.charge?.(),
-    block: () => sfx.block?.(), cover: () => { sfx.knock?.(); banner('BARIKADE HANCUR', 'warn'); }, knock: () => sfx.knock?.(), stun: () => sfx.stun?.(),
+    block: () => sfx.block?.(), melee: (e) => { sfx.hit?.({ crit: e.big }); if (e.big || e.foe) sfx.knock?.(); }, knock: () => sfx.knock?.(), stun: () => sfx.stun?.(),
     heal: () => sfx.heal?.(), beam: () => sfx.beam?.(), emp: () => sfx.emp?.(), rail: () => sfx.rail?.(), chain: () => sfx.chain?.(),
     launch: () => sfx.launch?.(), guard: () => sfx.guard?.(), dash: () => sfx.dash?.(), pickup: () => sfx.coin?.(),
     perfect: () => sfx.heal?.(), combo: (e) => { sfx.skill?.(); banner(`COMBO x${e.n}!`, 'combo'); }, summon: () => banner('BOSS MANGGIL DRONE', 'warn'),
@@ -880,8 +905,8 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
     goal: () => { sfx.skill?.(); banner(f.goal === 'BERTAHAN' ? 'GARIS BERTAHAN!' : 'TARGET HANCUR · MISI BERES', 'combo'); },
   };
   const banner = (t, k = '') => { const b = document.createElement('div'); b.className = `gd-ban ${k}`; b.textContent = t; root.appendChild(b); setTimeout(() => b.remove(), 1600); };
-  let raf = 0, last = performance.now(), lastDraw = 0, acc = 0, hudT = 0, dead = false, clock = 0, stepT = 0, coverIn = 0;
-  // the road moves while marching, and in a fight whenever no enemy is on screen yet (or any more)
+  let raf = 0, last = performance.now(), lastDraw = 0, acc = 0, hudT = 0, dead = false, clock = 0, stepT = 0;
+  // the road only rolls while marching: in a fight the squad holds its ground and the enemy comes
   const setScroll = (on) => { if (on !== scrolling) { scrolling = on; host.classList.toggle('stop', !on); } };
   const frame = (now) => {
     raf = requestAnimationFrame(frame);
@@ -901,10 +926,9 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
       for (const e of f.ev) SFX[e.t]?.(e);
       f.ev.length = 0;
       spawnFx();
-      coverIn = Math.max(-1, coverIn - dt * 2.5);
       if (f.over && !ended) { ended = true; hud(); banner(f.endless ? `TAMAT · ${f.wave - 1} GELOMBANG` : f.raid ? 'WAKTU SERANGAN HABIS' : f.win ? 'BABAK BERES' : 'SKUAD MUNDUR'); const cb = onEnd; setTimeout(() => { if (!dead) { phase = 'idle'; cb?.(f); } }, 1100); }
     }
-    setScroll(phase === 'march' || (phase === 'fight' && !f.over && f.win === false && !f.foes.some((x) => x.alive && x.x < 100)));
+    setScroll(phase === 'march');
     stepWeather(real);
     draw(dt);
     frameDrawn(now);
@@ -932,12 +956,12 @@ export function createFrontView(host, { sfx = {}, speed = 1, ch = 1, acts = 5, b
     },
     // fight right where the squad stands; resolves through o.onEnd(f) when it is over
     fight(nf, o = {}) {
-      f = nf; act = o.act ?? act; title = o.title ?? title; ended = false; onEnd = o.onEnd; acc = 0; coverIn = o.setup ? 0 : 1;
+      f = nf; act = o.act ?? act; title = o.title ?? title; ended = false; onEnd = o.onEnd; acc = 0;
       foeImg.clear(); cards();
       goFight = () => {
         $('.gd-setup').hidden = true; root.classList.remove('in-setup'); phase = 'fight'; hud();
         if (f.goal) setTimeout(() => !dead && f === nf && banner(GOAL_START[f.goal], 'warn'), 600);
-        if (o.tip) showTip('SERET MESIN ATAS/BAWAH BUAT NGINDAR <b>ZONA MERAH</b> & PELURU · TAP <b>MUSUH</b> BUAT FOKUS TEMBAK · TAP <b>ITEM</b> YANG JATUH' + (f.queue.some((w) => w.foes.includes('boss')) || f.boss ? ' · TAP <b>PART BOSS</b> BUAT DIHANCURIN' : ''));
+        if (o.tip) showTip('SERET MESIN ATAS/BAWAH BUAT NGINDAR <b>ZONA MERAH</b> · MESIN <b>JARAK DEKAT</b> MAJU NYEGAT MUSUH DI JALURNYA · TAP <b>MUSUH</b> BUAT FOKUS TEMBAK · TAP <b>ITEM</b> YANG JATUH' + (f.queue.some((w) => w.foes.includes('boss')) || f.boss ? ' · TAP <b>PART BOSS</b> BUAT DIHANCURIN' : ''));
       };
       if (o.setup) { phase = 'setup'; place = 'ATUR FORMASI'; $('.gd-setup').hidden = false; root.classList.add('in-setup'); hud(); } else goFight();
     },

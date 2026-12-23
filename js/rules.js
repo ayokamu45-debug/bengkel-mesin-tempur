@@ -1,6 +1,6 @@
 // Economy, chests, pilots, skills, chapters and missions (v0.4).
 // Every number that affects the economy lives here so it can be balanced in one place.
-import { TIER, TIERS, WHEELS, ITEM, hash, ACC_SLOTS, ACC_ITEMS } from './data.js';
+import { CLASS_KEYS, TIER, TIERS, WHEELS, ITEM, hash, ACC_SLOTS, ACC_ITEMS } from './data.js?v=10';
 
 // ---- currencies & energy -------------------------------------------------------------
 export const START = { coin: 300, diamond: 150 }; // v2.8: diamonds easier to get (was 60)
@@ -15,11 +15,10 @@ export const energyMsOf = (chDone) => Math.round(ENERGY_MS * Math.max(0.4, 1 - 0
 export const REFILL = { diamond: 40, energy: 40, perDay: 2 };
 export const DAILY_WIN_DIAMOND = 10; // first wins each day (v2.8: was 5)
 export const DAILY_WIN_COUNT = 5; // v2.8: was 3
-export const REROLL_COST = 500;
+export const REROLL_COST = 1200; // v5.3: preserves Lv/Rank/Acc — pricier than building a fresh Lv.1 unit (500)
 export const BUILD_COST = 500; // v2.8: a normal (non-lucky) new build; the first machine is free
-// v2.2 SUPER LUCKY RAKIT: a paid build where every part wheel uses these tier odds (% of the wheel,
-// sum 100) instead of the normal table. Still a gamble, just a much luckier one.
-export const LUCKY = { diamond: 150, coin: 3000, pct: { UNBOUND: 1.5, UNREAL: 4, MITOS: 8, LEGENDA: 14, EPIK: 20, LANGKA: 22, BIASA: 20, RONGSOK: 10.5 } };
+// v5.3 SUPER LUCKY RAKIT: high-value 8-wheel lucky gacha (53% EPIK+ per wheel), priced to match ~1 chapter + daily gems
+export const LUCKY = { diamond: 400, coin: 8500, pct: { UNBOUND: 1.7, UNREAL: 4.5, MITOS: 8.9, LEGENDA: 15.6, EPIK: 22.3, LANGKA: 24.6, BIASA: 22.4 } };
 export const INV_MAX = 150;
 // Passive totals are capped so stacking a squad of the same class can't run away.
 export const CAP = { coin: 50, exp: 100 };
@@ -28,25 +27,24 @@ export const CAP = { coin: 50, exp: 100 };
 export const SCRAP = { RONGSOK: 4, BIASA: 8, LANGKA: 20, EPIK: 45, LEGENDA: 110, MITOS: 260, UNREAL: 600, UNBOUND: 1500 };
 
 // ---- chests ----------------------------------------------------------------------------
-// Diamond chests start at BIASA (uncommon); the coin chest is the junk-heavy one.
+// Diamond chests start at BIASA (uncommon); the coin chest is mostly BIASA.
 const PREMIUM = { BIASA: 52, LANGKA: 28, EPIK: 12, LEGENDA: 5.5, MITOS: 1.6, UNREAL: 0.75, UNBOUND: 0.15 };
-const BUDGET = { RONGSOK: 55, BIASA: 30, LANGKA: 11, EPIK: 3.2, LEGENDA: 0.7, MITOS: 0.1 };
-export const PART_SLOTS = ['rangka', 'lambung', 'reaktor', 'turret', 'kiri', 'kanan', 'modul'];
-export const SWAP_SLOTS = [...PART_SLOTS, 'pilot'];
+const BUDGET = { BIASA: 66.7, LANGKA: 24.4, EPIK: 7.1, LEGENDA: 1.6, MITOS: 0.2 };
+export const PART_SLOTS = ['rangka', 'lambung', 'kepala', 'reaktor', 'turret', 'kiri', 'kanan', 'modul'];
 export const ACC_KEYS = ACC_SLOTS.map((s) => s.key);
-// v0.8: TOKO sells accessories (and pilots), not parts. Parts only drop from missions (DROPS).
+// v0.8: TOKO sells accessories (and pilots), not parts. v13: missions drop accessories too (DROPS); parts only come from the RAKIT wheel.
 export const CHESTS = {
   aks: { key: 'aks', title: 'PETI AKSESORIS ELIT', cur: 'diamond', one: 40, ten: 360, odds: PREMIUM, slots: ACC_KEYS, pity: 50,
-    desc: 'Aksesoris ATAS, BELAKANG, SISI. Nambah stat + 1 bonus, dan keliatan di model mesin. Mulai dari BIASA, tiap 10x pasti EPIK+.' },
+    desc: 'Aksesoris buat 6 slot mesin. Nambah stat + 1 efek. Mulai dari BIASA, tiap 10x pasti EPIK+.' },
   pilot: { key: 'pilot', title: 'REKRUT PILOT', cur: 'diamond', one: 60, ten: 540, odds: PREMIUM, slots: ['pilot'], pity: 50,
     desc: 'Pilot punya skill pasif sendiri. Mulai dari BIASA. Tiap 10x pasti dapat EPIK ke atas. Maks 50 rekrut pasti LEGENDA+.' },
   aksk: { key: 'aksk', title: 'PETI AKSESORIS KOIN', cur: 'coin', one: 120, ten: 1080, odds: BUDGET, slots: ACC_KEYS, pity: 0,
-    desc: 'Peti aksesoris murah pakai koin. Kebanyakan RONGSOK dan BIASA, kadang hoki.' },
+    desc: 'Peti aksesoris murah pakai koin. Kebanyakan BIASA dan LANGKA, kadang hoki.' },
 };
-// Mission loot (not sold in TOKO): the first clear of an elite/boss mission gives a good part.
+// Mission loot: the first clear of an elite/boss mission gives a good accessory.
 export const DROPS = {
-  good: { key: 'good', odds: PREMIUM, slots: PART_SLOTS, pity: 0 },
-  junk: { key: 'junk', odds: BUDGET, slots: PART_SLOTS, pity: 0 },
+  good: { key: 'good', odds: PREMIUM, slots: ACC_KEYS, pity: 0 },
+  junk: { key: 'junk', odds: BUDGET, slots: ACC_KEYS, pity: 0 },
 };
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 const pickFrom = (arr) => arr[Math.floor(rand() * arr.length)];
@@ -378,10 +376,10 @@ export function actFight(m, act, key, r = rand) {
 // Reward wheel after a win: 1 spin per star.
 export const PRIZE = [
   { key: 'coin', short: 'KOIN', w: 35, col: '#6fdc7e', fill: '#1f4a2a' },
-  { key: 'junk', short: 'PART', w: 27, col: '#4fa8ff', fill: '#173a5c' },
+  { key: 'junk', short: 'ITEM', w: 27, col: '#4fa8ff', fill: '#173a5c' },
   { key: 'gem', short: 'DIAMOND', w: 18, col: '#3fd8ff', fill: '#124050' },
   { key: 'energy', short: 'ENERGI', w: 12, col: '#ffd34a', fill: '#4a3a12' },
-  { key: 'good', short: 'PART+', w: 8, col: '#c27dff', fill: '#3a1f52' },
+  { key: 'good', short: 'ITEM+', w: 8, col: '#c27dff', fill: '#3a1f52' },
 ];
 
 // ---- MODE INFINITE (v1.3) ------------------------------------------------------------------
@@ -408,9 +406,9 @@ export const INF_STEP = 10;
 export const INF_GEM_EVERY = 5, INF_GEM = 5;
 // weekly leaderboard prizes, by final rank (claimed in-game the week after)
 export const LB_REWARDS = [
-  { from: 1, to: 1, diamond: 600, perk: 'EPISODE SPESIAL: mesin lu dibikinin video' },
-  { from: 2, to: 2, diamond: 450, perk: 'EPISODE SPESIAL: mesin lu dibikinin video' },
-  { from: 3, to: 3, diamond: 350, perk: 'EPISODE SPESIAL: mesin lu dibikinin video' },
+  { from: 1, to: 1, diamond: 600, perk: 'DIBIKININ VIDEO: lu pilih mesinnya', video: true },
+  { from: 2, to: 2, diamond: 450, perk: 'Mesin lu dipamerin Atmin' },
+  { from: 3, to: 3, diamond: 350, perk: 'Mesin lu dipamerin Atmin' },
   { from: 4, to: 5, diamond: 250, perk: 'Mesin lu dipamerin Atmin' },
   { from: 6, to: 10, diamond: 180, perk: 'Mesin lu dipamerin Atmin' },
   { from: 11, to: 20, diamond: 100 },

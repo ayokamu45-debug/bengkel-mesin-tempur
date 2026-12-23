@@ -6,7 +6,7 @@ import { drawText, measure } from './pixfont.js';
 import { buildMecha } from './mecha3d.js';
 import { makeAura } from './aura.js';
 import { envFor } from './env.js';
-import { TIER, WHEELS, WHEEL_INDEX, poolOf } from './data.js';
+import { TIER, WHEELS, WHEEL_INDEX, poolOf } from './data.js?v=10';
 import { hemat, onHemat, frameDrawn } from './perf.js';
 
 const PIXEL = 1.5; // CSS px per rendered pixel (v0.9: a bit finer so the machines read better)

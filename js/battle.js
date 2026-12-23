@@ -1,6 +1,6 @@
 // Pixel art for briefings and chapter headers: environment per biome/mission type, mecha + enemy
 // sprites. BIOME palettes are shared with the 3D board (battle3d.js).
-import { hash } from './data.js';
+import { hash } from './data.js?v=10';
 
 export const W = 180, H = 240;
 const rnd = (seed) => { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909)) >>> 0) / 2 ** 32; };
@@ -54,6 +54,56 @@ export function drawEnvironment(ctx, m, { w = W, h = H } = {}) {
     // tank tracks and pine trees at the edges
     for (let y = 0; y < h; y += 3) { ctx.fillStyle = '#a2b2bf'; ctx.fillRect(70 + Math.round(Math.sin(y / 20) * 6), y, 3, 2); ctx.fillRect(104 + Math.round(Math.sin(y / 20) * 6), y, 3, 2); }
     for (let i = 0; i < 9; i++) { const side = i % 2; pine(ctx, side ? w - 12 - Math.floor(r() * 16) : 4 + Math.floor(r() * 16), 10 + Math.floor(r() * (h - 20))); }
+  }
+  if (m.biome === 'desert') {
+    // Wind-carved sand dunes, desert convoy tracks & sandstone rocks
+    for (let y = 10; y < h; y += 22) { ctx.fillStyle = '#a88d64'; ctx.fillRect(0, y, w, 2); ctx.fillStyle = '#6e5a3d'; ctx.fillRect(0, y + 2, w, 2); }
+    for (let i = 0; i < 6; i++) wall(ctx, 10 + Math.floor(r() * (w - 30)), Math.floor(r() * h), 14 + Math.floor(r() * 16), 8 + Math.floor(r() * 8), '#56432b', '#b09166');
+  }
+  if (m.biome === 'jungle') {
+    // Overgrown jungle canopy borders + muddy trail + ancient stone slabs
+    ctx.fillStyle = '#2d3724'; ctx.fillRect(58, 0, 64, h);
+    for (let i = 0; i < 12; i++) {
+      const side = i % 2;
+      const tx = side ? w - 16 - Math.floor(r() * 20) : 6 + Math.floor(r() * 20), ty = Math.floor(r() * h);
+      ctx.fillStyle = '#0e1a0e'; ctx.fillRect(tx - 8, ty - 8, 16, 16);
+      ctx.fillStyle = '#224224'; ctx.fillRect(tx - 7, ty - 7, 14, 14);
+      ctx.fillStyle = '#477a3e'; ctx.fillRect(tx - 5, ty - 6, 9, 8);
+    }
+  }
+  if (m.biome === 'neon') {
+    // Cyberpunk highway grid + glowing magenta/cyan lane strips!
+    ctx.fillStyle = '#141724'; ctx.fillRect(44, 0, 92, h);
+    for (let y = 0; y < h; y += 10) {
+      ctx.fillStyle = '#45e3ff'; ctx.fillRect(44, y, 2, 6); ctx.fillRect(134, y, 2, 6);
+      ctx.fillStyle = '#ff3ad8'; ctx.fillRect(89, y, 2, 5);
+    }
+    for (let i = 0; i < 6; i++) {
+      const bx = i % 2 ? w - 26 : 6, by = 18 + i * 34;
+      wall(ctx, bx, by, 20, 18, '#10121e', '#2f354f');
+      ctx.fillStyle = i % 2 ? '#ff3ad8' : '#45e3ff'; ctx.fillRect(bx + 3, by + 4, 14, 3);
+    }
+  }
+  if (m.biome === 'ash') {
+    // Volcanic basalt crust + glowing molten lava fissures!
+    for (let i = 0; i < 5; i++) {
+      let lx = 20 + Math.floor(r() * (w - 40)), ly = Math.floor(r() * h);
+      for (let k = 0; k < 18; k++) {
+        ctx.fillStyle = '#7a1a0c'; ctx.fillRect(lx - 1, ly - 1, 5, 4);
+        ctx.fillStyle = k % 3 ? '#ff5a2a' : '#ffd24a'; ctx.fillRect(lx, ly, 3, 2);
+        lx += Math.floor(r() * 5) - 2; ly += 3;
+      }
+    }
+  }
+  if (m.biome === 'toxic') {
+    // Industrial chemical floor + glowing green acid pools & hazard pipes!
+    pipe(ctx, 0, 52, w); pipe(ctx, 0, 148, w);
+    for (let i = 0; i < 5; i++) {
+      const px = 16 + Math.floor(r() * (w - 44)), py = 16 + Math.floor(r() * (h - 32));
+      ctx.fillStyle = '#182b0c'; ctx.fillRect(px - 2, py - 2, 22, 14);
+      ctx.fillStyle = '#6db81f'; ctx.fillRect(px, py, 18, 10);
+      ctx.fillStyle = '#c6ff3a'; ctx.fillRect(px + 3, py + 2, 10, 4);
+    }
   }
   // mission-type props (story flavour)
   const t = m.type;

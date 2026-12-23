@@ -5,15 +5,16 @@
 export const TIERS = [
   // key, label, tier chance %, wheel slice fill (darker = rarer), slice ink, bright UI colour, stat budget per part,
   // op: v0.8b bonus HP and ATTACK per part of this tier (rare parts are meant to feel overpowered)
-  // v0.8 odds ("tipis aja"): RONGSOK 40 -> 30, the rest of the table moves up a little.
-  { key: 'UNBOUND', label: 'UNBOUND', pct: 0.3,  fill: '#07050c', ink: '#ffffff', color: '#f1ecff', budget: 84, op: 0.45 },
-  { key: 'UNREAL',  label: 'UNREAL',  pct: 1.2,  fill: '#062124', ink: '#8afff0', color: '#2ff5d8', budget: 60, op: 0.3 },
-  { key: 'MITOS',   label: 'MITOS',   pct: 2.5,  fill: '#2a0710', ink: '#ffcf5a', color: '#ff4d6a', budget: 43, op: 0.2 },
-  { key: 'LEGENDA', label: 'LEGENDA', pct: 6,    fill: '#5c2a06', ink: '#ffd28a', color: '#ffa133', budget: 31, op: 0.12 },
-  { key: 'EPIK',    label: 'EPIK',    pct: 11,   fill: '#4b2585', ink: '#f1e4ff', color: '#c27dff', budget: 21, op: 0.07 },
-  { key: 'LANGKA',  label: 'LANGKA',  pct: 19,   fill: '#235ea6', ink: '#eef6ff', color: '#4fa8ff', budget: 13, op: 0.03 },
-  { key: 'BIASA',   label: 'BIASA',   pct: 30,   fill: '#62b56e', ink: '#0d1f10', color: '#6fdc7e', budget: 8, op: 0 },
-  { key: 'RONGSOK', label: 'RONGSOK', pct: 30,   fill: '#b4bbc1', ink: '#1d262f', color: '#a3acb3', budget: 4, op: 0 },
+  // RONGSOK is retired: nothing draws it any more (its old 30% was shared out over the other tiers in proportion).
+  // The tier and its parts stay defined because old saves and enemies still use them.
+  { key: 'UNBOUND', label: 'UNBOUND', pct: 0.43, fill: '#07050c', ink: '#ffffff', color: '#f1ecff', budget: 84, op: 0.45 },
+  { key: 'UNREAL',  label: 'UNREAL',  pct: 1.71, fill: '#062124', ink: '#8afff0', color: '#2ff5d8', budget: 60, op: 0.3 },
+  { key: 'MITOS',   label: 'MITOS',   pct: 3.57, fill: '#2a0710', ink: '#ffcf5a', color: '#ff4d6a', budget: 43, op: 0.2 },
+  { key: 'LEGENDA', label: 'LEGENDA', pct: 8.57, fill: '#5c2a06', ink: '#ffd28a', color: '#ffa133', budget: 31, op: 0.12 },
+  { key: 'EPIK',    label: 'EPIK',    pct: 15.72, fill: '#4b2585', ink: '#f1e4ff', color: '#c27dff', budget: 21, op: 0.07 },
+  { key: 'LANGKA',  label: 'LANGKA',  pct: 27.14, fill: '#235ea6', ink: '#eef6ff', color: '#4fa8ff', budget: 13, op: 0.03 },
+  { key: 'BIASA',   label: 'BIASA',   pct: 42.86, fill: '#62b56e', ink: '#0d1f10', color: '#6fdc7e', budget: 8, op: 0 },
+  { key: 'RONGSOK', label: 'RONGSOK', pct: 0,    fill: '#b4bbc1', ink: '#1d262f', color: '#a3acb3', budget: 4, op: 0 },
 ];
 
 // Items per tier on every wheel, in wheel order (sums to 32).
@@ -137,6 +138,91 @@ const EXTRA = {
 
 // Item rows: [wheel label, full name, stat focus (t/b/l/e), ...extra fields named in `extra`].
 // Physical parts (legs, body, core, turret, arms, module) use English names; the rest is Indonesian.
+// v8.8 MECHA art series: 5 designs per tier, each one a BODY, a HEAD and a pair of LEGS (assets/mecha).
+// [art, short name, body focus, leg kind, leg label, leg focus, head focus]
+const MECHA_SERIES = {
+  UNBOUND: [['genesis-crown', 'GENESIS', 'b', 'biped', 'HEAVY BIPED', 'b', 't'], ['eclipse-eternal', 'ECLIPSE', 't', 'digi', 'SPRINTER', 'l', 'l'], ['origin-prism', 'ORIGIN', 'e', 'biped', 'BIPED', 'e', 'e'], ['singularity-zero', 'SINGULAR 0', 'e', 'biped', 'BIPED', 'l', 'e'], ['sovereign-halo', 'SOVEREIGN', 'b', 'biped', 'HEAVY BIPED', 'b', 'b']],
+  UNREAL: [['void-halo', 'VOID HALO', 'e', 'biped', 'BIPED', 'e', 'e'], ['quantum-crown', 'QUANTUM', 'b', 'biped', 'HEAVY BIPED', 'b', 'e'], ['nebula-arc', 'NEBULA', 't', 'digi', 'SPRINTER', 'l', 't'], ['spectral-bloom', 'SPECTRAL', 'l', 'biped', 'BIPED', 'l', 'l'], ['prism-tempest', 'TEMPEST', 't', 'biped', 'BIPED', 't', 't']],
+  MITOS: [['phoenix-eclipse', 'PHOENIX', 't', 'digi', 'SPRINTER', 'l', 't'], ['astral-vortex', 'ASTRAL', 'e', 'biped', 'BIPED', 'e', 'e'], ['hydra-veil', 'HYDRA', 'b', 'biped', 'HEAVY BIPED', 'b', 'b'], ['lunar-prism', 'LUNAR', 'e', 'biped', 'BIPED', 'l', 'e'], ['celestial-crest', 'CELESTIAL', 'b', 'biped', 'HEAVY BIPED', 'b', 'l']],
+  LEGENDA: [['titan', 'TITAN', 'b', 'biped', 'HEAVY BIPED', 'b', 'b'], ['aegis', 'AEGIS', 'b', 'biped', 'HEAVY BIPED', 'b', 'e'], ['leviathan', 'LEVIATHAN', 't', 'biped', 'BIPED', 't', 't'], ['colossus', 'COLOSSUS', 'b', 'biped', 'HEAVY BIPED', 'b', 'b'], ['vanguard', 'VANGUARD', 'l', 'digi', 'SPRINTER', 'l', 'l']],
+  EPIK: [['bastion', 'BASTION', 'b', 'biped', 'HEAVY BIPED', 'b', 'b'], ['phantom', 'PHANTOM', 'l', 'digi', 'SPRINTER', 'l', 'l'], ['striker', 'STRIKER', 't', 'biped', 'BIPED', 't', 't'], ['pulse', 'PULSE', 'e', 'biped', 'BIPED', 'e', 'e'], ['surge', 'SURGE', 'e', 'biped', 'BIPED', 'l', 't']],
+  LANGKA: [['sentinel', 'SENTINEL', 'b', 'biped', 'BIPED', 'b', 'e'], ['specter', 'SPECTER', 'l', 'biped', 'BIPED', 'l', 'l'], ['vortex', 'VORTEX', 'e', 'biped', 'BIPED', 'e', 'e'], ['strider', 'STRIDER', 'l', 'digi', 'SPRINTER', 'l', 't'], ['bulwark', 'BULWARK', 'b', 'biped', 'HEAVY BIPED', 'b', 'b']],
+  BIASA: [['salvage', 'SALVAGE', 'b', 'biped', 'BIPED', 'b', 'e'], ['rivet', 'RIVET', 'b', 'biped', 'HEAVY BIPED', 'b', 'b'], ['patchwork', 'PATCHWORK', 'e', 'biped', 'BIPED', 'l', 'e'], ['scrap', 'SCRAP', 't', 'digi', 'SPRINTER', 'l', 't'], ['weld', 'WELD', 't', 'biped', 'BIPED', 'b', 'b']],
+};
+// v8.9 MECHA arms (assets/weapons): [art, short name, focus, combat kind]. The kind follows what the drawing shows.
+const MECHA_GUNS = {
+  UNBOUND: [['genesis-crusher', 'CRUSHER', 'b', 'hammer'], ['eclipse-sovereign', 'ECLIPSE', 't', 'blade'], ['singularity-zero', 'SINGULAR 0', 'e', 'beam'], ['sovereign-halo-rail', 'SOVEREIGN', 't', 'rail'], ['origin-prism-cannon', 'ORIGIN', 'e', 'plasma']],
+  UNREAL: [['quantum-monolith', 'MONOLITH', 'b', 'plasma'], ['nebula-arc-blade', 'NEBULA', 'l', 'scythe'], ['spectral-bloom', 'SPECTRAL', 'e', 'chainsaw'], ['void-halo-rail', 'VOID RAIL', 't', 'rail'], ['prism-tempest-siege', 'TEMPEST', 't', 'arc']],
+  MITOS: [['hydra-breaker', 'HYDRA', 'b', 'claw'], ['astral-vortex', 'ASTRAL', 'l', 'blade'], ['lunar-rail', 'LUNAR', 'e', 'beam'], ['celestial-bombard', 'CELESTIAL', 't', 'missile']],
+  LEGENDA: [['titan-maul', 'TITAN MAUL', 'b', 'hammer'], ['aegis-halberd', 'HALBERD', 't', 'axe'], ['storm-gatling', 'STORM GTL', 't', 'gatling'], ['titan-rail-lance', 'TITAN RAIL', 't', 'rail'], ['siege-howitzer', 'HOWITZER', 't', 'cannon']],
+  EPIK: [['kinetic-pile', 'KINETIC', 't', 'pile'], ['crimson-reaper', 'CRIMSON', 'l', 'scythe'], ['volt-scatter', 'VOLT', 'e', 'arc'], ['rail-carbine', 'CARBINE', 't', 'rail'], ['prism-mortar', 'PRISM MRT', 'e', 'plasma']],
+  LANGKA: [['piston-hammer', 'PISTON', 'b', 'hammer'], ['vise-talon', 'VISE TALON', 'b', 'claw'], ['vulcan-twin', 'VULCAN', 't', 'gatling'], ['vanguard-rifle', 'VANGUARD', 't', 'sniper'], ['barrage-quad', 'BARRAGE', 't', 'rocket']],
+  BIASA: [['scrap-auger', 'AUGER', 't', 'drill'], ['scrap-cleaver', 'CLEAVER', 'b', 'blade'], ['scrap-autocannon', 'AUTOCANNON', 't', 'cannon'], ['iron-longbarrel', 'LONGBARREL', 't', 'sniper'], ['salvage-pod', 'SALVAGE', 't', 'rocket']],
+};
+const MECHA_SHIELDS = {
+  UNBOUND: [['genesis-crown', 'GENESIS', 'b', 'shield'], ['eclipse-eternal', 'ECLIPSE', 'e', 'eshield'], ['origin-prism', 'ORIGIN', 'e', 'eshield'], ['singularity-zero', 'SINGULAR 0', 'e', 'eshield'], ['sovereign-halo', 'SOVEREIGN', 'b', 'shield']],
+  UNREAL: [['void-halo', 'VOID HALO', 'e', 'eshield'], ['quantum-crown', 'QUANTUM', 'e', 'eshield'], ['nebula-arc', 'NEBULA', 'l', 'shield'], ['spectral-bloom', 'SPECTRAL', 'b', 'shield'], ['prism-tempest', 'TEMPEST', 't', 'shield']],
+  MITOS: [['phoenix-eclipse', 'PHOENIX', 't', 'shield'], ['astral-vortex', 'ASTRAL', 'e', 'eshield'], ['hydra-veil', 'HYDRA', 'b', 'shield'], ['lunar-prism', 'LUNAR', 'e', 'eshield'], ['celestial-crest', 'CELESTIAL', 'b', 'shield']],
+  LEGENDA: [['sunbreaker', 'SUNBREAKER', 'b', 'shield'], ['leviathan-fang', 'LEVIATHAN', 't', 'shield'], ['golden-oath', 'OATH', 'b', 'shield'], ['aurora-crown', 'AURORA', 'b', 'shield'], ['obsidian-veil', 'OBSIDIAN', 'l', 'shield']],
+  EPIK: [['crimson-crescent', 'CRESCENT', 't', 'shield'], ['thunder-veil', 'THUNDER', 'b', 'shield'], ['phantom-crest', 'PHANTOM', 'l', 'shield'], ['glacier-prism', 'GLACIER', 'e', 'eshield'], ['ember-spiral', 'EMBER SPRL', 'b', 'shield']],
+  LANGKA: [['frost-talon', 'FROST', 'l', 'shield'], ['storm-coil', 'STORM COIL', 'e', 'eshield'], ['obsidian-fang', 'FANG', 'b', 'shield'], ['silver-crest', 'SILVER', 'b', 'shield'], ['ember-arc', 'EMBER ARC', 'b', 'shield']],
+  BIASA: [['rustfang', 'RUSTFANG', 'b', 'shield'], ['iron-echo', 'IRON ECHO', 'b', 'shield'], ['copper-warden', 'COPPER', 'b', 'shield'], ['slate-edge', 'SLATE', 'l', 'shield'], ['iron-patch', 'IRON PATCH', 'b', 'shield']],
+};
+// v8.12 LANDSHIP art series: 5 designs per tier, each one a BODY, an undercarriage (LEGS) and a TURRET (assets/landship).
+// [art, short name, body focus, body kind, leg focus, leg kind, leg label, turret focus, turret kind]
+const LAND_SERIES = {
+  UNBOUND: [['behemoth', 'BEHEMOTH', 'b', 'fortress', 'b', 'crawl4', 'QUAD CRAWLER', 't', 'cannon'], ['worldbreaker', 'WORLDBREAK', 'b', 'fortress', 'b', 'crawl4', 'QUAD CRAWLER', 't', 'mortar'], ['solar-crown', 'SOLAR CRWN', 'e', 'wedgeh', 'e', 'crawl4', 'QUAD CRAWLER', 'e', 'rail'], ['judgement', 'JUDGEMENT', 't', 'wedgeh', 'l', 'crawl4', 'QUAD CRAWLER', 't', 'rail'], ['black-sun', 'BLACK SUN', 'e', 'casemate', 'l', 'crawl4', 'QUAD CRAWLER', 'e', 'cannon']],
+  UNREAL: [['monolith', 'MONOLITH', 'b', 'casemate', 'b', 'crawl4', 'QUAD CRAWLER', 't', 'rail'], ['shardstorm', 'SHARDSTORM', 't', 'fortress', 'l', 'crawl4', 'QUAD CRAWLER', 't', 'cannon'], ['hollow-ring', 'HOLLOW RNG', 'e', 'wedgeh', 'l', 'crawl2', 'RING CRAWLER', 'e', 'rail'], ['leviathan', 'LEVIATHAN', 'b', 'fortress', 'b', 'crawl4', 'QUAD CRAWLER', 't', 'mortar'], ['tesseract', 'TESSERACT', 'e', 'casemate', 'e', 'crawl4', 'QUAD CRAWLER', 'e', 'cannon']],
+  MITOS: [['dreadkeep', 'DREADKEEP', 'b', 'fortress', 'b', 'crawl4', 'QUAD CRAWLER', 't', 'cannon'], ['cerberus', 'CERBERUS', 't', 'casemate', 'b', 'crawl4', 'QUAD CRAWLER', 't', 'mg'], ['wyvern', 'WYVERN', 'l', 'wedgeh', 'l', 'crawl4', 'QUAD CRAWLER', 't', 'rail'], ['iron-maw', 'IRON MAW', 't', 'casemate', 't', 'crawl2', 'TWIN CRAWLER', 't', 'mortar'], ['thornwall', 'THORNWALL', 'b', 'fortress', 'b', 'half', 'HALFTRACK', 't', 'mg']],
+  LEGENDA: [['warspear', 'WARSPEAR', 't', 'wedgeh', 'l', 'crawl2', 'TWIN CRAWLER', 't', 'rail'], ['cathedral', 'CATHEDRAL', 'b', 'fortress', 'b', 'crawl2', 'TWIN CRAWLER', 't', 'mg'], ['minotaur', 'MINOTAUR', 'b', 'casemate', 'b', 'crawl2', 'TWIN CRAWLER', 't', 'cannon'], ['phalanx', 'PHALANX', 'b', 'fortress', 'b', 'crawl2', 'TWIN CRAWLER', 'b', 'cannon'], ['drake', 'DRAKE', 't', 'casemate', 't', 'crawl2', 'TWIN CRAWLER', 'e', 'mortar']],
+  EPIK: [['casemate', 'CASEMATE', 'b', 'casemate', 'b', 'crawl2', 'TWIN CRAWLER', 't', 'mg'], ['ironclad', 'IRONCLAD', 'b', 'fortress', 'b', 'crawl2', 'TWIN CRAWLER', 't', 'cannon'], ['lancer', 'LANCER', 'l', 'wedgeh', 'l', 'siege', 'WHEELER', 't', 'rail'], ['scorpion', 'SCORPION', 't', 'wedgeh', 'l', 'crawl4', 'QUAD CRAWLER', 't', 'mg'], ['mantis', 'MANTIS', 't', 'casemate', 'l', 'half', 'HALFTRACK', 't', 'cannon']],
+  LANGKA: [['stormer', 'STORMER', 't', 'wedgeh', 'l', 'crawl2', 'TWIN CRAWLER', 't', 'cannon'], ['tortoise', 'TORTOISE', 'b', 'casemate', 'b', 'crawl2', 'TWIN CRAWLER', 'b', 'mortar'], ['watchtower', 'WATCHTOWER', 'e', 'fortress', 'b', 'crawl2', 'TWIN CRAWLER', 'e', 'mg'], ['twinhull', 'TWINHULL', 'l', 'casemate', 'b', 'crawl2', 'TWIN CRAWLER', 't', 'cannon'], ['bricklayer', 'BRICKLAYER', 'b', 'fortress', 'b', 'crawl2', 'TWIN CRAWLER', 't', 'missile']],
+  BIASA: [['scrapyard', 'SCRAPYARD', 'b', 'casemate', 'l', 'crawl2', 'RUSTY CRAWLER', 't', 'cannon'], ['boiler', 'BOILER', 'e', 'casemate', 'l', 'siege', 'WHEELER', 't', 'mortar'], ['bunker', 'BUNKER', 'b', 'fortress', 'b', 'crawl2', 'TWIN CRAWLER', 't', 'mg'], ['hauler', 'HAULER', 'l', 'wedgeh', 'l', 'siege', 'WHEELER', 't', 'cannon'], ['dozer', 'DOZER', 't', 'casemate', 'b', 'crawl2', 'TWIN CRAWLER', 'b', 'cannon']],
+};
+// HOVERCRAFT art series: 5 designs per tier, each one a BODY, a lift system (LEGS) and a TURRET (assets/hovercraft). Same columns.
+const HOVER_SERIES = {
+  UNBOUND: [['singularity', 'SINGULRTY', 'e', 'ringh', 'e', 'ring', 'GRAV SINGULARITY', 'e', 'rail'], ['halo', 'HALO', 'e', 'ringh', 'e', 'ring', 'GRAVITY RING', 'e', 'rail'], ['seraph', 'SERAPH', 'l', 'pod', 'l', 'fans', 'LIGHT WINGS', 't', 'mg'], ['sovereign', 'SOVEREIGN', 'b', 'saucer', 'l', 'disc', 'ANTIGRAV DISC', 't', 'missile'], ['colossus', 'COLOSSUS', 'b', 'saucer', 'b', 'skirt', 'AIR CUSHION', 't', 'cannon']],
+  UNREAL: [['prism', 'PRISM', 't', 'pod', 'e', 'disc', 'ANTIGRAV DISC', 'e', 'rail'], ['geode', 'GEODE', 'b', 'saucer', 'e', 'disc', 'CRYSTAL LIFT', 't', 'cannon'], ['mobius', 'MOBIUS', 'e', 'ringh', 'l', 'ring', 'GRAVITY RING', 'e', 'rail'], ['jelly', 'JELLY', 'l', 'saucer', 'l', 'fans', 'LIFT FAN', 'e', 'mortar'], ['cubic', 'CUBIC', 'b', 'pod', 'e', 'skirt', 'GRAV CUBES', 't', 'missile']],
+  MITOS: [['hellmouth', 'HELLMOUTH', 't', 'pod', 'b', 'skirt', 'AIR CUSHION', 't', 'cannon'], ['razorback', 'RAZORBACK', 'b', 'saucer', 'b', 'skirt', 'AIR CUSHION', 't', 'rail'], ['hydra', 'HYDRA', 't', 'pod', 'l', 'fans', 'TRIPLE LIFT', 't', 'mg'], ['sawmill', 'SAWMILL', 't', 'saucer', 'l', 'disc', 'SAW DISC', 't', 'cannon'], ['vulture', 'VULTURE', 'l', 'pod', 'l', 'fans', 'WING LIFT', 't', 'rail']],
+  LEGENDA: [['eclipse', 'ECLIPSE', 'e', 'ringh', 'e', 'ring', 'GRAVITY RING', 'e', 'rail'], ['pharaoh', 'PHARAOH', 'b', 'pod', 'b', 'disc', 'ANTIGRAV DISC', 't', 'mortar'], ['chariot', 'CHARIOT', 'l', 'pod', 'l', 'skirt', 'AIR CUSHION', 't', 'cannon'], ['kraken', 'KRAKEN', 't', 'saucer', 'l', 'ring', 'COIL LIFT', 't', 'mg'], ['belltower', 'BELLTOWER', 'b', 'saucer', 'l', 'fans', 'THRUSTER LIFT', 't', 'mortar']],
+  EPIK: [['wasp', 'WASP', 't', 'pod', 'l', 'fans', 'LIFT FAN', 't', 'rail'], ['stingray', 'STINGRAY', 'l', 'saucer', 'l', 'skirt', 'SEA SKIMMER', 't', 'mg'], ['halberd', 'HALBERD', 't', 'pod', 'e', 'disc', 'ANTIGRAV DISC', 't', 'cannon'], ['crab', 'CRAB', 'b', 'saucer', 'b', 'skirt', 'AIR CUSHION', 'b', 'cannon'], ['orbital', 'ORBITAL', 'e', 'ringh', 'e', 'ring', 'GRAVITY RING', 'e', 'rail']],
+  LANGKA: [['manta', 'MANTA', 'l', 'saucer', 'l', 'skirt', 'SEA SKIMMER', 't', 'rail'], ['limpet', 'LIMPET', 'b', 'saucer', 'e', 'disc', 'LIFT DISC', 'b', 'cannon'], ['courier', 'COURIER', 'l', 'pod', 'l', 'fans', 'LIFT PAD', 't', 'cannon'], ['twinpod', 'TWINPOD', 'l', 'pod', 'l', 'skirt', 'TWIN CUSHION', 't', 'missile'], ['gridiron', 'GRIDIRON', 'b', 'pod', 'b', 'skirt', 'AIR CUSHION', 't', 'missile']],
+  BIASA: [['dustpan', 'DUSTPAN', 'l', 'pod', 'b', 'skirt', 'AIR CUSHION', 't', 'cannon'], ['kettle', 'KETTLE', 'e', 'pod', 'l', 'fans', 'STEAM LIFT', 't', 'mortar'], ['barge', 'BARGE', 'b', 'pod', 'b', 'fans', 'LIFT FAN', 't', 'cannon'], ['bunker', 'BUNKER', 'b', 'saucer', 'b', 'skirt', 'RUBBER CUSHION', 't', 'mortar'], ['sledge', 'SLEDGE', 't', 'pod', 'l', 'skirt', 'AIR SLED', 't', 'cannon']],
+};
+// WARSHIP art series: 5 designs per tier, each one a BODY (upper ship), a lower hull with its drive (LEGS) and a TURRET (assets/warship). Same columns.
+const WAR_SERIES = {
+  UNBOUND: [['ark', 'ARK', 'b', 'dread', 'b', 'screw', 'QUAD SCREW', 't', 'cannon'], ['maelstrom', 'MAELSTROM', 'e', 'dread', 'e', 'wjet', 'VORTEX DRIVE', 'e', 'rail'], ['sun-barge', 'SUN BARGE', 'e', 'destroyer', 'l', 'wjet', 'SUN DRIVE', 't', 'cannon'], ['world-anchor', 'WRLD ANCHR', 'b', 'dread', 'b', 'wjet', 'CHAINED DRIVE', 'b', 'mortar'], ['judgement', 'JUDGEMENT', 't', 'destroyer', 'l', 'wjet', 'BLADE KEEL', 't', 'rail']],
+  UNREAL: [['iceberg', 'ICEBERG', 'b', 'dread', 'b', 'wjet', 'CRYSTAL DRIVE', 't', 'rail'], ['tide-glass', 'TIDE GLASS', 'l', 'destroyer', 'l', 'wjet', 'SLOT DRIVE', 'e', 'rail'], ['nautilus', 'NAUTILUS', 'b', 'dread', 'e', 'wjet', 'SPIRAL DRIVE', 't', 'cannon'], ['coral', 'CORAL', 'e', 'dread', 'b', 'wjet', 'CUBE DRIVE', 't', 'mg'], ['mirror', 'MIRROR', 'e', 'destroyer', 'e', 'wjet', 'SPLIT KEEL', 'e', 'rail']],
+  MITOS: [['kraken', 'KRAKEN', 't', 'dread', 'l', 'screw', 'TENTACLE DRIVE', 't', 'cannon'], ['megalodon', 'MEGALODON', 't', 'destroyer', 'l', 'wjet', 'SHARK KEEL', 't', 'cannon'], ['drowned-king', 'DROWNED KG', 'b', 'dread', 'b', 'screw', 'BONE SCREW', 't', 'mortar'], ['swordfish', 'SWORDFISH', 'l', 'destroyer', 'l', 'foil', 'TAIL FIN', 't', 'rail'], ['urchin', 'URCHIN', 'b', 'dread', 'b', 'screw', 'SPIKED SCREW', 'b', 'mortar']],
+  LEGENDA: [['leviathan', 'LEVIATHAN', 't', 'dread', 'l', 'foil', 'SERPENT TAIL', 't', 'cannon'], ['citadel', 'CITADEL', 'b', 'dread', 'b', 'screw', 'FORTRESS KEEL', 't', 'mg'], ['poseidon', 'POSEIDON', 'b', 'destroyer', 'l', 'screw', 'ROYAL KEEL', 'e', 'rail'], ['turtle-ship', 'TURTLE SHP', 'b', 'dread', 'b', 'screw', 'TWIN SCREW', 't', 'mortar'], ['aegis', 'AEGIS', 'b', 'destroyer', 'b', 'wjet', 'SHIELD KEEL', 'b', 'cannon']],
+  EPIK: [['stiletto', 'STILETTO', 'l', 'destroyer', 'l', 'wjet', 'WATERJET', 't', 'rail'], ['orca', 'ORCA', 'l', 'destroyer', 'l', 'screw', 'DUCTED SCREW', 't', 'cannon'], ['bastille', 'BASTILLE', 'b', 'dread', 'b', 'wjet', 'TWIN JET', 't', 'mortar'], ['barracuda', 'BARRACUDA', 't', 'destroyer', 'l', 'screw', 'SCALED KEEL', 't', 'cannon'], ['trident', 'TRIDENT', 't', 'cata', 'l', 'wjet', 'TRIPLE JET', 't', 'mg']],
+  LANGKA: [['corvette', 'CORVETTE', 'l', 'destroyer', 'l', 'wjet', 'TURBINE JET', 't', 'rail'], ['monitor', 'MONITOR', 'b', 'dread', 'b', 'wjet', 'SLAB KEEL', 't', 'cannon'], ['icebreaker', 'ICEBREAKER', 'b', 'dread', 'b', 'screw', 'RAM KEEL', 'b', 'mortar'], ['catamaran', 'CATAMARAN', 'l', 'cata', 'l', 'wjet', 'TWIN HULL', 't', 'cannon'], ['picket', 'PICKET', 'e', 'destroyer', 'l', 'screw', 'FINNED KEEL', 't', 'missile']],
+  BIASA: [['tug', 'TUG', 'b', 'destroyer', 'b', 'screw', 'SCREW', 't', 'cannon'], ['dredger', 'DREDGER', 't', 'dread', 'b', 'screw', 'BUCKET WHEEL', 't', 'cannon'], ['pontoon', 'PONTOON', 'l', 'cata', 'l', 'screw', 'OUTBOARD', 'b', 'mortar'], ['trawler', 'TRAWLER', 'b', 'dread', 'b', 'screw', 'SCREW', 't', 'rail'], ['pipeworks', 'PIPEWORKS', 'e', 'dread', 'b', 'wjet', 'PIPE JET', 't', 'mortar']],
+};
+// AIRCRAFT art series: 5 designs per tier, each one a BODY (airframe), an ENGINE (LEGS) and a belly gun (TURRET) (assets/aircraft). Same columns.
+const AIR_SERIES = {
+  UNBOUND: [['archangel', 'ARCHANGEL', 't', 'fighter', 'l', 'jet', 'SERAPH DRIVE', 't', 'rail'], ['world-eagle', 'WRLD EAGLE', 'b', 'bomber', 'b', 'jet', 'TALON DRIVE', 't', 'cannon'], ['sundisc', 'SUNDISC', 'e', 'gunship', 'e', 'vtol', 'SUN DRIVE', 't', 'cannon'], ['void', 'VOID', 'e', 'fighter', 'e', 'vtol', 'VOID DRIVE', 'e', 'rail'], ['last-light', 'LAST LIGHT', 'b', 'bomber', 'b', 'jet', 'ORGAN DRIVE', 't', 'mg']],
+  UNREAL: [['shardwing', 'SHARDWING', 't', 'fighter', 'l', 'jet', 'CRYSTAL JET', 't', 'rail'], ['needle', 'NEEDLE', 'l', 'fighter', 'l', 'jet', 'NEEDLE JET', 't', 'rail'], ['annulus', 'ANNULUS', 'e', 'gunship', 'e', 'vtol', 'RING DRIVE', 'e', 'rail'], ['origami', 'ORIGAMI', 'l', 'fighter', 'l', 'jet', 'FOLDED JET', 't', 'cannon'], ['swarm', 'SWARM', 'b', 'bomber', 'e', 'vtol', 'HIVE DRIVE', 't', 'missile']],
+  MITOS: [['wyrm', 'WYRM', 't', 'bomber', 'l', 'jet', 'DRAGON JET', 't', 'cannon'], ['reaper', 'REAPER', 't', 'fighter', 'e', 'vtol', 'RIB DRIVE', 't', 'mg'], ['manticore', 'MANTICORE', 'b', 'gunship', 'b', 'vtol', 'MANED JET', 't', 'rail'], ['bat', 'BAT', 'l', 'fighter', 'l', 'vtol', 'BAT DRIVE', 'e', 'rail'], ['shark', 'SHARK', 'l', 'fighter', 'l', 'jet', 'SHARK JET', 't', 'cannon']],
+  LEGENDA: [['griffin', 'GRIFFIN', 't', 'fighter', 'l', 'jet', 'WINGED JET', 't', 'cannon'], ['galleon', 'GALLEON', 'b', 'bomber', 'b', 'vtol', 'CASTLE DRIVE', 'b', 'mortar'], ['paladin', 'PALADIN', 'b', 'gunship', 'b', 'vtol', 'SHIELD JET', 't', 'cannon'], ['comet', 'COMET', 'e', 'fighter', 'l', 'jet', 'COMET JET', 'e', 'rail'], ['crown', 'CROWN', 'b', 'bomber', 'e', 'vtol', 'ROYAL DRIVE', 't', 'mortar']],
+  EPIK: [['hornet', 'HORNET', 't', 'gunship', 'l', 'jet', 'STINGER JET', 't', 'rail'], ['nightray', 'NIGHTRAY', 'l', 'bomber', 'l', 'jet', 'STEALTH JET', 't', 'missile'], ['cleaver', 'CLEAVER', 't', 'fighter', 'b', 'vtol', 'BLOCK JET', 't', 'cannon'], ['talon', 'TALON', 'l', 'fighter', 'l', 'vtol', 'CLAW JET', 't', 'mg'], ['beetle', 'BEETLE', 'b', 'gunship', 'b', 'vtol', 'SHELL DRIVE', 'b', 'cannon']],
+  LANGKA: [['falcon', 'FALCON', 'l', 'fighter', 'l', 'jet', 'INTERCEPTOR', 't', 'mg'], ['pelican', 'PELICAN', 'b', 'bomber', 'b', 'jet', 'TURBOFAN', 't', 'cannon'], ['arrow', 'ARROW', 'l', 'fighter', 'l', 'jet', 'ROCKET JET', 't', 'rail'], ['twinboom', 'TWINBOOM', 'l', 'gunship', 'l', 'jet', 'TWIN JET', 't', 'mg'], ['hammer', 'HAMMER', 't', 'bomber', 'b', 'vtol', 'BLOCK VTOL', 'b', 'mortar']],
+  BIASA: [['crate', 'CRATE', 'b', 'bomber', 'b', 'jet', 'CARGO JET', 't', 'cannon'], ['mosquito', 'MOSQUITO', 'l', 'gunship', 'l', 'prop', 'PISTON PROP', 't', 'rail'], ['bathtub', 'BATHTUB', 'b', 'gunship', 'b', 'vtol', 'BOILER JET', 't', 'mortar'], ['scaffold', 'SCAFFOLD', 'e', 'gunship', 'l', 'jet', 'FRAME JET', 't', 'cannon'], ['goose', 'GOOSE', 'l', 'bomber', 'l', 'jet', 'JET', 't', 'mortar']],
+};
+// CARRIER art series: 5 designs per tier, each one a BODY (deck and hangar), a lower hull with its drive (LEGS) and a TURRET (assets/carrier). Same columns.
+const CAR_SERIES = {
+  UNBOUND: [['genesis', 'GENESIS', 'b', 'mother', 'b', 'navalc', 'MOUNTAIN KEEL', 't', 'mortar'], ['orbit', 'ORBIT', 'e', 'mother', 'e', 'hoverc', 'SPHERE DRIVE', 'e', 'rail'], ['olympus', 'OLYMPUS', 'b', 'deck', 'b', 'navalc', 'TEMPLE KEEL', 't', 'cannon'], ['phoenix', 'PHOENIX', 't', 'hive', 'l', 'airc', 'FLAME TAIL', 't', 'cannon'], ['eternity', 'ETERNITY', 'e', 'mother', 'e', 'hoverc', 'INFINITY KEEL', 'e', 'rail']],
+  UNREAL: [['honeyglass', 'HONEYGLASS', 'e', 'hive', 'e', 'hoverc', 'CRYSTAL DRIVE', 'e', 'rail'], ['stack', 'STACK', 'b', 'deck', 'b', 'navalc', 'SLAB KEEL', 't', 'rail'], ['portal', 'PORTAL', 'e', 'mother', 'e', 'hoverc', 'GATE KEEL', 't', 'cannon'], ['seed', 'SEED', 'b', 'mother', 'l', 'airc', 'POD KEEL', 't', 'cannon'], ['fractal', 'FRACTAL', 't', 'hive', 'l', 'navalc', 'FRACTAL JET', 't', 'rail']],
+  MITOS: [['broodmother', 'BROODMOTHR', 'e', 'hive', 'b', 'navalc', 'LARVA KEEL', 't', 'rail'], ['maw', 'MAW', 't', 'hive', 'b', 'navalc', 'JAW KEEL', 't', 'cannon'], ['spider', 'SPIDER', 't', 'mother', 'l', 'crawlc', 'FANG JET', 't', 'mg'], ['necropolis', 'NECROPOLIS', 'b', 'mother', 'b', 'navalc', 'SKULL KEEL', 't', 'mortar'], ['raven', 'RAVEN', 'l', 'deck', 'l', 'airc', 'FEATHER KEEL', 't', 'rail']],
+  LEGENDA: [['basilica', 'BASILICA', 'b', 'hive', 'b', 'navalc', 'CATHEDRAL KEEL', 't', 'cannon'], ['dragon-nest', 'DRAGON NST', 't', 'hive', 'l', 'navalc', 'DRAGON KEEL', 't', 'cannon'], ['colosseum', 'COLOSSEUM', 'b', 'mother', 'b', 'navalc', 'ARENA KEEL', 't', 'mg'], ['pegasus', 'PEGASUS', 'l', 'deck', 'l', 'airc', 'WINGED KEEL', 't', 'rail'], ['crown-port', 'CROWN PORT', 'b', 'mother', 'e', 'navalc', 'ROYAL KEEL', 'b', 'mortar']],
+  EPIK: [['hive', 'HIVE', 'e', 'hive', 'b', 'navalc', 'HEX JET', 't', 'missile'], ['nest', 'NEST', 'e', 'hive', 'l', 'airc', 'TURBINE RING', 't', 'mortar'], ['splitdeck', 'SPLITDECK', 't', 'deck', 'l', 'navalc', 'SPLIT KEEL', 't', 'rail'], ['beetle', 'BEETLE', 'b', 'hive', 'b', 'navalc', 'SHELL KEEL', 'b', 'cannon'], ['quiver', 'QUIVER', 't', 'deck', 'l', 'navalc', 'TUBE JET', 't', 'missile']],
+  LANGKA: [['flattop', 'FLATTOP', 'b', 'deck', 'b', 'navalc', 'TWIN SCREW', 't', 'cannon'], ['ski-jump', 'SKI JUMP', 'l', 'deck', 'l', 'hoverc', 'SKI KEEL', 't', 'rail'], ['twindeck', 'TWINDECK', 't', 'deck', 'b', 'navalc', 'TWIN JET', 't', 'mg'], ['drum', 'DRUM', 'e', 'hive', 'b', 'navalc', 'DRUM KEEL', 't', 'mortar'], ['island', 'ISLAND', 'b', 'mother', 'b', 'navalc', 'STEPPED KEEL', 't', 'missile']],
+  BIASA: [['shed', 'SHED', 'b', 'hive', 'b', 'navalc', 'SCREW', 't', 'cannon'], ['raft', 'RAFT', 'l', 'deck', 'l', 'navalc', 'OUTBOARD', 'b', 'mortar'], ['container', 'CONTAINER', 'b', 'hive', 'b', 'navalc', 'BOX JET', 't', 'missile'], ['gantry', 'GANTRY', 'e', 'hive', 'b', 'crawlc', 'PADDLE WHEEL', 't', 'cannon'], ['ramp', 'RAMP', 't', 'deck', 'l', 'navalc', 'RUDDER KEEL', 't', 'mg']],
+};
+const JUNK_HEADS = [['HARD HAT', 'Hard Hat', 'b'], ['BUCKET', 'Old Bucket', 'b'], ['BROKEN TV', 'Broken TV', 'e'], ['RICE POT', 'Rice Pot', 'b'], ['CONE', 'Traffic Cone', 'l'], ['FISHBOWL', 'Fish Bowl', 'e'], ['SPEAKER', 'Loudspeaker', 'e'], ['PAINT CAN', 'Paint Can', 't']];
+// A mecha's BODY budget is shared with its HEAD, so the extra wheel does not make the class stronger.
+const HEAD_SHARE = 0.4;
+
 const SLOTS = [
   { key: 'kelas', title: 'CLASS', hint: 'Platform mesin: bentuk, cara gerak, dan pool part-nya.', focus: 'b', special: 'class' },
   {
@@ -185,7 +271,7 @@ const SLOTS = [
     ],
   },
   {
-    key: 'turret', title: 'TURRET', hint: 'Senjata di punggung unit.', focus: 't', extra: ['kind'],
+    key: 'turret', title: 'TURRET', hint: 'Senjata di punggung atau perut unit.', focus: 't', extra: ['kind'],
     items: [
       ['GUNGNIR', 'Gungnir Orbital Cannon', 't', 'rail'],
       ['TWIN MSL', 'Twin Missile Launcher', 't', 'missile'], ['TRI-RAIL', 'Triple Railgun', 't', 'rail'],
@@ -317,9 +403,9 @@ export function hash(s) {
   return h >>> 0;
 }
 
-function makeStats(id, tierKey, itemFocus, slotFocus) {
+function makeStats(id, tierKey, itemFocus, slotFocus, share = 1) {
   // budget wobbles ±1 per item; half goes to the item's own focus stat, the rest is spread out
-  const budget = TIER[tierKey].budget + ((hash(id) % 3) - 1);
+  const budget = (TIER[tierKey].budget + ((hash(id) % 3) - 1)) * share;
   const w = { tembak: 1, baja: 1, lincah: 1, energi: 1 };
   w[FOCUS[itemFocus]] += 3;
   w[FOCUS[slotFocus]] += 1;
@@ -354,6 +440,7 @@ function buildPool(slot, rows, idBase, extra = {}) {
 // A class pool: the original row of each tier keeps its old id (`rangka-<n>`), the 24 newer rows
 // get `rangka-<class>-<n>`. 32 items, same MIX as the other wheels.
 function buildClassPool(slot, k, legacy) {
+  const share = k === 'MECHA' && slot.key === 'lambung' ? 1 - HEAD_SHARE : 1;
   const old = slot.items[k], more = EXTRA[slot.key][k];
   if (old.length !== 8 || more.length !== 24) throw new Error(`Pool ${slot.key}/${k} needs 8 + 24 rows`);
   const out = [];
@@ -362,12 +449,73 @@ function buildClassPool(slot, k, legacy) {
     const rows = [[old[ti], `${slot.key}-${legacy + ti}`], ...more.slice(m, m + n - 1).map((r, j) => [r, `${slot.key}-${k.toLowerCase()}-${m + j}`])];
     m += n - 1;
     for (const [[short, name, focus, ...rest], id] of rows) {
-      const item = { id, slot: slot.key, short, name, tier, stats: makeStats(id, tier, focus, slot.focus), w: TIER[tier].pct / n, cls: k };
+      const item = { id, slot: slot.key, short, name, tier, stats: makeStats(id, tier, focus, slot.focus, share), w: TIER[tier].pct / n, cls: k, ...(share < 1 && { share }) };
       slot.extra.forEach((key, n2) => { item[key] = rest[n2]; });
       out.push(item);
     }
   });
   return out;
+}
+
+// The new MECHA / LANDSHIP / HOVERCRAFT / WARSHIP / AIRCRAFT / CARRIER parts of one slot, from a table of designs per tier. `art` names the drawing.
+function mechaItems(slot, focus, share, rowOf, table = MECHA_SERIES, cls = 'MECHA') {
+  return Object.entries(table).flatMap(([tier, rows]) => rows.map((r) => {
+    const [name, f, more] = rowOf(r, r[0].split('-').map((s) => s[0].toUpperCase() + s.slice(1)).join(' ')), id = `${slot}-${cls[0].toLowerCase()}-${r[0]}`;
+    return { id, slot, short: r[1], name, tier, stats: makeStats(id, tier, f, focus, share), w: TIER[tier].pct / rows.length, cls, art: r[0], ...more, ...(share < 1 && { share }) };
+  }));
+}
+const MECHA_NEW = {
+  rangka: (s) => mechaItems('rangka', s.focus, 1, (r, n) => [`${n} Legs`, r[5], { kind: r[3], sub: r[4] }]),
+  lambung: (s) => mechaItems('lambung', s.focus, 1 - HEAD_SHARE, (r, n) => [`${n} Torso`, r[2], { kind: 'block' }]),
+  kanan: (s) => mechaItems('kanan', s.focus, 1, (r, n) => [n, r[2], { kind: r[3] }], MECHA_GUNS),
+  kiri: (s) => mechaItems('kiri', s.focus, 1, (r, n) => [`${n} Shield`, r[2], { kind: r[3] }], MECHA_SHIELDS),
+};
+const LAND_NEW = {
+  lambung: (s) => mechaItems('lambung', s.focus, 1, (r, n) => [`${n} Hull`, r[2], { kind: r[3] }], LAND_SERIES, 'LANDSHIP'),
+  rangka: (s) => mechaItems('rangka', s.focus, 1, (r, n) => [`${n} Tracks`, r[4], { kind: r[5], sub: r[6] }], LAND_SERIES, 'LANDSHIP'),
+  turret: (s) => mechaItems('turret', s.focus, 1, (r, n) => [`${n} Turret`, r[7], { kind: r[8] }], LAND_SERIES, 'LANDSHIP'),
+};
+const HOVER_NEW = {
+  lambung: (s) => mechaItems('lambung', s.focus, 1, (r, n) => [`${n} Hull`, r[2], { kind: r[3] }], HOVER_SERIES, 'HOVERCRAFT'),
+  rangka: (s) => mechaItems('rangka', s.focus, 1, (r, n) => [`${n} Lift`, r[4], { kind: r[5], sub: r[6] }], HOVER_SERIES, 'HOVERCRAFT'),
+  turret: (s) => mechaItems('turret', s.focus, 1, (r, n) => [`${n} Turret`, r[7], { kind: r[8] }], HOVER_SERIES, 'HOVERCRAFT'),
+};
+const WAR_NEW = {
+  lambung: (s) => mechaItems('lambung', s.focus, 1, (r, n) => [`${n} Hull`, r[2], { kind: r[3] }], WAR_SERIES, 'WARSHIP'),
+  rangka: (s) => mechaItems('rangka', s.focus, 1, (r, n) => [`${n} Keel`, r[4], { kind: r[5], sub: r[6] }], WAR_SERIES, 'WARSHIP'),
+  turret: (s) => mechaItems('turret', s.focus, 1, (r, n) => [`${n} Turret`, r[7], { kind: r[8] }], WAR_SERIES, 'WARSHIP'),
+};
+const AIR_NEW = {
+  lambung: (s) => mechaItems('lambung', s.focus, 1, (r, n) => [`${n} Airframe`, r[2], { kind: r[3] }], AIR_SERIES, 'AIRCRAFT'),
+  rangka: (s) => mechaItems('rangka', s.focus, 1, (r, n) => [`${n} Engine`, r[4], { kind: r[5], sub: r[6] }], AIR_SERIES, 'AIRCRAFT'),
+  turret: (s) => mechaItems('turret', s.focus, 1, (r, n) => [`${n} Belly Gun`, r[7], { kind: r[8] }], AIR_SERIES, 'AIRCRAFT'),
+};
+const CAR_NEW = {
+  lambung: (s) => mechaItems('lambung', s.focus, 1, (r, n) => [`${n} Hull`, r[2], { kind: r[3] }], CAR_SERIES, 'CARRIER'),
+  rangka: (s) => mechaItems('rangka', s.focus, 1, (r, n) => [`${n} Keel`, r[4], { kind: r[5], sub: r[6] }], CAR_SERIES, 'CARRIER'),
+  turret: (s) => mechaItems('turret', s.focus, 1, (r, n) => [`${n} Turret`, r[7], { kind: r[8] }], CAR_SERIES, 'CARRIER'),
+};
+const headItems = () => [
+  ...mechaItems('kepala', 'e', HEAD_SHARE, (r, n) => [`${n} Head`, r[6]]),
+  ...JUNK_HEADS.map(([short, name, f], i) => ({ id: `kepala-${i}`, slot: 'kepala', short, name, tier: 'RONGSOK', stats: makeStats(`kepala-${i}`, 'RONGSOK', f, 'e', HEAD_SHARE), w: TIER.RONGSOK.pct / JUNK_HEADS.length, cls: 'MECHA', share: HEAD_SHARE })),
+];
+// Which drawing a mecha part uses. Older parts (and enemies) take one of the 5 designs of their tier.
+export const artOf = (it, seed = '') => {
+  if (it.art) return it.art;
+  const rows = MECHA_SERIES[it.tier] || MECHA_SERIES.BIASA;
+  return rows[hash(it.id + seed) % rows.length][0];
+};
+// Same for a LANDSHIP, HOVERCRAFT, WARSHIP, AIRCRAFT or CARRIER part, including the turrets it shares with other classes.
+const seriesArt = (series) => (it, seed = '') => {
+  if (it.art) return it.art;
+  const rows = series[it.tier] || series.BIASA;
+  return rows[hash(it.id + seed) % rows.length][0];
+};
+export const landArtOf = seriesArt(LAND_SERIES), hoverArtOf = seriesArt(HOVER_SERIES), warArtOf = seriesArt(WAR_SERIES), airArtOf = seriesArt(AIR_SERIES), carArtOf = seriesArt(CAR_SERIES);
+// The head an older mecha gets: same design and tier as its body.
+export function headFor(body) {
+  if (body.tier !== 'RONGSOK') return `kepala-m-${artOf(body)}`;
+  return `kepala-${hash(body.id) % JUNK_HEADS.length}`;
 }
 
 // Which arm weapons fit which class (v0.8b). A jet with a battle axe or a ship with a tower
@@ -397,7 +545,7 @@ function armPools(items) {
   }));
 }
 
-export const WHEELS = SLOTS.map((slot) => {
+export const WHEELS = [...SLOTS.map((slot) => {
   const base = { key: slot.key, title: slot.title, hint: slot.hint };
   if (slot.special === 'class') {
     return { ...base, special: 'class', items: CLASS_KEYS.map((k, i) => ({ id: `kelas-${i}`, slot: 'kelas', key: k, short: k, name: CLASSES[k].name, tier: 'KELAS', w: 100 / CLASS_KEYS.length, fill: CLASSES[k].fill, ink: CLASSES[k].col, stats: ZERO() })) };
@@ -408,7 +556,16 @@ export const WHEELS = SLOTS.map((slot) => {
   if (slot.perClass) {
     const pools = {};
     CLASS_KEYS.forEach((k, ci) => { pools[k] = buildClassPool(slot, k, ci * 8); });
-    return { ...base, pools, items: Object.values(pools).flat() };
+    // MECHA spins the new designs plus the RONGSOK parts; its older parts stay in `items` for old saves and enemies
+    // (every other class works the same way)
+    const items = Object.values(pools).flat(), fresh = MECHA_NEW[slot.key](slot), land = LAND_NEW[slot.key](slot), hover = HOVER_NEW[slot.key](slot), war = WAR_NEW[slot.key](slot), air = AIR_NEW[slot.key](slot), car = CAR_NEW[slot.key](slot);
+    pools.MECHA = [...fresh, ...pools.MECHA.filter((it) => it.tier === 'RONGSOK')];
+    pools.LANDSHIP = [...land, ...pools.LANDSHIP.filter((it) => it.tier === 'RONGSOK')];
+    pools.HOVERCRAFT = [...hover, ...pools.HOVERCRAFT.filter((it) => it.tier === 'RONGSOK')];
+    pools.WARSHIP = [...war, ...pools.WARSHIP.filter((it) => it.tier === 'RONGSOK')];
+    pools.AIRCRAFT = [...air, ...pools.AIRCRAFT.filter((it) => it.tier === 'RONGSOK')];
+    pools.CARRIER = [...car, ...pools.CARRIER.filter((it) => it.tier === 'RONGSOK')];
+    return { ...base, pools, items: [...items, ...fresh, ...land, ...hover, ...war, ...air, ...car] };
   }
   let items = buildPool(slot, slot.items, 0);
   if (slot.more) {
@@ -425,23 +582,49 @@ export const WHEELS = SLOTS.map((slot) => {
     for (const it of items) it.w = TIER[it.tier].pct / n[it.tier];
     items = items.sort((x, y) => TIER[y.tier].rank - TIER[x.tier].rank);
   }
-  if (slot.key === 'kanan' || slot.key === 'kiri') return { ...base, items, pools: armPools(items) };
+  if (slot.key === 'kanan' || slot.key === 'kiri') {
+    // MECHA has its own arms plus the RONGSOK ones; the shared arms stay for the other classes, old saves and enemies
+    const fresh = MECHA_NEW[slot.key](slot), pools = armPools(items);
+    pools.MECHA = [...fresh, ...pools.MECHA.filter((it) => it.tier === 'RONGSOK')];
+    return { ...base, items: [...items, ...fresh], pools };
+  }
+  if (slot.key === 'turret') {
+    // Every class but MECHA has its own turrets plus the RONGSOK ones; MECHA keeps the shared wheel
+    const land = LAND_NEW.turret(slot), hover = HOVER_NEW.turret(slot), war = WAR_NEW.turret(slot), air = AIR_NEW.turret(slot), car = CAR_NEW.turret(slot), pools = Object.fromEntries(CLASS_KEYS.map((k) => [k, items]));
+    pools.LANDSHIP = [...land, ...items.filter((it) => it.tier === 'RONGSOK')];
+    pools.HOVERCRAFT = [...hover, ...items.filter((it) => it.tier === 'RONGSOK')];
+    pools.WARSHIP = [...war, ...items.filter((it) => it.tier === 'RONGSOK')];
+    pools.AIRCRAFT = [...air, ...items.filter((it) => it.tier === 'RONGSOK')];
+    pools.CARRIER = [...car, ...items.filter((it) => it.tier === 'RONGSOK')];
+    return { ...base, items: [...items, ...land, ...hover, ...war, ...air, ...car], pools };
+  }
   return { ...base, items };
-});
+}),
+// HEAD is the last wheel on purpose: saves store parts by wheel position. Only MECHA spins it.
+{ key: 'kepala', title: 'HEAD', hint: 'Kepala mecha: sensor dan otak tempur.', items: headItems() }];
+// How many wheels a class spins.
+export const wheelCount = (cls) => WHEELS.length - (cls === 'MECHA' ? 0 : 1);
 // Items a draft actually spins on this wheel (LEGS / BODY are filtered by the class BEFORE the draw).
-export const poolOf = (wheel, cls) => (wheel.pools ? wheel.pools[cls] || wheel.pools.MECHA : wheel.items);
+// Retired tiers never come up.
+const live = (items) => items.filter((it) => it.tier !== 'RONGSOK');
+const DRAW = new Map(WHEELS.map((w) => [w, w.pools ? Object.fromEntries(Object.entries(w.pools).map(([k, p]) => [k, live(p)])) : live(w.items)]));
+export const poolOf = (wheel, cls) => { const d = DRAW.get(wheel); return wheel.pools ? d[cls] || d.MECHA : d; };
 
 export const ITEM = Object.fromEntries(WHEELS.flatMap((w) => w.items.map((it) => [it.id, it])));
 export const SLOT_TITLE = Object.fromEntries(WHEELS.map((w) => [w.key, w.title]));
 export const WHEEL_INDEX = Object.fromEntries(WHEELS.map((w, i) => [w.key, i]));
 
-// ---- accessories (v0.8): bought in TOKO, 3 slots per machine, small stats + one bonus ------
-// They are not part of the RAKIT wheels; each one also shows on the 3D model (`kind` = mesh).
+// ---- accessories (v0.8, v10): bought in TOKO, 6 slots per machine, small stats + one bonus ------
+// They are not part of the RAKIT wheels; `kind` = the item's picture (item_ico.js).
 // Rows per slot in tier order: UNBOUND 1, UNREAL 1, MITOS 1, LEGENDA 2, EPIK 2, LANGKA 3, BIASA 3, RONGSOK 3.
 export const ACC_SLOTS = [
   { key: 'aks1', title: 'AKS. ATAS', where: 'atas', hint: 'Dipasang di atap / kepala mesin.' },
   { key: 'aks2', title: 'AKS. BELAKANG', where: 'belakang', hint: 'Dipasang di punggung / buritan.' },
   { key: 'aks3', title: 'AKS. SISI', where: 'sisi', hint: 'Dipasang di kedua sisi badan.' },
+  // v10 slots are `light`: a small stat boost, no rarity multiplier. Their effect is the point.
+  { key: 'aks4', title: 'CHIP', where: 'dalam', hint: 'Otak mesin: kritikal dan pemburu bos.', light: true },
+  { key: 'aks5', title: 'LAPISAN', where: 'kulit', hint: 'Lapisan badan: tahan damage dan pulih sendiri.', light: true },
+  { key: 'aks6', title: 'JIMAT', where: 'kokpit', hint: 'Pegangan pilot: sedot HP dan biaya murah.', light: true },
 ];
 const ACC_MIX = [['UNBOUND', 1], ['UNREAL', 1], ['MITOS', 1], ['LEGENDA', 2], ['EPIK', 2], ['LANGKA', 3], ['BIASA', 3], ['RONGSOK', 3]];
 // fx: hp / atk / crit / dodge / en (skill energy) / aspd. Value grows with rarity rank.
@@ -452,6 +635,12 @@ export const ACC_FX = {
   dodge: { name: 'MENGHINDAR', base: 1, step: 0.8, text: (p) => `Menghindar +${p}%` },
   en: { name: 'ENERGI', base: 4, step: 2.5, text: (p) => `Energi skill +${p}% lebih cepat` },
   aspd: { name: 'TEMPO', base: 2, step: 1.5, text: (p) => `Kecepatan serang +${p}%` },
+  cdmg: { name: 'LUKA KRITIS', base: 5, step: 4, text: (p) => `Damage kritikal +${p}%` },
+  boss: { name: 'PEMBURU BOS', base: 4, step: 3, text: (p) => `Damage ke bos +${p}%` },
+  armor: { name: 'ARMOR', base: 2, step: 1.4, text: (p) => `Damage diterima -${p}%` },
+  regen: { name: 'PULIH', base: 1, step: 0.6, text: (p) => `Pulih ${p}% HP tiap 5 detik` },
+  steal: { name: 'SEDOT HP', base: 1, step: 0.8, text: (p) => `${p}% damage jadi HP` },
+  cost: { name: 'HEMAT', base: 2, step: 1.4, text: (p) => `Biaya turun perang -${p}%` },
 };
 const ACC_ROWS = {
   aks1: [
@@ -478,19 +667,42 @@ const ACC_ROWS = {
     ['BOLTS', 'Baut Hias', 'spikes', 'atk'], ['TARP', 'Terpal Biru', 'net', 'dodge'], ['XMAS LIGHT', 'Lampu Natal', 'lights', 'en'],
     ['STICKERS', 'Stiker Bengkel', 'emblem', 'crit'], ['KARUNG', 'Karung Beras', 'sandbag', 'hp'],
   ],
+  // v10: CHIP, LAPISAN, JIMAT. No RONGSOK row (that tier no longer drops).
+  aks4: [
+    ['ORACLE', 'Chip Peramal', 'skull', 'boss'], ['OVERMIND', 'Otak Induk', 'chip', 'cdmg'], ['KILLSHOT', 'Chip Pembunuh', 'scope', 'cdmg'],
+    ['GIANTBANE', 'Pemburu Raksasa', 'skull', 'boss'], ['DEADEYE', 'Mata Dewa', 'scope', 'crit'],
+    ['SURGE', 'Chip Lonjakan', 'volt', 'en'], ['HUNTER', 'Chip Pemburu', 'skull', 'boss'],
+    ['TRACKER', 'Chip Pelacak', 'scope', 'crit'], ['CALC', 'Chip Kalkulator', 'chip', 'cdmg'], ['CLOCKER', 'Chip Overclock', 'volt', 'aspd'],
+    ['OLD CPU', 'Prosesor Jadul', 'chip', 'cdmg'], ['AIM AID', 'Bantuan Bidik', 'scope', 'crit'], ['FUSE', 'Sekring Cadangan', 'volt', 'en'],
+  ],
+  aks5: [
+    ['AEGIS', 'Lapisan Aegis', 'mirror', 'armor'], ['NANOSKIN', 'Kulit Nano', 'nano', 'regen'], ['DIAMOND', 'Lapisan Berlian', 'mirror', 'armor'],
+    ['REACTIVE', 'Pelat Reaktif', 'plate', 'armor'], ['REPAIR GEL', 'Gel Penambal', 'nano', 'regen'],
+    ['MIRROR', 'Lapisan Cermin', 'mirror', 'dodge'], ['TITANIUM', 'Pelat Titanium', 'plate', 'armor'],
+    ['COOLANT', 'Cairan Pendingin', 'nano', 'regen'], ['CERAMIC', 'Pelat Keramik', 'plate', 'hp'], ['CHROME', 'Lapisan Krom', 'mirror', 'dodge'],
+    ['STEEL PLT', 'Pelat Baja', 'plate', 'armor'], ['OIL', 'Oli Bekas', 'nano', 'regen'], ['ALUFOIL', 'Aluminium Foil', 'mirror', 'dodge'],
+  ],
+  aks6: [
+    ['KERIS', 'Keris Pusaka', 'keris', 'steal'], ['GOLD CAT', 'Kucing Emas', 'kucing', 'cost'], ['BLOOD DICE', 'Dadu Merah', 'dice', 'cdmg'],
+    ['WAR KERIS', 'Keris Perang', 'keris', 'steal'], ['GARUDA', 'Koin Garuda', 'koin', 'cost'],
+    ['HOT CHILI', 'Cabai Setan', 'cabai', 'atk'], ['LUCKY CAT', 'Kucing Hoki', 'kucing', 'cost'],
+    ['DICE', 'Dadu Hoki', 'dice', 'crit'], ['CHILI', 'Cabai Rawit', 'cabai', 'aspd'], ['OLD COIN', 'Koin Kuno', 'koin', 'cost'],
+    ['RUST KERIS', 'Keris Karatan', 'keris', 'steal'], ['PIGGY', 'Koin Celengan', 'koin', 'cost'], ['TOY DICE', 'Dadu Ular Tangga', 'dice', 'crit'],
+  ],
 };
-const ACC_FOCUS = { hp: 'b', atk: 't', crit: 't', dodge: 'l', en: 'e', aspd: 'l' };
+const ACC_FOCUS = { hp: 'b', atk: 't', crit: 't', dodge: 'l', en: 'e', aspd: 'l', cdmg: 't', boss: 't', armor: 'b', regen: 'b', steal: 't', cost: 'e' };
 export const ACC = {};
 for (const sl of ACC_SLOTS) {
   let i = 0;
   for (const [tier, n] of ACC_MIX) for (let j = 0; j < n; j++, i++) {
+    if (!ACC_ROWS[sl.key][i]) continue;
     const [short, name, kind, fx] = ACC_ROWS[sl.key][i];
     const id = `${sl.key}-${i}`;
     // half the stat budget of a part: accessories add flavour, the parts stay the core of a build
     const st = makeStats(id, tier, ACC_FOCUS[fx], ACC_FOCUS[fx]);
-    for (const k of STAT_KEYS) st[k] = Math.round(st[k] * 0.5);
+    for (const k of STAT_KEYS) st[k] = Math.round(st[k] * (sl.light ? 0.25 : 0.5));
     const F = ACC_FX[fx];
-    ACC[id] = { id, slot: sl.key, acc: true, short, name, tier, kind, fx, pct: Math.round(F.base + F.step * TIER[tier].rank), stats: st };
+    ACC[id] = { id, slot: sl.key, acc: true, short, name, tier, kind, fx, pct: Math.round(F.base + F.step * TIER[tier].rank), opk: sl.light ? 0 : 0.5, stats: st };
   }
 }
 export const ACC_ITEMS = Object.values(ACC);
@@ -572,12 +784,31 @@ export const NAME_B = ['LEVIATHAN', 'DRAGON', 'REAPER', 'HYDRA', 'PHOENIX', 'WAR
 // Characters the pixel font can draw.
 export const cleanName = (s) => s.toUpperCase().replace(/[^A-Z0-9 .,:!?'\-\/+#&()]/g, '').replace(/\s+/g, ' ').slice(0, 30);
 
+// ---- LIMITED EVENT machines (v13): never in the wheel or a chest, only built from 10 fragments of their own boss.
+// A unit with `ev` keeps a full set of top parts under its own body, so levels, items and fights work like any machine.
+export const EVENTS = Object.fromEntries([
+  ['leviathan', 'LEVIATHAN', 'ULAR BESI DARI PALUNG BINTANG', 'WARSHIP', 'BRAWLER', '#ff3fd0', 'Melingkar di antara puing bulan, nelen satelit buat sarapan. Jatuh ke orbit kita bareng hujan meteor.'],
+  ['kraken', 'KRAKEN', 'MATA DARI RUANG HAMPA', 'CARRIER', 'DISRUPTOR', '#8dff3a', 'Satu mata, delapan lengan. Nyelinap lewat celah hampa dan narik kapal yang lewat ke dalam gelap.'],
+  ['garuda', 'GARUDA', 'BURUNG API DARI KOMET', 'AIRCRAFT', 'ASSASSIN', '#ffb020', 'Nempel di ekor komet ribuan tahun. Sayapnya bara, bulunya bilah baja.'],
+].map(([key, name, title, kelas, role, col, blurb]) => [key, { key, id: `ev-${key}`, slot: 'event', name, short: name, title, kelas, role, col, blurb }]));
+export const EVENT_KEYS = Object.keys(EVENTS);
+export const FRAG_NEED = 10;
+export function eventPicks(key) {
+  const e = EVENTS[key];
+  return WHEELS.slice(0, wheelCount(e.kelas)).map((w) => {
+    const items = poolOf(w, e.kelas);
+    if (w.special) return (items.find((it) => it.key === (w.special === 'class' ? e.kelas : e.role)) || items[0]).id;
+    const top = items.filter((it) => it.tier === 'UNREAL');
+    return (top.length ? top : items)[hash(key + w.key) % (top.length || items.length)].id;
+  });
+}
+
 // Optional combat-calibrated POWER scorer registered by combat.js (avoids circular import).
 let powerHook = null;
 export function setPowerHook(fn) { powerHook = fn; }
 
 // Summary of a (possibly partial) build: picks is a list of item ids, one per spun wheel.
-// acc: { aks1, aks2, aks3 } accessory ids (optional). Accessories add stats and power, not grade.
+// acc: { aks1 .. aks6 } accessory ids (optional). Accessories add stats and power, not grade.
 // u (optional): the saved unit, for stat points (sp), rank and accessory levels (accLv).
 export function summarize(picks, name = '', lv = 1, acc = null, u = null) {
   const items = picks.map((id) => ITEM[id]).filter(Boolean);
@@ -585,7 +816,7 @@ export function summarize(picks, name = '', lv = 1, acc = null, u = null) {
   for (const it of items) for (const k of STAT_KEYS) stats[k] += it.stats[k];
   const partBase = STAT_KEYS.reduce((a, k) => a + stats[k], 0);
   const accs = ACC_SLOTS.map((sl) => ACC[acc?.[sl.key]]).filter(Boolean);
-  const fx = { hp: 0, atk: 0, crit: 0, dodge: 0, en: 0, aspd: 0 };
+  const fx = Object.fromEntries(Object.keys(ACC_FX).map((k) => [k, 0]));
   for (const it of accs) {
     const k = accLvK(u?.accLv?.[it.slot]);
     for (const sk of STAT_KEYS) stats[sk] += Math.round(it.stats[sk] * k);
@@ -593,13 +824,14 @@ export function summarize(picks, name = '', lv = 1, acc = null, u = null) {
   }
   for (const k of STAT_KEYS) stats[k] += u?.sp?.[k] || 0;
   const base = STAT_KEYS.reduce((a, k) => a + stats[k], 0);
-  const grade = GRADES.find(([min]) => partBase >= min)[1];
+  const grade = u?.ev ? 'EVENT' : GRADES.find(([min]) => partBase >= min)[1];
   // every rare part (and half per rare accessory) multiplies HP and attack
-  const op = items.reduce((a, it) => a + (TIER[it.tier]?.op || 0), 0) + accs.reduce((a, it) => a + (TIER[it.tier]?.op || 0) / 2, 0);
+  const op = items.reduce((a, it) => a + (TIER[it.tier]?.op || 0) * (it.share || 1), 0) + accs.reduce((a, it) => a + (TIER[it.tier]?.op || 0) * it.opk, 0);
   const rank = u?.rank || 0;
   const rk = 1 + RANK_BONUS * rank;
   const power = Math.round(base * lvMult(lv) * (1 + op) * rk);
   const by = Object.fromEntries([...items, ...accs].map((it) => [it.slot, it]));
+  if (u?.ev) by.event = EVENTS[u.ev];
   const cls = by.kelas ? `${by.kelas.short}${by.rangka ? ` · ${by.rangka.sub}` : ''}` : 'KELAS ???';
   const best = items.filter((it) => TIER[it.tier].budget).reduce((a, it) => (!a || TIER[it.tier].rank > TIER[a.tier].rank ? it : a), null);
   const kelas = by.kelas?.key || null;
