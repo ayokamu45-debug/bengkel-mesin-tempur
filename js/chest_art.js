@@ -63,6 +63,16 @@ const DRAW = {
     F.ball(0, -21, 9.5, GOLD, 0.56); F.ball(0, -21, 6.8, GOLD, 0.36); F.poly([[0, -26], [1.8, -22.6], [5, -22], [2.6, -19.6], [3.2, -16], [0, -17.8], [-3.2, -16], [-2.6, -19.6], [-5, -22], [-1.8, -22.6]], GOLD, { b: 1, v: 0.9 });
   },
 };
+// SPELL: a rune reactor, the power swirling between two dark rings
+DRAW.spell = (F, open) => {
+  const FIRE = R('#3a0808', '#7a1a10', '#c43a1a', '#ff7a2a', '#ffc04a', '#fff3c0');
+  F.poly([[-40, -4], [40, -4], [48, 3], [-48, 3]], DARK, { b: 2, v: 0.5 }); F.poly([[-34, -16], [34, -16], [40, -3], [-40, -3]], METAL, { b: 3, v: 0.44 });
+  if (open) rays(F, 0, -46, 13, 58, FIRE[3], W);
+  for (const s of [-1, 1]) { F.poly([[s * 18, -14], [s * 38, -14], [s * 44, -44], [s * 34, -80], [s * 26, -76], [s * 32, -46]], DARK, { b: 4, v: 0.5 }); F.poly([[s * 35, -72], [s * 40, -46], [s * 36, -20], [s * 33, -46]], FIRE, { b: 2, v: 0.6 }); F.ball(s * 30, -80, 4, GOLD, 0.6); }
+  F.ball(0, -47, open ? 25 : 21, FIRE, open ? 0.66 : 0.46); F.ball(0, -47, open ? 16 : 12, FIRE, 0.82); F.ball(-4, -52, 4, [W, W, W], 0.9);
+  for (let i = 0; i < 26; i++) { const a = i * 0.42, q = 14 + i * 0.5; F.px(Math.cos(a) * q - 1, -47 + Math.sin(a) * q * 0.9, 2.6, 2, i & 1 ? FIRE[4] : FIRE[5]); }
+  F.poly([[-12, -18], [12, -18], [8, -6], [-8, -6]], GOLD, { b: 2, v: 0.6 }); F.px(-3, -14, 6, 4, FIRE[4]);
+};
 const baked = new Map();
 export function drawChest(cv, key, open = false) {
   const id = key + open; let c = baked.get(id);

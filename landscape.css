@@ -1541,7 +1541,7 @@ button.lk-opt:hover { border-color: #4fa8ff; }
   .mf-go .mi-go small { display: flex; align-items: center; margin: 0; font-size: 13px; }
 
   /* ---- toko: every chest on the shelf with its own price ---- */
-  [data-screen="toko"] .shop { flex: 1; min-height: 0; margin: 0; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: repeat(3, minmax(0, 1fr)) 132px; gap: 10px; }
+  [data-screen="toko"] .shop { flex: 1; min-height: 0; margin: 0; display: grid; grid-template-rows: minmax(0, 1fr); grid-template-columns: repeat(4, minmax(0, 1fr)) 132px; gap: 10px; }
   .tk { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 9px; padding: 12px; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 22%, #0b1320), #0b1320 58%); border: 2px solid color-mix(in srgb, var(--c) 60%, #0b1320); clip-path: var(--notch); }
   .tk-hd { display: flex; align-items: flex-start; gap: 8px; }
   .tk-hd b { flex: 1; min-height: 2.5em; font-size: 14px; line-height: 1.25; color: var(--c); }
@@ -1557,7 +1557,7 @@ button.lk-opt:hover { border-color: #4fa8ff; }
   .tk-buy .btn small { display: flex; align-items: center; justify-content: center; gap: 3px; margin: 2px 0 0; font-size: 12px; }
   .tk-buy .btn.low { filter: grayscale(0.7) brightness(0.75); }
   .tk-buy em { position: absolute; right: 4px; top: 4px; padding: 1px 4px; font-style: normal; font-size: 10px; color: #fff; background: #c0283c; }
-  .tk-side { display: grid; grid-template-rows: 1fr 1fr; gap: 10px; min-height: 0; }
+  .tk-side { display: grid; grid-template-rows: repeat(3, 1fr); gap: 10px; min-height: 0; }
   .tk-mini { display: grid; align-content: center; justify-items: center; gap: 6px; padding: 8px; color: var(--ink); background: #0b1320; border: 2px solid color-mix(in srgb, var(--c) 60%, #0b1320); clip-path: var(--notch); }
   .tk-mini:hover { border-color: var(--c); }
   .tk-mini b { font-size: 13px; color: var(--c); }
@@ -1760,3 +1760,31 @@ button.lk-opt:hover { border-color: #4fa8ff; }
   .ev-make { min-height: 34px; }
   .ev-tip { display: none; }
 }
+
+/* ---- v14 SPELL: battle buttons on the right edge, the chest cards and the picker ---- */
+.rh-spell { position: absolute; z-index: 8; right: calc(10px + var(--safe-r, 0px)); top: 50%; transform: translateY(-42%); display: grid; gap: 6px; }
+.rh-spell button { position: relative; width: 52px; height: 52px; border: 0; padding: 0; display: grid; place-items: center; overflow: hidden; clip-path: var(--cut); color: var(--c); cursor: pointer; touch-action: manipulation;
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--c) 42%, #0e1520), #0e1520 78%); box-shadow: inset 0 0 0 2px #0a0e14, inset 0 0 0 4px var(--c); }
+.rh-spell svg.ic { width: 30px; height: 30px; }
+.rh-spell i { position: absolute; left: 0; right: 0; bottom: 0; background: #05080de0; }
+.rh-spell b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 17px; font-weight: 400; color: #fff; text-shadow: 0 2px 0 #000; pointer-events: none; }
+.rh-spell .wait { box-shadow: inset 0 0 0 2px #0a0e14, inset 0 0 0 4px #4a5866; } .rh-spell .arm { background: var(--c); color: #0a0e14; } .rh-spell .arm b { align-items: end; padding-bottom: 4px; font-size: 12px; }
+.rts:has(.rts-to.on) .rh-spell { top: 25%; transform: none; grid-auto-flow: column; }
+.tk-sp { display: flex; gap: 6px; color: var(--c); } .sp-ic { width: 20px; height: 20px; flex: none; }
+.sp-tile > div { display: grid; justify-items: center; gap: 3px; padding: 8px 4px; height: 100%; text-align: center; color: var(--s); background: radial-gradient(circle at 50% 25%, color-mix(in srgb, var(--c) 38%, #0b1320), #0b1320 75%); border: 2px solid var(--c); }
+.sp-tile .sp-ic { width: 34px; height: 34px; } .sp-tile b { font-size: 11px; line-height: 1.15; color: #fff; } .sp-tile small { font-size: 10px; color: var(--c); } .sp-tile em { font-style: normal; font-size: 10px; color: #ffe28a; }
+.sp-deck { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 8px 0; }
+.sp-deck button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 4px 8px; color: var(--s); background: #0b1320; border: 2px solid #33475a; cursor: pointer; } .sp-deck button.on { border-color: #ffd34a; background: #2a2410; } .sp-deck b { font-size: 12px; color: #fff; } .sp-deck .sp-ic { width: 26px; height: 26px; }
+.sp-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.sp-list button { display: flex; align-items: center; gap: 10px; padding: 8px; text-align: left; color: var(--s); background: #0b1320; border: 2px solid color-mix(in srgb, var(--c) 55%, #0b1320); cursor: pointer; } .sp-list button.in { background: color-mix(in srgb, var(--s) 16%, #0b1320); border-color: var(--s); } .sp-list button.lock { filter: grayscale(0.8) brightness(0.65); cursor: default; }
+.sp-list .sp-ic { width: 32px; height: 32px; } .sp-list span { display: grid; gap: 2px; min-width: 0; } .sp-list b { display: flex; gap: 8px; font-size: 13px; color: #fff; } .sp-list i { font-style: normal; color: var(--c); } .sp-list small { font-size: 11.5px; line-height: 1.3; color: #c5d3e0; } .sp-list em { font-style: normal; font-size: 10.5px; color: #ffe28a; }
+@media (max-width: 560px) { .sp-list { grid-template-columns: 1fr; } }
+@media (orientation: landscape) and (max-height: 480px) { .tk-hd b { font-size: 12.5px; } .tk-buy { gap: 5px; } }
+
+.rh-spell .orb { color: #7cf6ff; --c: #7cf6ff; align-content: center; gap: 1px; } .rh-spell .orb svg.ic { width: 22px; height: 22px; } .rh-spell .orb small { font-size: 11px; color: #ffe28a; } .rh-spell .orb.poor { filter: grayscale(0.8) brightness(0.6); }
+.rh-card { position: absolute; inset: 0; z-index: 20; display: grid; align-content: center; justify-items: center; gap: 6px; padding: 12px; background: #05080dd0; text-align: center; } .rh-card[hidden] { display: none; }
+.rh-card > b { font-size: 24px; font-weight: 400; color: #ffd34a; } .rh-card > small { font-size: 13px; color: #c5d3e0; }
+.rh-card > div { display: flex; justify-content: center; gap: 12px; margin-top: 8px; width: min(100%, 660px); }
+.rh-card button { flex: 1; max-width: 200px; min-height: 150px; display: grid; align-content: center; gap: 10px; padding: 14px 12px; border: 0; font: inherit; color: #fff; clip-path: var(--cut); cursor: pointer; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 45%, #0b1320), #0b1320 70%); box-shadow: inset 0 0 0 2px #0a0e14, inset 0 0 0 5px var(--c); }
+.rh-card button:hover, .rh-card button:focus-visible { filter: brightness(1.25); } .rh-card button b { font-size: 16px; font-weight: 400; color: var(--c); } .rh-card button span { font-size: 13px; line-height: 1.35; } .rh-card button em { font-style: normal; font-size: 11px; color: #ffe28a; }
+[data-screen="toko"] .tk-buy .btn:last-child { text-align: left; padding-left: 12px; } [data-screen="toko"] .tk-buy .btn:last-child small { justify-content: flex-start; }

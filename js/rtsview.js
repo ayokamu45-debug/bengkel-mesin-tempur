@@ -9,9 +9,11 @@ import {
   SCRAP_NODES, MID_NODES, FOE_NODES, DRONE_SPEC, LEADER_AURA_R, TECH_SPEC,
   stepRTS, canQueueDrone, queueDrone, cancelQueueDrone, canQueueSlot, queueBlueprint, cancelQueueBlueprint,
   canUpgradeTech, buyTechUpgrade, activeOfSlot,
-  setStance, takeOver, cycleControlled, exitTakeOver, getControlled,
+  CARDS, takeCard, callOrbit, orbitCost,
+  setStance, castSpell, spellSpot, takeOver, cycleControlled, exitTakeOver, getControlled,
   setManualInput, triggerManualDash, triggerManualAction, triggerManualUlt, setAutoLock,
-} from './rts.js?v=111';
+} from './rts.js?v=112';
+import { SPELLS, spellIcon } from './spells.js?v=1';
 import { drawMecha2D, artFor, GRADE_COL } from './mecha2d.js?v=97';
 import { guardOf } from './mecha_art.js?v=13';
 import { portrait } from './portrait.js?v=97';
@@ -96,6 +98,8 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
      <div class="rh-boss" data-boss hidden><i data-bhp></i><b data-bname>BOSS</b><em data-brage hidden>NGAMUK!</em></div>
     </div>
 
+    <div class="rh-card" data-cards role="dialog" aria-label="Pilih kartu" hidden></div>
+    <div class="rh-spell" data-spells>${r.spells.map((q, i) => `<button data-sp="${i}" style="--c:${SPELLS[q.key].col}" title="Tombol ${'TYU'[i]}: ${SPELLS[q.key].name}" aria-label="Spell ${SPELLS[q.key].name}">${spellIcon(q.key)}<i></i><b></b></button>`).join('')}${r.mode === 'infinite' ? `<button class="orb" data-orbit title="Tombol O: serangan orbit, bayar scrap">${spellIcon('orbit')}<small></small></button>` : ''}</div>
     <!-- BOTTOM: unit cards in the left corner, plus the take over controls while a unit is driven -->
     <div class="rts-to" data-to>
       <div class="rto-left">
@@ -180,10 +184,10 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
       const p = sl.p;
       const gCol = sl.isLeader ? '#ffd652' : (GRADE_COL[p.grade] || '#45e3ff');
       const img = portrait(p.by, { size: 96, grade: p.grade });
-      const cls = sl.isLeader ? 'ldr' : (sl.maxActive === 1 ? 'uniq' : '');
+      const cls = sl.isLeader ? 'ldr' : (p.isUnique ? 'uniq' : '');
       const roleTip = sl.isLeader
         ? '★ LEADER (1× · +35% HP · +20% ATK · Aura +10%)'
-        : sl.maxActive === 1 ? 'UNIK (Maks 1×)' : sl.maxActive > 1 ? `Maks ${sl.maxActive}× aktif` : 'Bebas sesuai POP';
+        : sl.maxActive ? `Maks ${sl.maxActive}× aktif` : 'Bebas sesuai POP';
       return `<button class="rq-slot ${cls}" data-buy="${i}" style="--gc:${gCol}" title="Tombol ${i + 2}: ${esc(p.name)} (${p.grade}) · ${roleTip} · ⚙${p.cost} · POP ${p.pop}">
         <span class="rq-key">${sl.isLeader ? '★' : i + 2}</span>
         <span class="rq-gr" style="color:${GRADE_COL[p.grade] || '#45e3ff'}">${p.grade}</span>
@@ -258,6 +262,39 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
       if (b.dataset.st === 'garrison' && !r.ctrlId) targetCamX = 0;
     });
   });
+
+  // ---- SPELL: tap the button, then tap the spot. A second tap on the button picks the busiest spot by itself.
+  const spBtns = [...root.querySelectorAll('[data-sp]')];
+  let armed = null, aimAt = null; // which spell waits for a spot, and where the finger is
+  const fireSpell = (i, x) => { armed = aimAt = null; if (castSpell(r, i, x)) sfx.skill?.(); else sfx.click?.(); };
+  function tapSpell(i) {
+    const q = r.spells[i];
+    if (!q || r.over) return;
+    if (q.cd > 0) { sfx.click?.(); return; }
+    if (armed === i || !SPELLS[q.key].aim) return fireSpell(i, null);
+    armed = i; aimAt = null; sfx.click?.();
+    if (!r.ctrlId && r.foes.some((f) => f.alive)) targetCamX = clamp(spellSpot(r, SPELLS[q.key].r) - worldViewW() * 0.55, 0, maxCamX()); // look at the enemy first
+  }
+  spBtns.forEach((b, i) => { b.addEventListener('click', () => tapSpell(i)); });
+  const orbBtn = $('[data-orbit]');
+  orbBtn?.addEventListener('click', () => { if (!callOrbit(r)) sfx.click?.(); });
+
+  // INFINITE: the fight waits while three cards lie on the table
+  const cardEl = $('[data-cards]');
+  let shown = null, cardT = 0;
+  function cards(dt) {
+    if (r.offer !== shown) {
+      shown = r.offer; cardT = 0; cardEl.hidden = !shown;
+      if (shown) {
+        cardEl.innerHTML = `<b>PILIH 1 KARTU</b><small>Gelombang ${r.wave} beres. Efeknya nempel sampai Infinite ini selesai.</small><div>${shown.map((k) => `<button data-card-pick="${k}" style="--c:${CARDS[k].col}"><b>${CARDS[k].name}</b><span>${CARDS[k].text}</span>${r.took[k] ? `<em>PUNYA ${r.took[k]}</em>` : ''}</button>`).join('')}</div>`;
+        cardEl.querySelectorAll('[data-card-pick]').forEach((b) => { b.onclick = () => { if (cardT > 0.35) takeCard(r, b.dataset.cardPick); }; });
+        sfx.skill?.();
+      }
+    }
+    cardT += dt;
+    if (shown && r.auto && cardT > 2.5) takeCard(r, shown[0]);
+  }
+  const spellX = (e) => { const rect = rectOf(cv); return p2wX(((e.clientX - rect.left) / rect.width) * VW); };
 
   const ZOOM_PRESETS = [{ z: 0.78, label: 'SUPER' }, { z: 1.0, label: 'LUAS' }, { z: 1.24, label: 'DEKAT' }];
   let zoomIdx = 1;
@@ -365,6 +402,9 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
     if (k === 'x') { setStance(r, 'defend'); return; }
     if (k === 'c') { setStance(r, 'mid'); return; }
     if (k === 'v') { setStance(r, 'attack'); return; }
+    if (k === 'o' && !e.repeat) { callOrbit(r); return; }
+    if ('tyu'.includes(k) && !e.repeat) { tapSpell('tyu'.indexOf(k)); return; }
+    if (k === 'escape' && armed != null) { armed = null; return; }
     // Quick Camera Jump: H (Base) / M (Mid Tower) / F (Frontline)
     if (!r.ctrlId && k === 'h') { targetCamX = 0; return; }
     if (!r.ctrlId && k === 'm') { targetCamX = clamp(TOWER_X - worldViewW() * 0.5, 0, maxCamX()); return; }
@@ -405,7 +445,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
 
   // ---- CANVAS MOUSE AIMING (Take Over) & PAN / CLICK-TO-TAKE-OVER (Normal) ----
   let drag = null;
-  let aimPointerDown = false;
+  let aimPointerDown = false, spellPid = null;
   const updateAimFromClient = (clientX, clientY) => {
     const ctrl = getControlled(r);
     if (!ctrl) return;
@@ -420,6 +460,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   cv.addEventListener('pointerdown', (e) => {
     if (r.over) return;
+    if (armed != null) { aimAt = spellX(e); spellPid = e.pointerId; cv.setPointerCapture?.(e.pointerId); return; }
     const ctrl = getControlled(r);
     if (ctrl) {
       updateAimFromClient(e.clientX, e.clientY);
@@ -437,6 +478,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
     cv.setPointerCapture?.(e.pointerId);
   });
   cv.addEventListener('pointermove', (e) => {
+    if (armed != null) { aimAt = spellX(e); return; }
     if (r.ctrlId) {
       updateAimFromClient(e.clientX, e.clientY);
       return;
@@ -448,6 +490,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
     targetCamX = clamp(targetCamX - dx * (worldViewW() / W), 0, maxCamX());
   });
   const endPointer = (e) => {
+    if (spellPid === e.pointerId) { spellPid = null; if (armed != null && e.type === 'pointerup') fireSpell(armed, spellX(e)); return; }
     if (e.button === 2 && r.ctrlId) { setManualInput(r, { block: false }); return; }
     if (aimPointerDown) {
       aimPointerDown = false;
@@ -892,15 +935,24 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
           pg.fillStyle = k % 2 ? '#ffffff' : '#c27dff';
           pg.fillRect(Math.round(x + Math.cos(a) * (rad + 6)), Math.round(y + Math.sin(a) * (rad + 6)), 3, 3);
         }
+      } else if (h.k === 'frost') {
+        const half = (h.r / worldViewW()) * VW, up = Math.min(1, h.t * 6) * Math.min(1, (h.dur - h.t) * 4), gy = w2pY(0, 0);
+        pg.save(); pg.globalAlpha = 0.34 * up; pg.fillStyle = '#9fefff'; pg.beginPath(); pg.ellipse(x, gy, half, 46 * depthScale(), 0, 0, Math.PI * 2); pg.fill(); pg.restore();
+        for (let j = 0; j < 17; j++) {
+          const q = ((j * 37) % 17) / 16 - 0.5, sx = Math.round(x + q * 1.9 * half), sy = Math.round(gy + (((j * 53) % 17) / 16 - 0.5) * 66 * depthScale()), sh = Math.round((14 + ((j * 29) % 20)) * up);
+          pg.fillStyle = '#0a2a3a'; pg.beginPath(); pg.moveTo(sx - 6, sy + 1); pg.lineTo(sx + 1, sy - sh - 2); pg.lineTo(sx + 7, sy + 1); pg.fill();
+          pg.fillStyle = '#6fd6f2'; pg.beginPath(); pg.moveTo(sx - 4, sy); pg.lineTo(sx + 1, sy - sh); pg.lineTo(sx + 5, sy); pg.fill();
+          pg.fillStyle = '#f0ffff'; pg.beginPath(); pg.moveTo(sx - 3, sy); pg.lineTo(sx + 1, sy - sh); pg.lineTo(sx + 1, sy); pg.fill();
+        }
       } else if (h.k === 'nova') {
-        const w = Math.round(54 + Math.sin(r.t * 28) * 10);
+        const w = Math.round((54 + Math.sin(r.t * 28) * 10) * (h.big ? 2 : 1));
         const gy = Math.round(w2pY(0, 8));
         pg.fillStyle = '#0c0503'; pg.fillRect(x - Math.floor(w / 2) - 2, 0, w + 4, gy);
-        pg.fillStyle = 'rgba(255, 92, 24, 0.72)'; pg.fillRect(x - Math.floor(w / 2), 0, w, gy);
-        pg.fillStyle = '#ffb703'; pg.fillRect(x - Math.floor(w * 0.32), 0, Math.round(w * 0.64), gy);
-        pg.fillStyle = '#fff8cc'; pg.fillRect(x - Math.floor(w * 0.16), 0, Math.round(w * 0.32), gy);
+        pg.fillStyle = h.big ? 'rgba(40, 120, 255, 0.72)' : 'rgba(255, 92, 24, 0.72)'; pg.fillRect(x - Math.floor(w / 2), 0, w, gy);
+        pg.fillStyle = h.big ? '#45e3ff' : '#ffb703'; pg.fillRect(x - Math.floor(w * 0.32), 0, Math.round(w * 0.64), gy);
+        pg.fillStyle = h.big ? '#f0ffff' : '#fff8cc'; pg.fillRect(x - Math.floor(w * 0.16), 0, Math.round(w * 0.32), gy);
         // Ground plasma splash ring
-        pg.fillStyle = '#ff6a2a'; pg.fillRect(x - Math.floor(w * 0.75), gy - 6, Math.round(w * 1.5), 6);
+        pg.fillStyle = h.big ? '#45a0ff' : '#ff6a2a'; pg.fillRect(x - Math.floor(w * 0.75), gy - 6, Math.round(w * 1.5), 6);
         pg.fillStyle = '#ffffff'; pg.fillRect(x - Math.floor(w * 0.4), gy - 4, Math.round(w * 0.8), 3);
       }
     }
@@ -935,7 +987,11 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
       const col = p.col || '#ffd652';
       const dir = p.vx >= 0 ? 1 : -1;
 
-      if (p.kind === 'rocket' || p.kind === 'missile') {
+      if (p.kind === 'meteor') {
+        for (let j = 7; j > 0; j--) { pg.fillStyle = ['#fff3b0', '#ffd34a', '#ff9a2a', '#ff6a1a', '#d93a14', '#8a2412', '#4a2018'][j - 1]; const q = 15 - j * 1.6; pg.fillRect(Math.round(x - j * 5 - q / 2), Math.round(y - j * 15 - q), Math.ceil(q), Math.ceil(q * 1.7)); }
+        pg.fillStyle = '#1a0a08'; pg.beginPath(); pg.arc(x, y - 8, 15, 0, 7); pg.fill(); pg.fillStyle = '#6a3a2a'; pg.beginPath(); pg.arc(x, y - 8, 12.5, 0, 7); pg.fill();
+        pg.fillStyle = '#ff8a2a'; pg.beginPath(); pg.arc(x + 2, y - 3, 8, 0, 7); pg.fill(); pg.fillStyle = '#ffe28a'; pg.fillRect(x, y - 3, 6, 5); pg.fillStyle = '#3a1c16'; pg.fillRect(x - 8, y - 14, 5, 4);
+      } else if (p.kind === 'rocket' || p.kind === 'missile') {
         // Outlined pixel missile fuselage + crimson warhead + flickering exhaust flame!
         pg.fillStyle = '#080b12'; pg.fillRect(x - 5, y - 3, 10, 6);
         pg.fillStyle = '#d8e6f2'; pg.fillRect(x - 4, y - 2, 8, 4);
@@ -1023,6 +1079,13 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
         // Chunky 3-Stage Metal-Slug Pixel Cluster Fireball Explosion!
         const x = Math.round(w2pX(f.x)), y = Math.round(w2pY(f.y || 0, f.z || -20));
         const rad = Math.max(6, Math.round((f.r || 34) * (1.08 - k * 0.48) * (VW / worldViewW())));
+        if (f.r >= 80) { // a big blast: round fire with ragged edges instead of blown-up squares
+          const ball = (s, c) => { pg.fillStyle = c; pg.beginPath(); for (let j = 0; j <= 22; j++) { const a = (j / 22) * Math.PI * 2, q = rad * s * (0.86 + 0.14 * Math.sin(j * 2.6 + f.x)); pg[j ? 'lineTo' : 'moveTo'](Math.round(x + Math.cos(a) * q), Math.round(y + Math.sin(a) * q * 0.82)); } pg.fill(); };
+          pg.save(); pg.globalAlpha = Math.min(1, k * 1.6);
+          ball(0.86, '#1a0f14'); ball(0.78, k < 0.35 ? '#4a3a3a' : f.col || '#e64224'); if (k > 0.25) ball(0.56, '#ffb03a'); if (k > 0.45) ball(0.32, '#fff6cc');
+          for (let j = 0; j < 10; j++) { const a = j * 0.63 + f.x, q = rad * (1.35 - k * 0.7); pg.fillStyle = j & 1 ? '#ffd34a' : f.col || '#ff7a2a'; pg.fillRect(Math.round(x + Math.cos(a) * q), Math.round(y + Math.sin(a) * q * 0.8), 4, 4); }
+          pg.restore(); continue;
+        }
         const puffs = [[0, 0, 1], [-0.55, -0.32, 0.68], [0.55, -0.25, 0.65], [-0.38, 0.42, 0.58], [0.42, 0.38, 0.62]];
         // 1. Dark ink & smoke outer puffs
         pg.fillStyle = '#090d14';
@@ -1136,6 +1199,13 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
       midBtn.classList.toggle('owned', own);
     }
     $('[data-auto]').classList.toggle('on', r.auto);
+    if (orbBtn) { const c = orbitCost(r); orbBtn.classList.toggle('poor', r.scrap < c || r.orbitT > 0 || !r.foes.some((f) => f.alive)); setT(orbBtn.querySelector('small'), c >= 10000 ? `${(c / 1000).toFixed(1)}K` : `${c}`); }
+    spBtns.forEach((b, i) => {
+      const q = r.spells[i], s = SPELLS[q.key];
+      b.classList.toggle('wait', q.cd > 0); b.classList.toggle('arm', armed === i);
+      b.children[1].style.height = `${Math.ceil((q.cd / s.cd) * 100)}%`;
+      setT(b.children[2], q.cd > 0 ? `${Math.ceil(q.cd)}` : armed === i ? 'TAP!' : '');
+    });
 
     // ALWAYS-ACTIVE TOP-LEFT TRAINING QUEUE UPDATE (Works even during Take Over!)
     const dBtn = qbarEl.querySelector('[data-buy="drone"]');
@@ -1275,7 +1345,8 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
     const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
     lastTs = ts;
 
-    if (!r.over) {
+    cards(dt);
+    if (!r.over && !r.offer) {
       const simDt = dt * spd;
       const steps = simDt > 0.035 ? 2 : 1;
       for (let i = 0; i < steps; i++) stepRTS(r, simDt / steps);
@@ -1333,6 +1404,13 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
 
     drawAimOverlay();
     drawWorldFx();
+    if (armed != null) { // where the spell will land
+      const s = SPELLS[r.spells[armed].key], x = w2pX(aimAt ?? spellSpot(r, s.r)), half = (s.r / worldViewW()) * VW, gy = w2pY(0, 0);
+      pg.save(); pg.fillStyle = s.col; pg.strokeStyle = s.col; pg.globalAlpha = 0.2; pg.beginPath(); pg.ellipse(x, gy, half, 46 * depthScale(), 0, 0, Math.PI * 2); pg.fill();
+      pg.globalAlpha = 1; pg.lineWidth = 2; pg.setLineDash([10, 6]); pg.lineDashOffset = -performance.now() / 40; pg.stroke(); pg.setLineDash([]);
+      pg.fillRect(Math.round(x) - 1, Math.round(gy) - 9, 2, 18); pg.fillRect(Math.round(x) - 9, Math.round(gy) - 1, 18, 2);
+      const tip = aimAt == null ? 'TAP TEMPATNYA' : 'LEPAS BUAT TEMBAK'; drawText(pg, tip, Math.round(x - measure(tip) / 2), Math.round(gy - 96), 1, '#ffffff'); pg.restore();
+    }
     drawBiomeWeather();
 
     g.imageSmoothingEnabled = false;

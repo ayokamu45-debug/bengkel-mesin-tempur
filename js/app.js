@@ -12,10 +12,11 @@ import {
   TRAIN, trainRate, trainCost, trainBays, FEED, feedOfCh, feedDrop,
   ARMS, FAM, waterCols, CARD_TIERS, CARD_ODDS, SWEEP_STARS, SWEEP_MAX, INF, infWave, infPower, infReward, weekId, INF_STEP, INF_GEM_EVERY, INF_GEM, infMilestone, LB_REWARDS, lbPrize,
 } from './rules.js?v=94';
-import { combatStats, rtsProfile, OD_MAX } from './combat.js?v=93';
+import { combatStats, rtsProfile, OD_MAX } from './combat.js?v=94';
 import { drawIllustration, lookOf } from './battle.js?v=91';
 import { setPixelText } from './pixfont.js';
-import { drawChest } from './chest_art.js?v=1';
+import { drawChest } from './chest_art.js?v=2';
+import { SPELLS, SPELL_CHEST, SPELL_SLOTS, SPELL_MAX, spellK, spellNeed, spellIcon, drawSpells } from './spells.js?v=1';
 import { eventIntro } from './event_intro.js?v=1';
 import { createWheel } from './wheel.js?v=91';
 import { createBaseView as createHangar } from './baseview.js?v=121';
@@ -24,8 +25,8 @@ import { createFx } from './fx.js';
 import { createMusic } from './music.js?v=2';
 import { portrait } from './portrait.js?v=97';
 import { layers } from './walk.js';
-import { createRTS, canLead, LEADER_MIN_GRADE } from './rts.js?v=111';
-import { createRTSView } from './rtsview.js?v=123';
+import { createRTS, canLead, LEADER_MIN_GRADE } from './rts.js?v=112';
+import { createRTSView } from './rtsview.js?v=124';
 import { feedIcon } from './feedart.js';
 import { icoRows, hasIco } from './item_ico.js?v=1';
 import { drawScene } from './scene.js?v=2';
@@ -52,6 +53,7 @@ const blank = () => ({
   inf: { best: 0, bestWave: 0, week: '', weekBest: 0, weekWave: 0, weekKills: 0, runs: 0 },
   avatar: null,
   train: { lv: 1, bays: [], at: Date.now(), carry: 0 }, feed: {},
+  spells: { own: { bom: 1, repair: 1 }, n: {}, deck: ['bom', 'repair'] }, // v14: level and spare copies per spell, and the three taken into battle
   tickets: {}, // v2.8: redeem-code build tickets { GOD: n, 'EX+': n, S: n }
 });
 let state = blank();
@@ -2961,7 +2963,7 @@ function routePick(run, act) {
 
 // ---- v3.5 STICK-WAR RTS BATTLE SCENE ----
 async function rtsFight(run, opts = {}) {
-  const r = createRTS(run.m, run.units, { ...opts, auto: run.auto });
+  const r = createRTS(run.m, run.units, { ...opts, auto: run.auto, spells: state.spells.deck.map((key) => ({ key, lv: state.spells.own[key] })) });
   run.b = r;
   run.dealt = r.dealt;
   setMode('front');
@@ -3448,6 +3450,7 @@ const CHEST_LOOK = {
   aks: { body: '#4b2585', trim: '#ffd36b', glow: '#c27dff' },
   pilot: { body: '#174a5c', trim: '#bff6ff', glow: '#45e3ff' },
   aksk: { body: '#6b4a2a', trim: '#a3acb3', glow: '#ffd36b' },
+  spell: { glow: '#ff8a4a' },
 };
 const priceTag = (c, n) => `${c.cur === 'coin' ? IC.coin : IC.gem}${n}`;
 
@@ -3456,6 +3459,7 @@ const CHEST_TAG = {
   aks: 'Item buat 6 slot mesin. Tiap item nambah stat dan 1 efek.',
   pilot: 'Pilot dengan skill pasif sendiri buat mesinmu.',
   aksk: 'Item murah pakai koin. Kebanyakan BIASA dan LANGKA.',
+  spell: 'Jurus yang lu pencet sendiri pas perang. Dobel = naik level.',
 };
 function renderShop() {
   const shop = $('#shop');
@@ -3472,11 +3476,13 @@ function renderShop() {
       <div class="tk-buy"><button class="btn btn-ghost ${have >= c.one ? '' : 'low'}" data-buy="${c.key}:1">×1<small>${priceTag(c, c.one)}</small></button>
         <button class="btn ${have >= c.ten ? '' : 'low'}" data-buy="${c.key}:10">×10<small>${priceTag(c, c.ten)}</small>${save10 > 0 ? `<em>-${save10}%</em>` : ''}</button></div></article>`;
   };
-  shop.innerHTML = `${Object.values(CHESTS).map(chest).join('')}
+  shop.innerHTML = `${[...Object.values(CHESTS), SPELL_CHEST].map(chest).join('')}
     <aside class="tk-side">
       <button class="tk-mini" id="shop-energy" style="--c:#ffd34a"><span class="bolt-ico"></span><b>ENERGI +${REFILL.energy}</b><small>${IC.gem}${REFILL.diamond}</small><small>SISA ${left}/${REFILL.perDay} HARI INI</small></button>
       <button class="tk-mini" data-gudang-go style="--c:${full >= 0.9 ? '#ff5a5a' : '#45e3ff'}"><b>GUDANG</b><strong>${state.inv.length}</strong><small>DARI ${INV_MAX} TEMPAT</small><i style="--p:${Math.round(full * 100)}%"></i></button>
+      <button class="tk-mini" data-spells-go style="--c:#ff8a4a"><b>ATUR SPELL</b><span class="tk-sp">${state.spells.deck.map(spellIcon).join('')}</span><small>${state.spells.deck.length}/${SPELL_SLOTS} KEPASANG</small></button>
     </aside>`;
+  shop.querySelector('[data-spells-go]').onclick = () => { sfx.click(); spellSheet(); };
   for (const cv of shop.querySelectorAll('[data-chest]')) drawChest(cv, cv.dataset.chest, true);
   shop.querySelector('.bolt-ico').append(boltIcon());
   $('#shop-energy').onclick = () => { sfx.click(); energySheet(); };
@@ -3486,12 +3492,13 @@ document.addEventListener('click', (e) => {
   const o = e.target.closest('[data-odds]');
   if (o) {
     sfx.click();
-    const c = CHESTS[o.dataset.odds];
-    openSheet(`PELUANG · ${c.title}`, `<ul class="odds-list">${Object.entries(c.odds).map(([k, p]) => `<li style="--c:${TC(k)}"><span class="tier-chip" style="--tier-bg:${TC(k)};--tier-ink:#0b1016">${TIER[k].label}</span><span>${c.slots.length > 1 ? 'aksesoris acak' : 'pilot acak'}</span><em>${p}%</em></li>`).join('')}</ul>
+    const c = CHESTS[o.dataset.odds] || SPELL_CHEST;
+    openSheet(`PELUANG · ${c.title}`, `<ul class="odds-list">${Object.entries(c.odds).map(([k, p]) => `<li style="--c:${TC(k)}"><span class="tier-chip" style="--tier-bg:${TC(k)};--tier-ink:#0b1016">${TIER[k].label}</span><span>${c === SPELL_CHEST ? Object.values(SPELLS).filter((s) => s.tier === k).map((s) => s.name).join(', ') : c.slots.length > 1 ? 'aksesoris acak' : 'pilot acak'}</span><em>${p}%</em></li>`).join('')}</ul>
       <p class="note">${c.pity ? `Tiap buka 10x, minimal 1 EPIK. Kalau ${c.pity} kali berturut-turut belum dapat LEGENDA ke atas, yang ke-${c.pity} pasti LEGENDA+.` : 'Tanpa jaminan rarity.'}</p>`);
     return;
   }
   const b = e.target.closest('[data-buy]');
+  if (b?.dataset.buy.startsWith('spell:')) { sfx.click(); return buySpells(Number(b.dataset.buy.split(':')[1])); }
   if (b && CHESTS[b.dataset.buy.split(':')[0]]) { sfx.click(); const [k, n] = b.dataset.buy.split(':'); buyChest(CHESTS[k], Number(n)); }
 });
 
@@ -3513,12 +3520,56 @@ function buyChest(c, n) {
   chestReveal(c, got);
 }
 
+// ---- SPELL (v14) ----
+function buySpells(n) {
+  const c = SPELL_CHEST, cost = n === 10 ? c.ten : c.one, S = state.spells;
+  if (state.diamond < cost) return toast(`DIAMOND KURANG · BUTUH ${cost}`);
+  state.diamond -= cost; // decided and saved before the animation, like the other chests
+  const r = drawSpells(n, state.pity.spell || 0);
+  state.pity.spell = r.pity;
+  opTick('chest');
+  let coin = 0;
+  const cards = r.got.map((key) => {
+    let note = 'BARU!';
+    if (!S.own[key]) { S.own[key] = 1; if (S.deck.length < SPELL_SLOTS) S.deck.push(key); }
+    else if (S.own[key] >= SPELL_MAX) { const k = SCRAP[SPELLS[key].tier] * 3; coin += k; note = `LV MAKS · +${k} KOIN`; }
+    else {
+      S.n[key] = (S.n[key] || 0) + 1;
+      const need = spellNeed(S.own[key]);
+      if (S.n[key] >= need) { S.n[key] -= need; note = `NAIK LV ${++S.own[key]}!`; } else note = `${S.n[key]}/${need} KE LV ${S.own[key] + 1}`;
+    }
+    return { key, note };
+  });
+  state.coin += coin;
+  save(); renderTop();
+  chestReveal(c, cards);
+}
+const spellTile = ({ key, note }) => Object.assign(document.createElement('li'), { className: 'sp-tile', innerHTML: `<div style="--c:${TC(SPELLS[key].tier)};--s:${SPELLS[key].col}">${spellIcon(key)}<b>${SPELLS[key].name}</b><small>${TIER[SPELLS[key].tier].label}</small><em>${note}</em></div>` });
+let spellPick = 0;
+function spellSheet() {
+  const S = state.spells;
+  const body = openSheet('ATUR SPELL', `<p class="note">Bawa ${SPELL_SLOTS} spell ke medan perang. Pas perang: tap spell di kanan layar, terus tap tempatnya. Tap dua kali kalau mau otomatis ke kerumunan musuh.</p>
+    <div class="sp-deck">${Array.from({ length: SPELL_SLOTS }, (_, i) => { const s = SPELLS[S.deck[i]]; return `<button data-slot="${i}" class="${i === spellPick ? 'on' : ''}" aria-pressed="${i === spellPick}" style="--s:${s?.col || '#3a4a5a'}">${s ? spellIcon(s.key) : ''}<b>${s ? s.name : 'KOSONG'}</b></button>`; }).join('')}</div>
+    <div class="sp-list">${Object.values(SPELLS).map((s) => { const lv = S.own[s.key], need = spellNeed(lv), at = S.deck.indexOf(s.key); return `<button data-spell="${s.key}" class="${lv ? '' : 'lock'} ${at >= 0 ? 'in' : ''}" ${lv ? '' : 'disabled'} style="--c:${TC(s.tier)};--s:${s.col}">${spellIcon(s.key)}<span><b>${s.name}<i>${lv ? `LV ${lv}` : TIER[s.tier].label}</i></b><small>${s.text(spellK(lv || 1))}. Jeda ${s.cd} detik.</small><em>${!lv ? 'BELUM PUNYA' : at >= 0 ? `DI SLOT ${at + 1} ·` : ''}${lv && lv < SPELL_MAX ? ` ${S.n[s.key] || 0}/${need} ke LV ${lv + 1}` : lv ? ' LV MAKS' : ''}</em></span></button>`; }).join('')}</div>
+    <div class="actions"><button class="btn" data-ok>OKE</button></div>`);
+  body.querySelectorAll('[data-slot]').forEach((b) => { b.onclick = () => { sfx.click(); spellPick = Number(b.dataset.slot); spellSheet(); }; });
+  body.querySelectorAll('[data-spell]').forEach((b) => { b.onclick = () => {
+    const k = b.dataset.spell, at = S.deck.indexOf(k), i = Math.min(spellPick, S.deck.length);
+    sfx.click();
+    if (at >= 0) { if (i < S.deck.length) [S.deck[at], S.deck[i]] = [S.deck[i], S.deck[at]]; } else { S.deck[i] = k; spellPick = (i + 1) % SPELL_SLOTS; }
+    save(); spellSheet();
+  }; });
+  body.querySelector('[data-ok]').onclick = () => { sfx.click(); closeSheet(); if (screen === 'toko') renderShop(); };
+}
+
 async function chestReveal(c, got) {
-  const best = got.reduce((a, x) => (TIER[ITEM[x.id].tier].rank > TIER[ITEM[a.id].tier].rank ? x : a), got[0]);
-  const bt2 = TIER[ITEM[best.id].tier];
+  const spell = c === SPELL_CHEST;
+  const itOf = (x) => (spell ? SPELLS[x.key] : ITEM[x.id]);
+  const best = got.reduce((a, x) => (TIER[itOf(x).tier].rank > TIER[itOf(a).tier].rank ? x : a), got[0]);
+  const bt2 = TIER[itOf(best).tier];
   const body = openSheet(`${c.title} · x${got.length}`, `<div class="chest-stage"><canvas class="chest-big px"></canvas><small>TAP PETI UNTUK BUKA</small></div>
     <ul class="inv-grid drop-grid" hidden></ul>
-    <div class="actions" hidden><button class="btn btn-ghost" data-gudang>LIHAT GUDANG</button><button class="btn" data-ok>OKE</button></div>`);
+    <div class="actions" hidden><button class="btn btn-ghost" data-gudang>${spell ? 'ATUR SPELL' : 'LIHAT GUDANG'}</button><button class="btn" data-ok>OKE</button></div>`);
   sheetLocked = true;
   const cv = body.querySelector('canvas');
   const stage = body.querySelector('.chest-stage');
@@ -3537,20 +3588,20 @@ async function chestReveal(c, got) {
   stage.classList.add('opened');
   sfx.land(bt2.rank);
   const r = gameRect(stage);
-  fx.rarity(bt2.rank, bt2.color, `${bt2.label}!`, { x: r.left + r.width / 2, y: r.top + r.height / 2 }, `${SLOT_TITLE[ITEM[best.id].slot]} · ${ITEM[best.id].name.toUpperCase()}`);
+  fx.rarity(bt2.rank, bt2.color, `${bt2.label}!`, { x: r.left + r.width / 2, y: r.top + r.height / 2 }, `${spell ? 'SPELL' : SLOT_TITLE[ITEM[best.id].slot]} · ${itOf(best).name.toUpperCase()}`);
   await sleep(state.fast ? 200 : 500 + bt2.rank * 150);
   const grid = body.querySelector('.drop-grid');
   grid.hidden = false;
   for (const x of got) {
-    const li = itemTile(x);
+    const li = spell ? spellTile(x) : itemTile(x);
     li.classList.add('pop');
     grid.append(li);
-    if (got.length > 1) { beep(500 + TIER[ITEM[x.id].tier].rank * 120, 0.05, { vol: 0.025 }); await sleep(state.fast ? 30 : 110); }
+    if (got.length > 1) { beep(500 + TIER[itOf(x).tier].rank * 120, 0.05, { vol: 0.025 }); await sleep(state.fast ? 30 : 110); }
   }
   body.querySelector('.actions').hidden = false;
   sheetLocked = false;
   body.querySelector('[data-ok]').onclick = () => { sfx.click(); closeSheet(); if (screen === 'toko') renderShop(); };
-  body.querySelector('[data-gudang]').onclick = () => { sfx.click(); kTab = 'gudang'; go('koleksi'); };
+  body.querySelector('[data-gudang]').onclick = () => { sfx.click(); if (spell) { if (screen === 'toko') renderShop(); return spellSheet(); } kTab = 'gudang'; go('koleksi'); };
 }
 
 // ---------------------------------------------------------------- online (v1.3): leaderboard + chat

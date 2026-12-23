@@ -6,9 +6,10 @@
 // - Skill-expressive 2.5D Take Over: 4-dir movement, Manual Ballistic Aim + HEADSHOT 2.2x crits,
 //   3-hit Melee Combo + timed PARRY (reflect/stun), 2.5D Dash i-frames, Kill Streak Momentum, & Rhythm Mining
 
-import { rtsProfile, TUNE } from './combat.js?v=93';
+import { rtsProfile, TUNE } from './combat.js?v=94';
 import { FOES, ARMS, CH_FOES, SYNERGY, synergyOf, typeMult } from './rules.js?v=94';
 import { foeBy, FOE_MZ } from './foes.js?v=11';
+import { SPELLS, spellK } from './spells.js?v=1';
 
 export const WORLD_W = 4400;
 const GUN_Z = { LANDSHIP: -48, HOVERCRAFT: -58, WARSHIP: -52, CARRIER: -52 };       // height of the turret barrel, per class
@@ -54,10 +55,52 @@ export const TECH_SPEC = {
     desc: 'Cap populasi +6, HP markas naik, turret markas dapat senjata baru' },
 };
 const techLv = (r, k) => r.tech[k] || 0;
-const mineMultOf = (r) => 1 + techLv(r, 'mine') * TECH_SPEC.mine.mine;
-const armsAtkOf = (r) => 1 + techLv(r, 'arms') * TECH_SPEC.arms.atk;
-const armsAspdOf = (r) => 1 + techLv(r, 'arms') * TECH_SPEC.arms.aspd;
-const armorHpOf = (r) => 1 + techLv(r, 'armor') * TECH_SPEC.armor.hp;
+const mineMultOf = (r) => 1 + techLv(r, 'mine') * TECH_SPEC.mine.mine + r.card.mine;
+const armsAtkOf = (r) => (1 + techLv(r, 'arms') * TECH_SPEC.arms.atk) * (1 + r.card.atk);
+const armsAspdOf = (r) => 1 + techLv(r, 'arms') * TECH_SPEC.arms.aspd + r.card.aspd;
+const armorHpOf = (r) => (1 + techLv(r, 'armor') * TECH_SPEC.armor.hp) * (1 + r.card.hp);
+
+// v14 INFINITE only: one of three cards after every 5 waves, kept until the run ends
+export const CARD_EVERY = 5;
+export const CARDS = {
+  atk: { name: 'PELURU PANAS', col: '#ff8a3a', v: 0.15, text: 'Damage semua mesin dan spell +15%' },
+  hp: { name: 'BAJA TEBAL', col: '#5bff9b', v: 0.15, text: 'HP semua mesin +15%' },
+  aspd: { name: 'MESIU CEPAT', col: '#ffd34a', v: 0.10, text: 'Semua mesin nembak 10% lebih cepat' },
+  mine: { name: 'URAT EMAS', col: '#ffc938', v: 0.30, text: 'Hasil tambang drone +30%' },
+  pop: { name: 'HANGAR TAMBAHAN', col: '#45e3ff', v: 6, text: 'Batas pasukan +6' },
+  limit: { name: 'KEMBARAN', col: '#ff7ad9', v: 1, text: 'Mesin yang dibatesin boleh nambah 1 lagi, kecuali leader' },
+  spell: { name: 'PIKIRAN KILAT', col: '#c27dff', v: 0.15, text: 'Jeda spell 15% lebih singkat', need: (r) => r.spells.length > 0 },
+  orbit: { name: 'KONTRAK SATELIT', col: '#7cf6ff', v: 1, text: 'Harga orbit turun 1 tingkat', need: (r) => r.orbitN > 0 },
+  regen: { name: 'MONTIR KELILING', col: '#8dff9a', v: 0.008, text: 'Semua mesin pulih 0,8% HP tiap detik' },
+  boom: { name: 'BANGKAI MELEDAK', col: '#ff5a3a', v: 1, text: 'Musuh yang hancur meledak dan ngenain temennya' },
+  base: { name: 'BENTENG BARU', col: '#9fc4e6', v: 0, text: 'HP markas pulih 40%', need: (r) => r.allyBase.hp < r.allyBase.hpMax * 0.8 },
+};
+export function takeCard(r, key) {
+  if (!r.offer?.includes(key)) return false;
+  const c = CARDS[key];
+  r.offer = null; r.took[key] = (r.took[key] || 0) + 1;
+  if (key === 'hp') for (const a of r.allies) if (a.alive) { const k = (1 + r.card.hp + c.v) / (1 + r.card.hp), up = Math.round(a.hpMax * (k - 1)); a.hpMax += up; a.hp += up; }
+  if (key === 'regen') for (const a of r.allies) a.regen += c.v;
+  if (key === 'pop') r.popMax += c.v;
+  if (key === 'limit') for (const sl of r.deck) if (sl.maxActive && !sl.isLeader) sl.maxActive += 1;
+  if (key === 'orbit') r.orbitN = Math.max(0, r.orbitN - 1);
+  if (key === 'base') r.allyBase.hp = Math.min(r.allyBase.hpMax, r.allyBase.hp + r.allyBase.hpMax * 0.4);
+  r.card[key] = (r.card[key] || 0) + c.v;
+  if (key === 'mine') for (const d of r.drones) if (d.alive) d.carryMax = Math.round(DRONE_SPEC.carry * mineMultOf(r));
+  pushBanner(r, c.name, c.col, ''); pushEv(r, 'tech');
+  return true;
+}
+// v14 INFINITE only: an orbital strike over the whole front, paid with scrap; every call costs half as much again
+export const orbitCost = (r) => Math.round((1500 * 1.5 ** r.orbitN) / 50) * 50;
+export function callOrbit(r) {
+  if (r.mode !== 'infinite' || r.over || r.orbitT > 0 || r.scrap < orbitCost(r) || !r.foes.some((f) => f.alive)) return false;
+  r.scrap -= orbitCost(r); r.orbitN++; r.orbitT = 6;
+  const src = { side: 'ally', crit: 0.1, ult: 0, ultMax: 0 }, atk = r.allyRefAtk * armsAtkOf(r), L = r.foes.filter((f) => f.alive);
+  const x0 = Math.min(...L.map((f) => f.x)), x1 = Math.max(...L.map((f) => f.x));
+  r.hazards.push({ k: 'nova', src, x: x0 - 130, vx: (x1 - x0 + 260) / 3, y: 0, z: 0, r: 190, t: 0, dur: 3, tickT: 0, dps: Math.max(atk * 26, r.foeRefHp * 1.1), big: true, col: '#7cf6ff' });
+  r.shake = Math.max(r.shake, 12); pushEv(r, 'ulti'); pushBanner(r, 'SERANGAN ORBIT!', '#7cf6ff', '');
+  return true;
+}
 
 export const DRONE_SPEC = {
   cost: 55,
@@ -244,6 +287,8 @@ export function createRTS(m, units, opts = {}) {
     proj: [],
     teles: [],
     hazards: [],
+    card: { atk: 0, hp: 0, aspd: 0, mine: 0, spell: 0, regen: 0, boom: 0 }, took: {}, offer: null, offered: 0, orbitN: 0, orbitT: 0, // INFINITE cards and orbit
+    drops: [],   // spell bombs still waiting to fall
     debris: [],  // Flying bouncing metal chunks & brass shell casings
     smoke: [],   // Rising pixel smoke & rocket trails
     decals: [],  // Ground scorch marks & impact craters
@@ -281,6 +326,7 @@ export function createRTS(m, units, opts = {}) {
     score: 0, kills: 0, lost: 0, dealtAll: 0, dealt: {}, broken: 0, od: 0,
     stats: { headshots: 0, parries: 0, crates: 0, techBought: 0, maxStreak: 0 },
     auto: !!opts.auto,
+    spells: (opts.spells || []).map(({ key, lv }) => ({ key, lv, cd: SPELLS[key].cd * 0.35 })), // the player fires these by hand
   };
 
   spawnDroneNow(r, true);
@@ -478,7 +524,7 @@ export function buyTechUpgrade(r, key) {
     addFx(r, { k: 'text', x: ALLY_BASE_X + 70, y: 0, z: -88, text: `ARMOR LV.${lv}! +PERBAIKAN`, col: '#5bff9b', big: true, dur: 1.1 });
   } else if (key === 'base') {
     const sp = TECH_SPEC.base, B = r.allyBase, k = (1 + lv * sp.fort) / (1 + (lv - 1) * sp.fort);
-    r.popMax = POP_MAX + lv * sp.pop;
+    r.popMax += sp.pop;
     const add = Math.round(B.hpMax * (k - 1));
     B.hpMax += add;
     B.hp = Math.min(B.hpMax, B.hp + add + Math.round(B.hpMax * sp.baseFix));
@@ -572,7 +618,7 @@ function spawnAllyUnitNow(r, slotIdx) {
     name: p.name, grade: p.grade, gradeIdx: p.gradeIdx, kelas: p.kelas, role: p.role,
     by: p.by, p, slots4: p.slots4,
     isLeader, isUnique, isAce: isLeader || isUnique || gTier >= 2, gTier, splash: gTier >= 3 ? 0.4 : 0, gAura: false,
-    scale: p.scale * (isLeader ? 1.08 : 1), pop: p.pop,
+    scale: isLeader ? Math.max(1.8, p.scale * 1.38) : p.scale, pop: p.pop,
     air: p.air, isMelee: p.isMelee, armKind: p.armKind,
     shot: SHOT_KIND[p.armKind] || 'slash', dmgType: cs.basic.dmg || 'kin',
     W: ARMS[p.armKind] || cs.basic, bm: cs.basic.mult || 0.9,
@@ -585,7 +631,7 @@ function spawnAllyUnitNow(r, slotIdx) {
     aspd: clamp((cs.aspd || 1) * 0.82, 0.48, 1.6),
     crit: Math.min(0.75, (cs.crit || 0.1) + (r.syn.crit || 0)),
     dodge: cs.dodge || 0.04, cdmg: cs.cdmg || 0, bossX: cs.bossX || 0, steal: cs.steal || 0,
-    regen: (cs.regen || 0) + (r.syn.regen || 0),
+    regen: (cs.regen || 0) + (r.syn.regen || 0) + r.card.regen,
     range: p.range + (!p.isMelee ? (r.syn.range || 0) : 0),
     spd: p.moveSpd * 1.08,
     armorK: (p.kelas === 'WARSHIP' || p.kelas === 'LANDSHIP' ? 0.84 : 1) * (1 - (r.syn.def || 0)) * (1 - (cs.armor || 0)),
@@ -597,6 +643,7 @@ function spawnAllyUnitNow(r, slotIdx) {
     ldrAura: false,
     buffT: 0, slowT: 0, stunT: 0, dashCd: 0, invulnT: 0,
     blocking: false, parryWin: 0, comboStep: 0, comboResetT: 0,
+    row: sl.deployed % 3, // depth inside its own line, so equal ranges do not stand on one spot
     inBase: false, enterT: isLeader || isUnique ? 0.9 : 0.35,
     state: 'walk', recoil: 0, swing: 0, flash: 0, alive: true, t: R() * 5,
   };
@@ -1121,6 +1168,10 @@ function dealDamage(r, src, target, rawDmg, opts = {}) {
     if (!target.air) addDecal(r, target.x, target.y, target.isBoss ? 36 : 18);
     pushEv(r, 'boom', { big: !!(target.isBoss || target.isAce) });
 
+    if (r.card.boom && target.side === 'foe' && !target.isDrone && !opts.chain) {
+      addFx(r, { k: 'boom', x: target.x, y: target.y, z: bz, r: 90, col: '#ff5a3a', dur: 0.4 });
+      for (const o of r.foes) if (o.alive && Math.abs(o.x - target.x) < 110) dealDamage(r, { side: 'ally', ult: 0, ultMax: 0 }, o, target.hpMax * 0.15 * r.card.boom, { sure: true, isUlt: true, chain: true, col: '#ff8a5a' });
+    }
     if (target.side === 'foe') {
       r.kills++;
       if (!target.isDrone) r.waveKills++;
@@ -1402,6 +1453,44 @@ function castCoreUltimate(r, u, manual = false) {
   }
 }
 
+// ---- SPELL: fired by the player, strength follows the squad's average attack ----
+export function castSpell(r, i, x = null) {
+  const q = r.spells[i], s = q && SPELLS[q.key];
+  if (!s || r.over || q.cd > 0) return false;
+  const k = spellK(q.lv), atk = r.allyRefAtk * armsAtkOf(r), src = { side: 'ally', crit: 0.1, ult: 0, ultMax: 0 };
+  const army = r.allies.filter((a) => a.alive);
+  if (!s.aim && !army.length) return false;
+  if (s.aim && x == null && r.mode !== 'campaign' && !r.foes.some((f) => f.alive)) return false; // nobody to hit
+  if (s.aim) x = clamp(x ?? spellSpot(r, s.r), ALLY_BASE_X + 80, FOE_BASE_X - 20);
+  q.cd = s.cd * Math.max(0.4, 1 - r.card.spell);
+  r.shake = Math.max(r.shake, 6);
+  pushEv(r, 'ulti');
+  pushBanner(r, s.name, s.col, '');
+  const drop = (n, gap, wide, area, mult, kind, z) => { for (let j = 0; j < n; j++) r.drops.push({ t: j * gap, x: x + ((j + 0.5) / n - 0.5) * 2 * wide + (R() - 0.5) * 24, y: (R() - 0.5) * 50, z, area, kind, src, dmg: atk * mult * k, col: s.col }); };
+  if (s.key === 'bom') drop(5, 0.13, s.r, 85, 5, 'mortar', -330);
+  else if (s.key === 'meteor') drop(9, 0.24, s.r, 130, 8.5, 'meteor', -420);
+  else if (s.key === 'lubang') r.hazards.push({ k: 'blackhole', src, x, y: 0, z: -38, r: s.r, t: 0, dur: 2.6, tickT: 0, dps: atk * 3 * k, blastDmg: atk * 7 * k, col: s.col });
+  else if (s.key === 'satelit') r.hazards.push({ k: 'nova', src, x: x - s.r * 0.7, vx: (s.r * 1.4) / 2.8, y: 0, z: 0, r: 130, t: 0, dur: 2.8, tickT: 0, dps: atk * 9 * k, col: s.col });
+  else if (s.key === 'beku') {
+    r.hazards.push({ k: 'frost', x, r: s.r, t: 0, dur: 2.6 * k });
+    addFx(r, { k: 'shock', x, y: 0, z: -24, r: s.r, col: s.col, dur: 0.6 });
+    for (const f of r.foes) if (f.alive && Math.abs(f.x - x) < s.r) dealDamage(r, src, f, atk * 2 * k, { dmgType: 'eng', isUlt: true, sure: true, slow: 5 * k, stun: 2.6 * k, col: s.col });
+  } else for (const a of army) {
+    if (s.key === 'repair') { const h = Math.min(a.hpMax - a.hp, Math.round(a.hpMax * 0.28 * k)); a.hp += h; addFx(r, { k: 'text', x: a.x, y: a.y, z: -62, text: `+${h}`, col: s.col, big: true, dur: 0.9 }); }
+    if (s.key === 'tameng') { a.barrier = Math.min(a.hpMax, a.barrier + Math.round(a.hpMax * 0.32 * k)); a.barrierMax = Math.max(a.barrierMax, a.barrier); }
+    if (s.key === 'amuk') { a.buffT = Math.max(a.buffT, 8 * k); a.ult = Math.min(a.ultMax, a.ult + 35); }
+    addFx(r, { k: 'shock', x: a.x, y: a.y, z: -24, r: 54, col: s.col, dur: 0.5 });
+  }
+  return true;
+}
+// the spot with the most enemies, when the player does not aim
+export function spellSpot(r, rad) {
+  const L = r.foes.filter((f) => f.alive && !f.inBase);
+  if (!L.length) return r.mode === 'campaign' ? FOE_BASE_X : TOWER_X;
+  const near = (f) => L.filter((o) => Math.abs(o.x - f.x) < rad).reduce((n, o) => n + (o.pop || 1), 0);
+  return L.reduce((a, f) => (near(f) > near(a) ? f : a)).x;
+}
+
 function triggerModuleAuto(r, u) {
   const mod = u.slots4.module;
   u.modT = mod.cd;
@@ -1548,6 +1637,12 @@ function tankRow(list, u) {
   return (n % 5) * TANK_GAP;
 }
 
+// SERBU keeps a formation: front machines (melee, landships) lead, the others stand back and shoot from their own range.
+const WAVE_LINE = FOE_BASE_X - 620;  // INFINITE: waves step out of the portal, so the army waits here between waves
+const isFront = (u) => u.isMelee || u.kelas === 'LANDSHIP';
+const reachOf = (u) => (u.isMelee ? u.range : u.range * (0.94 - u.row * 0.1));      // where it stops to shoot
+const behindOf = (u) => (isFront(u) ? 0 : clamp(u.range * 0.6, 110, 320)) + (isTank(u) ? 0 : u.row * 44); // place behind the front when nobody is near
+
 // Prevents squads from collapsing into a single unreadable blob!
 function applyUnitSeparation(list, dt, ctrlId = null) {
   for (let i = 0; i < list.length; i++) {
@@ -1558,7 +1653,7 @@ function applyUnitSeparation(list, dt, ctrlId = null) {
       if (!b.alive || b.inBase || a.air !== b.air) continue;
       const dx = a.x - b.x;
       if (isTank(a) && isTank(b)) {   // side by side only: lanes are too close together to stack tanks
-        const gap = TANK_GAP - 8 - Math.abs(dx);
+        const gap = (TANK_GAP - 8) * Math.max(1, ((a.scale || 1) + (b.scale || 1)) / 2) - Math.abs(dx);
         if (gap > 0) {
           const push = (dx || (i % 2 ? -1 : 1)) > 0 ? gap * 2.6 * dt : -gap * 2.6 * dt;
           if (a.id !== ctrlId) a.x = clamp(a.x + push, ALLY_BASE_X + 26, FOE_BASE_X - 42);
@@ -2136,26 +2231,33 @@ export function stepRTS(r, dt) {
         a.state = 'walk';
       } else { a.dir = 1; a.state = 'idle'; }
     } else {
-      const distBase = FOE_BASE_X - 65 - a.x;
-      const isBack = !a.isMelee && a.kelas !== 'LANDSHIP';
-      if (tgt && Math.abs(tgt.x - a.x) <= a.range) {
-        a.dir = tgt.x >= a.x ? 1 : -1; a.state = 'idle';
+      const distBase = FOE_BASE_X - 65 - a.x, front = isFront(a), reach = reachOf(a);
+      const gap = tgt ? Math.abs(tgt.x - a.x) : 9999;
+      const post = (r.mode === 'infinite' ? WAVE_LINE : FOE_BASE_X - 80) - behindOf(a) - (r.mode === 'infinite' ? tankRow(r.allies, a) : 0);
+      const step = (d, k = 1) => { a.x = clamp(a.x + d * baseSpd * k * dt, ALLY_BASE_X + 26, FOE_BASE_X - 80); a.state = 'walk'; };
+      const lane = (y) => { a.y += clamp((y - a.y) * 1.4, -baseSpd * 0.45, baseSpd * 0.45) * dt; };
+      a.state = 'idle';
+      if (tgt && gap <= a.range) {
+        a.dir = tgt.x >= a.x ? 1 : -1;
         if (a.isMelee && Math.abs(tgt.y - a.y) > 24) {
           a.y += Math.sign(tgt.y - a.y) * baseSpd * 0.6 * dt; a.state = 'walk';
-        }
+        } else if (!front && gap < a.range * 0.45 && a.x > DEFEND_X) step(-a.dir, 0.7); // too close for a gun: back off while shooting
+        else if (gap > reach) step(a.dir, 0.8);
         if (a.atkT <= 0) performUnitAttack(r, a, tgt);
-      } else if (r.mode === 'campaign' && distBase <= a.range) {
-        a.dir = 1; a.state = 'idle';
-        if (a.atkT <= 0) performUnitAttack(r, a, null);
-      } else if (isBack && hasAllyFront && a.x > leadAllyFrontX - 80 && !tgt) {
-        a.dir = 1; a.state = 'idle'; // keep ranged neatly behind frontline tanks!
-      } else {
+      } else if (r.mode === 'campaign' && distBase <= reach) {
         a.dir = 1;
-        a.x = Math.min(FOE_BASE_X - 80, a.x + baseSpd * dt);
-        const goalY = tgt && a.isMelee ? tgt.y : a.formY;
-        a.y += clamp((goalY - a.y) * 1.4, -baseSpd * 0.45, baseSpd * 0.45) * dt;
-        a.state = 'walk';
-      }
+        if (a.atkT <= 0) performUnitAttack(r, a, null);
+      } else if (tgt && (r.mode !== 'infinite' || gap < a.range + 520 || a.x < post)) {
+        a.dir = tgt.x >= a.x ? 1 : -1;
+        const ahead = !front && hasAllyFront && a.x > leadAllyFrontX - 40; // let the front line pass first
+        step(a.dir, ahead ? 0.45 : 1);
+        lane(a.isMelee ? tgt.y : a.formY);
+      } else if (!front && hasAllyFront && a.x < post && a.x > leadAllyFrontX - behindOf(a)) {
+        a.dir = 1; // wait behind the front line
+      } else if (Math.abs(post - a.x) > 14) {
+        a.dir = post > a.x ? 1 : -1;
+        step(a.dir); lane(a.formY);
+      } else a.dir = 1;
     }
   }
 
@@ -2311,6 +2413,10 @@ export function stepRTS(r, dt) {
   applyUnitSeparation(r.foes, dt, null);
 
   if (r.mode === 'infinite' && r.foes.filter((f) => f.alive).length === 0) {
+    if (r.wave % CARD_EVERY === 0 && r.offered < r.wave) { // the view stops the fight until a card is picked; AUTO takes the first one
+      r.offered = r.wave;
+      r.offer = Object.keys(CARDS).filter((k) => !CARDS[k].need || CARDS[k].need(r)).sort(() => R() - 0.5).slice(0, 3);
+    }
     r.spawnT -= dt;
     if (r.spawnT <= 0) {
       r.spawnT = 3.5; r.scrap += 75 + r.wave * 12; r.score += 200 + r.wave * 45;
@@ -2370,6 +2476,7 @@ export function stepRTS(r, dt) {
       spawnSmoke(r, p.x, p.y, p.z, '#c8d4e0', 3, 0.42);
     }
 
+    if (p.drop) { if (p.z < -4) continue; r.shake = Math.max(r.shake, p.area > 100 ? 9 : 4); explodeProj(r, p); r.proj.splice(i, 1); if (r.mode === 'campaign' && p.x > FOE_BASE_X - p.area - 40) hitBase(r, 'foe', p.dmg, p.src); continue; } // a spell bomb falls all the way down
     if (p.life <= 0 || p.x < 20 || p.x > WORLD_W - 20 || p.z > 10) {
       if (p.area > 0 && p.z >= -8) explodeProj(r, p);
       else if (p.z > 8) addFx(r, { k: 'sparks', x: p.x, y: p.y, z: 0, col: '#9aa8b8', n: 3, dur: 0.18 });
@@ -2431,9 +2538,18 @@ export function stepRTS(r, dt) {
   }
 
   // ---- 10. CORE HAZARDS, DEBRIS & DECALS ----
+  for (const q of r.spells) q.cd = Math.max(0, q.cd - dt);
+  r.orbitT = Math.max(0, r.orbitT - dt);
+  for (let i = r.drops.length - 1; i >= 0; i--) {
+    const d = r.drops[i];
+    if ((d.t -= dt) > 0) continue;
+    r.drops.splice(i, 1);
+    r.proj.push({ side: 'ally', src: d.src, kind: d.kind, x: d.x - 60, y: d.y, z: d.z, vx: 100, vy: 0, vz: -d.z / 0.6, grav: 0, dmg: d.dmg, dmgType: 'ldk', col: d.col, area: d.area, life: 2, isUlt: true, drop: true });
+  }
   for (let i = r.hazards.length - 1; i >= 0; i--) {
     const h = r.hazards[i];
-    h.t += dt; h.tickT += dt;
+    h.t += dt; h.tickT += dt; h.x += (h.vx || 0) * dt;
+    if (h.k === 'frost' && h.t >= h.dur) { r.hazards.splice(i, 1); continue; }
     if (h.k === 'blackhole') {
       for (const f of r.foes) {
         if (!f.alive || f.kbImmune) continue;
@@ -2532,7 +2648,7 @@ function runAutoCommander(r) {
     const top = r.deck.reduce((a, sl, i) => (sl.p.cost > (r.deck[a]?.p.cost || 0) && (sl.maxActive === 0 || activeOfSlot(r, i) + sl.q < sl.maxActive) ? i : a), -1);
     const can = canQueueSlot(r, top);
     if (can.ok) queueBlueprint(r, top);
-    else if (r.deck[top]?.maxActive === 1 && r.scrap < r.deck[top].p.cost && r.pop + r.deck[top].p.pop <= r.popMax) saving = true;
+    else if (r.deck[top]?.p.isUnique && !activeOfSlot(r, top) && r.scrap < r.deck[top].p.cost && r.pop + r.deck[top].p.pop <= r.popMax) saving = true;
   }
   if (!saving) {
     if (liveDrones >= 3 && r.tech.mine < 3 && canUpgradeTech(r, 'mine').ok && liveAllies >= 1) buyTechUpgrade(r, 'mine');

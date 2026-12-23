@@ -8,7 +8,7 @@
 // drone dive, jet strafe, artillery barrage, commander aura, generator shield). Damage types
 // matter against enemy armour. Kills chain combos and drop pickups; the player can tap an enemy to
 // focus fire, tap boss parts to break them, fire part skills and the ULTI.
-import { combatStats, OD_MAX, TUNE, MIX } from './combat.js?v=93';
+import { combatStats, OD_MAX, TUNE, MIX } from './combat.js?v=94';
 import { FOES, ARMS, SYNERGY, synergyOf, CLASS_RT, typeMult } from './rules.js?v=94';
 
 export const LANES = 3;

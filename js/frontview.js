@@ -7,7 +7,7 @@
 // v2.18: the battlefield stands still during a fight (the road only rolls on the march), no
 // barricades; vanguards run out to brawl, every machine gets a team rim light, lean, lunge, damage smoke.
 import { step, glide, prep, moveTo, useSkill, useOd, collect, focus, timeLeftF, LANES, HOLD_X, laneOf, SK_LABEL } from './front.js';
-import { OD_MAX } from './combat.js?v=93';
+import { OD_MAX } from './combat.js?v=94';
 import { DMG, ARMOR, CARDS, ROLES } from './rules.js?v=94';
 // v2.15 mission objective texts (babak 1)
 const GOAL_TXT = { BERTAHAN: 'TAHAN GARIS', INTAI: 'BUNUH KOMANDAN', SABOTASE: 'LEDAKKAN GENERATOR' };

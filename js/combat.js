@@ -110,11 +110,11 @@ const RTS_CURVE = [
   [190, 9.0, 1, 5, 1.12, false], // S    ELITE   maks 5 aktif
   [240, 10.0, 1, 5, 1.18, false], // SS   ELITE   maks 5 aktif
   [315, 11.5, 1, 3, 1.24, false], // SSS  JAGOAN  maks 3 aktif
-  [420, 13.0, 1, 3, 1.30, false], // SSS+ JAGOAN  maks 3 aktif
-  [550, 14.5, 1, 1, 1.40, true],  // EX   RAKSASA unik 1x di arena
-  [650, 18.0, 2, 1, 1.48, true],  // EX+  RAKSASA unik 1x di arena
-  [720, 20.0, 2, 1, 1.55, true],  // GOD  RAKSASA unik 1x di arena
-  [680, 19.0, 2, 1, 1.52, true],  // EVENT mesin fragmen, unik 1x di arena
+  [420, 13.0, 1, 5, 1.30, false], // SSS+ JAGOAN  maks 5 aktif
+  [550, 14.5, 1, 3, 1.40, true],  // EX   RAKSASA maks 3 aktif
+  [650, 18.0, 2, 3, 1.48, true],  // EX+  RAKSASA maks 3 aktif
+  [720, 20.0, 2, 3, 1.55, true],  // GOD  RAKSASA maks 3 aktif
+  [680, 19.0, 2, 3, 1.52, true],  // EVENT mesin fragmen, maks 3 aktif
 ];
 
 function coreUltOf(reaktor, grade) {
