@@ -8,7 +8,7 @@ const store = async (url, res) => { if (res.status === 200 || res.type === 'opaq
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', (e) => {
-  const { request: q } = e, page = q.mode === 'navigate';
+  const { request: q } = e, page = q.mode === 'navigate' && q.destination === 'document';
   if (q.method !== 'GET' || !wanted(q.url)) return;
   e.respondWith(fetch(q).then((res) => {
     if (!page) e.waitUntil(store(q.url, res.clone()).catch(() => {})); // a full disk must not break the game

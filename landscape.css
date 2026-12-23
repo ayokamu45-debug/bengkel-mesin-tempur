@@ -1788,3 +1788,15 @@ button.lk-opt:hover { border-color: #4fa8ff; }
 .rh-card button { flex: 1; max-width: 200px; min-height: 150px; display: grid; align-content: center; gap: 10px; padding: 14px 12px; border: 0; font: inherit; color: #fff; clip-path: var(--cut); cursor: pointer; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 45%, #0b1320), #0b1320 70%); box-shadow: inset 0 0 0 2px #0a0e14, inset 0 0 0 5px var(--c); }
 .rh-card button:hover, .rh-card button:focus-visible { filter: brightness(1.25); } .rh-card button b { font-size: 16px; font-weight: 400; color: var(--c); } .rh-card button span { font-size: 13px; line-height: 1.35; } .rh-card button em { font-style: normal; font-size: 11px; color: #ffe28a; }
 [data-screen="toko"] .tk-buy .btn:last-child { text-align: left; padding-left: 12px; } [data-screen="toko"] .tk-buy .btn:last-child small { justify-content: flex-start; }
+
+/* ---- v15 turnamen, border and title ---- */
+#arena { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 17; background: #0b1016; }
+.op-tabs .t-ar { color: #ffd36b; border-color: #7a5c14; }
+.ev-arena { --c: #ffd36b; } .h-events .ev-arena { --f: #1e1706; }
+.tt { font-weight: 400; letter-spacing: 0.03em; vertical-align: middle; font-family: 'Tiny5', ui-monospace, Consolas, monospace; } .tt b { font: inherit !important; letter-spacing: inherit !important; padding: 0 !important; }
+.tt:not(.tt-legenda, .tt-mitos, .tt-event) b { color: inherit !important; }
+.tt-legenda b, .tt-mitos b, .tt-event b { color: transparent !important; }
+.msg.bd { position: relative; min-height: 62px; padding-left: 74px !important; } .msg.bd > .bd-cv { position: absolute; left: -2px; top: calc(50% - 38px); } .msg.bd p { padding-left: 0; }
+.lb-row { grid-template-columns: 26px 40px minmax(0, 1fr) auto auto !important; } .lb-row .lb-ava { justify-self: center; } .lb-row .tt { display: block; width: fit-content; margin-top: 2px; font-size: 10px; } .lb-row .bd-cv { margin: -12px -9px; }
+.fq2-card .bd-cv { margin: -10px -8px; } .fq-thread .msg .bd-cv { margin: -14px -10px -14px -14px; display: inline-block; vertical-align: middle; }
+.pf-ava.bd { width: 104px; height: 104px; border: 0; background: none; } .pf-ava.bd .bd-cv { margin: -25px; } .pf-ava.bd > b { left: 26px; right: 26px; bottom: -4px; z-index: 1; }

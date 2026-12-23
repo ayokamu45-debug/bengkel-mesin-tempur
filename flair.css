@@ -1,0 +1,8 @@
+/* border and title: shared by the game and the tournament page */
+.bd-cv { position: relative; display: block; flex: none; pointer-events: none; } .bd-cv canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; } .bd-cv img { position: absolute; left: 34.375%; top: 34.375%; width: 31.25%; height: 31.25%; object-fit: cover; }
+.tt { --c: #93a3b1; display: inline-block; padding: 1px 6px 2px; font-size: 12px; line-height: 1.15; color: var(--c); background: #0b1016; border: 1px solid var(--c); white-space: nowrap; position: relative; }
+.tt-langka { --c: #45c8ff; } .tt-epik { --c: #c27dff; background: #1c1030; }
+.tt-legenda b, .tt-mitos b, .tt-event b { background: linear-gradient(100deg, var(--c) 0 38%, #fff 50%, var(--c) 62% 100%) 0 0 / 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: glint 2.6s linear infinite; }
+.tt-mitos, .tt-event { animation: throb 1.4s steps(4) infinite alternate; }
+@keyframes glint { from { background-position: 130% 0; } to { background-position: -60% 0; } } @keyframes throb { to { box-shadow: 0 0 14px var(--c); } }
+.rkc { --c: #c8d8e4; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; line-height: 1; color: var(--c); white-space: nowrap; } .rkc i { width: 10px; height: 12px; background: var(--c); clip-path: polygon(50% 0, 100% 22%, 100% 66%, 50% 100%, 0 66%, 0 22%); }

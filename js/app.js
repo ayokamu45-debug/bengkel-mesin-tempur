@@ -30,7 +30,9 @@ import { createRTSView } from './rtsview.js?v=124';
 import { feedIcon } from './feedart.js';
 import { icoRows, hasIco } from './item_ico.js?v=1';
 import { drawScene } from './scene.js?v=2';
-import { bossState, bossHit, bossClaim, onlineReady, myProfile, setName, NAME_RE, submitScore, leaderboard, myId, cachedProfile, setAvatar, claimRewards, account, googleReady, googleCheck, googleStart, signOut, takeRedirect, cloudGet, cloudPut, cloudAt, videoWeeks, videoSend, redeemCode, forumList, forumThread, forumAsk, forumAnswer, forumReport, chatFetch, chatSend, chatReport, cleanText } from './online.js?v=3';
+import { TITLES, titleHtml } from './title.js?v=1';
+import { badgeEl, borderNow } from './flair.js?v=1';
+import { bossState, bossHit, bossClaim, onlineReady, myProfile, setName, NAME_RE, submitScore, leaderboard, myId, cachedProfile, setAvatar, claimRewards, account, googleReady, googleCheck, googleStart, signOut, takeRedirect, cloudGet, cloudPut, arenaRpc, arenaCall, keepFlair, cloudAt, videoWeeks, videoSend, redeemCode, forumList, forumThread, forumAsk, forumAnswer, forumReport, chatFetch, chatSend, chatReport, cleanText } from './online.js?v=4';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -184,7 +186,7 @@ const sfxGate = (k, gap) => { const n = performance.now(); if (n - (sfxLast[k] |
 
 // background music: HANGAR loop in the lobby, PERANG loop on the battle screen, silent in ARSIP
 const music = createMusic();
-const musicFor = () => (!state.music || document.hidden || loading ? null : screen === 'tempur' ? 'war' : screen === 'arsip' ? null : 'lobby');
+const musicFor = () => (!state.music || document.hidden || loading || arenaFight ? null : screen === 'tempur' ? 'war' : screen === 'arsip' ? null : 'lobby');
 function syncMusic() { music.play(musicFor()); }
 addEventListener('pointerdown', () => { music.unlock(); syncMusic(); }, true);
 document.addEventListener('visibilitychange', () => { music.pause(document.hidden); syncMusic(); });
@@ -335,7 +337,7 @@ function applyForced() {
     document.documentElement.style.setProperty('--gh', `${innerWidth / 100}px`);
     // iOS Safari sometimes stops painting parts of the turned page after its toolbar moves: nudge a full repaint
     bs.visibility = 'hidden'; void document.body.offsetWidth; requestAnimationFrame(() => { bs.visibility = ''; });
-  } else bs.width = bs.height = '';
+  } else if (!FIT.on) bs.width = bs.height = '';
 }
 window.visualViewport?.addEventListener('resize', () => { if (ORI.forced) dispatchEvent(new Event('resize')); });
 // ?dbg in the URL: live screen numbers in a corner, for checking phones we can't test here
@@ -529,6 +531,7 @@ const SIDE = new Set(['menu', 'profil', 'diskusi']);
 const PARENT = { card: 'koleksi', arsip: 'menu' };
 let sideFrom = 'hangar';
 function goBack() {
+  if (arenaFr) { if (!arenaFr.contentWindow?.arenaBack?.()) closeArena(); return true; }
   if (!$('#login').hidden) return false;
   if (!$('#sheet').hidden) { if (!sheetLocked) userCloseSheet(); return true; }
   if (screen === 'tempur') { quitSheet(); return true; }
@@ -567,6 +570,7 @@ else {
   });
 }
 function go(name, arg) {
+  if (name === 'arena') return openArena(arg);
   if (name === 'gacha' && !state.draft) return requestBuild();
   if (bt && name !== 'tempur') endBattleScreen();
   closeSheet();
@@ -973,6 +977,7 @@ function homeEvents() {
     <button class="ev ev-event" data-go="event" style="--c:${E.col}"><span class="ev-k"><i class="live">BARU</i>EVENT BOSS</span><b>${E.name}</b>
       <span class="ev-bar"><i style="width:${Math.min(100, (ef / FRAG_NEED) * 100)}%"></i></span>
       <small>FRAGMENT ${ef}/${FRAG_NEED}</small></button>
+    <button class="ev ev-arena" data-go="arena"><span class="ev-k"><i class="live">BARU</i>TURNAMEN</span><b>ARENA 3V3</b><small>REBUT TROFI, MENANGIN TIKET SUPER LUCKY</small></button>
     <button class="ev ev-boss" data-go="boss"><span class="ev-k"><i class="live">LIVE</i>WORLD BOSS</span><b>${BOSS.name}</b>
       <span class="ev-bar"><i style="width:${hp == null ? 100 : (hp * 100).toFixed(1)}%"></i></span>
       <small>${B ? `HP ${fmtBig(Math.max(0, B.max - B.dmg))} / ${fmtBig(B.max)}` : 'SERANG BARENG SEMUA PEMAIN'} · ${bossTickets()}/${BOSS.tickets} TIKET</small></button>
@@ -1113,17 +1118,18 @@ function buildChoice(onPick, { reroll = false, base = 0, luckyBase = base } = {}
       <div class="lk-opt lk-gold"><small>★ SUPER LUCKY ${word}</small><b>HOKI-HOKIAN</b><span>Semua roda part pakai peluang lucky. Tetap untung-untungan!</span>
         <ul class="lk-odds">${odds}</ul>
         <div class="lk-pay"><button class="u-act" data-lk="diamond" ${canPay(cD) ? '' : 'disabled'}>${price(cD)}</button><button class="u-act" data-lk="coin" ${canPay(cC) ? '' : 'disabled'}>${price(cC)}</button></div></div>
-      ${TICKETS.filter((g) => state.tickets?.[g] > 0).map((g) => `<button class="lk-opt lk-ticket" data-ticket="${g}" style="--c:${GRADE_COLOR[g]}"><small>TIKET ${g} · PUNYA ${state.tickets[g]}</small><b>${g === 'S' ? 'MINIMAL S' : `PASTI ${g}`}</b><span>Roda tetap diputar, tapi hasil akhirnya dijamin grade ${g}${g === 'S' ? ' ke atas' : ''}. Gratis, pakai 1 tiket.</span></button>`).join('')}
+      ${TICKETS.filter((g) => state.tickets?.[g] > 0).map((g) => `<button class="lk-opt lk-ticket" data-ticket="${g}" style="--c:${GRADE_COLOR[g]}"><small>TIKET ${g === 'EX' ? 'SUPER LUCKY' : g} · PUNYA ${state.tickets[g]}</small><b>${UPWARD[g] ? `MINIMAL ${g}` : `PASTI ${g}`}</b><span>Roda tetap diputar, tapi hasil akhirnya dijamin grade ${g}${UPWARD[g] ? ' ke atas' : ''}. Gratis, pakai 1 tiket.</span></button>`).join('')}
     </div>`);
   body.querySelectorAll('[data-lk]').forEach((b) => b.addEventListener('click', () => { sfx.click(); closeSheet(); const k = b.dataset.lk; onPick(k !== 'free', k); }));
   body.querySelectorAll('[data-ticket]').forEach((b) => b.addEventListener('click', () => { sfx.click(); closeSheet(); onPick(false, null, b.dataset.ticket); }));
 }
 
 // ---- v2.8 build tickets (from REDEEM CODE): the build's grade is guaranteed to land in the band
-const TICKETS = ['GOD', 'EX+', 'S']; // S = S or better
-const TICKET_BAND = { GOD: [540, Infinity], 'EX+': [440, 540], S: [179, Infinity] }; // part-stat total, see GRADES in data.js
+const TICKETS = ['GOD', 'EX+', 'EX', 'S']; // EX (tournament prize) and S = that grade or better
+const UPWARD = { EX: true, S: true };
+const TICKET_BAND = { GOD: [540, Infinity], 'EX+': [440, 540], EX: [360, Infinity], S: [179, Infinity] }; // part-stat total, see GRADES in data.js
 // tier weights while drawing a ticket build (the band check below has the final say)
-const TICKET_W = { GOD: { UNBOUND: 30, UNREAL: 45, MITOS: 20, LEGENDA: 5 }, 'EX+': { UNBOUND: 3, UNREAL: 30, MITOS: 42, LEGENDA: 25 }, S: { UNBOUND: 0.4, UNREAL: 1.7, MITOS: 5, LEGENDA: 13, EPIK: 23, LANGKA: 29, BIASA: 28 } };
+const TICKET_W = { GOD: { UNBOUND: 30, UNREAL: 45, MITOS: 20, LEGENDA: 5 }, 'EX+': { UNBOUND: 3, UNREAL: 30, MITOS: 42, LEGENDA: 25 }, EX: { UNBOUND: 2, UNREAL: 14, MITOS: 33, LEGENDA: 34, EPIK: 17 }, S: { UNBOUND: 0.4, UNREAL: 1.7, MITOS: 5, LEGENDA: 13, EPIK: 23, LANGKA: 29, BIASA: 28 } };
 function useTicket(g) {
   if (!(state.tickets?.[g] > 0)) { toast(`TIKET ${g} HABIS`); return false; }
   state.tickets[g]--;
@@ -2471,7 +2477,7 @@ function renderInfScreen() {
   leaderboard(50).then((rows) => {
     const me = myId(), mine = rows.findIndex((r) => r.user_id === me);
     if (rk && cachedProfile() && mine >= 0) rk.textContent = `#${mine + 1}`;
-    lb.innerHTML = rows.length ? rows.slice(0, 15).map((r, k) => lbRowHtml(r, k + 1, me)).join('') : '<small>Belum ada skor minggu ini. Jadi yang pertama!</small>';
+    lb.innerHTML = rows.length ? rows.slice(0, 15).map((r, k) => lbRowHtml(r, k + 1, me)).join('') : '<small>Belum ada skor minggu ini. Jadi yang pertama!</small>'; badgesIn(lb);
   }).catch((e) => { lb.innerHTML = `<small>${escH(errText(e))}</small>`; });
 }
 async function startInfinite() {
@@ -3098,6 +3104,7 @@ function renderBoss() {
     bossClaimed = true;
     bossClaim().then((rows) => {
       if (!rows?.length) return;
+      if (rows.some((r) => r.rank === 1)) state.titles = [...new Set([...(state.titles || []), 'boss1'])];
       const gem = rows.reduce((a, r) => a + bossTopGem(r.rank), 0);
       state.diamond += gem; save(); renderTop();
       toast(`BONUS TOP 10 WORLD BOSS · +${gem} DIAMOND`);
@@ -3663,6 +3670,12 @@ function prizeTable() {
 // collect TOP 30 prizes from finished weeks (once per week, checked by the server)
 async function checkPrizes() {
   if (!onlineReady() || !cachedProfile()) return;
+  syncFlair().catch(() => {}); // the server is told about new power and titles once per visit
+  if (state.tn?.ends && Date.now() > state.tn.ends + 31 * 60000) {
+    const p = await claimArena().catch(() => null);
+    if (p) toast(`TURNAMEN SELESAI: PERINGKAT #${p.rank} · +${p.diamond} DIAMOND${Object.entries(p.tickets).map(([g, n]) => ` · +${n} TIKET ${g === 'EX' ? 'SUPER LUCKY' : g}`).join('')}`);
+    if (p) state.tn.ends = 0;
+  }
   let got;
   try { got = await claimRewards(); } catch { return; }
   if (!got?.length) return videoCheck();
@@ -3711,6 +3724,7 @@ async function lbSheet() {
     if (!list) return;
     list.innerHTML = rows.length ? rows.map((r, i) => lbRowHtml(r, i + 1, me)).join('')
       : '<small>Belum ada skor minggu ini. Jadi yang pertama!</small>';
+    badgesIn(list);
   } catch (e) { const l = body.querySelector('[data-lb-list]'); if (l) l.innerHTML = `<small>${escH(errText(e))}</small>`; }
 }
 function renameSheet(p) {
@@ -3748,9 +3762,9 @@ async function mountChat(body, draft = '') {
       last = m.id;
       const t = new Date(m.created_at);
       const el = document.createElement('div');
-      el.className = `msg ${m.user_id === me() ? 'me' : ''}`;
-      el.innerHTML = `<div class="msg-hd">${avaHtml(m.profiles?.name, m.profiles?.avatar, 'msg-ava')}<b>${escH(m.profiles?.name || '???')}</b><small>${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}</small><button class="msg-rep" title="Lapor" data-rep="${m.id}">⚑</button></div><p>${escH(cleanText(m.body))}</p>`;
-      list.append(el);
+      el.className = `msg ${m.user_id === me() ? 'me' : ''} ${m.profiles && borderNow(m.profiles) ? 'bd' : ''}`;
+      el.innerHTML = `${m.profiles && borderNow(m.profiles) ? badgeHtml(m.profiles, m.profiles.name, '', 0.6) : ''}<div class="msg-hd">${m.profiles && borderNow(m.profiles) ? '' : avaHtml(m.profiles?.name, m.profiles?.avatar, 'msg-ava')}<b>${escH(m.profiles?.name || '???')}</b>${titleHtml(m.profiles?.title)}<small>${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}</small><button class="msg-rep" title="Lapor" data-rep="${m.id}">⚑</button></div><p>${escH(cleanText(m.body))}</p>`;
+      badgesIn(el); list.append(el);
     }
     if (first && !rows.length) list.innerHTML = '<small>Belum ada pesan. Sapa yang lain!</small>';
     if (last) { localStorage.setItem(CHAT_SEEN, last); setBadge(0); }
@@ -3863,7 +3877,7 @@ function pxIn(box) {
   for (const el of box.querySelectorAll('[data-px]')) px(el, el.dataset.px, { scale: Number(el.dataset.scale) || 2, color: el.dataset.col || '#fff' });
 }
 // a podium / list row for the weekly board
-const lbRowHtml = (r, n, me) => `<div class="lb-row ${n <= 3 ? `top t${n}` : ''} ${r.user_id === me ? 'me' : ''}"><i>${n}</i>${avaHtml(r.name, r.avatar, 'lb-ava')}<b>${escH(r.name)}</b><small>GEL ${r.wave}</small><em>${r.score}</em></div>`;
+const lbRowHtml = (r, n, me) => `<div class="lb-row ${n <= 3 ? `top t${n}` : ''} ${r.user_id === me ? 'me' : ''}"><i>${n}</i>${badgeHtml(r, r.name, 'lb-ava', 0.45)}<b>${escH(r.name)} ${titleHtml(r.title)}</b><small>GEL ${r.wave}</small><em>${r.score}</em></div>`;
 
 // ---------------------------------------------------------------- DISKUSI (v1.4): questions + answers
 const ago = (iso) => {
@@ -3872,6 +3886,72 @@ const ago = (iso) => {
 };
 let forumSeq = 0, forumRows = null, forumTab = 'new', comTab = 'chat';
 // KOMUNITAS: one screen for the player chat and the question forum
+// ---- TURNAMEN ARENA (v15): its own page in a frame over the game. bmtArena is all it can reach of this one.
+var arenaFr, arenaFight; // var: goBack and the music look at them before this line has run
+const arenaTeam = (u) => ({ id: u.id, name: cleanText(u.name).replace(/\*/g, '-'), picks: u.picks, lv: u.lv, rank: u.rank, sp: u.sp, acc: u.acc, accLv: u.accLv, ev: u.ev });
+// titles this save has earned; the ones of the tournament come from the server
+const G_ORD = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'SSS+', 'EX', 'EX+', 'GOD'];
+function myTitles() {
+  const got = new Set(state.titles || []), gr = Math.max(-1, ...state.units.map((u) => G_ORD.indexOf(sumU(u).grade))), at = (g) => gr >= G_ORD.indexOf(g);
+  const add = (k, ok) => { if (ok) got.add(k); };
+  add('rakit1', state.units.length); add('s', at('S')); add('sss', at('SSS')); add('ex', at('EX')); add('exp', at('EX+')); add('god', at('GOD'));
+  for (const u of state.units) add(u.ev, u.ev);
+  add('monster', EVENT_KEYS.every((k) => got.has(k)));
+  add('enam', new Set(state.units.map((u) => sumU(u).kelas)).size === 6); add('penuh', state.units.length >= UNIT_MAX);
+  add('tamat', clearedCount() === MISSIONS.length); add('gel30', state.inf.bestWave >= 30);
+  if (got.size !== (state.titles || []).length) { state.titles = [...got]; save(); }
+  return state.titles || [];
+}
+// power, titles, chosen border and title -> server. Without `set` only when something new is there to tell.
+let flairSent = '';
+async function syncFlair(set = null) {
+  const titles = myTitles(), units = squadUnits(), key = `${myId()}|${Math.max(squadPower(), cachedProfile()?.peak || 0)}|${titles}`;
+  if (!set && key === flairSent) return cachedProfile();
+  const f = await arenaCall({ act: 'flair', squad: units.map(arenaTeam), titles, ...(set ? { set } : {}) });
+  flairSent = key; keepFlair(f); return f;
+}
+// the prize of the last finished tournament, once per season
+async function claimArena() {
+  const p = await arenaRpc('tn_claim');
+  if (!p || (state.tn?.paid || 0) >= p.season) return null;
+  state.tn = { ...state.tn, paid: p.season }; state.diamond += p.diamond;
+  for (const [g, n] of Object.entries(p.tickets)) state.tickets = { ...state.tickets, [g]: (state.tickets?.[g] || 0) + n };
+  save(); renderTop(); return p;
+}
+async function openArena(tab = null) {
+  if (arenaFr || !needOnline()) return;
+  const from = screen;
+  try { if (!(await haveName())) return; } catch (e) { toast(errText(e).toUpperCase()); return; }
+  toast('MEMUAT ARENA...');
+  if (!(await fetch('turnamen.html?v=1').catch(() => null))?.ok) return toast('INTERNET PUTUS'); // a frame that fails to load has no way out
+  if (arenaFr || screen !== from) return; // went somewhere else meanwhile
+  closeSheet();
+  window.bmtArena = {
+    units: () => state.units.map((u) => structuredClone(arenaTeam(u))), team: () => state.tn?.team || [], keepTeam: (ids) => { state.tn = { ...state.tn, team: ids }; save(); },
+    id: myId, name: () => cachedProfile()?.name || 'KAMU', avatar: myAvatar, power: squadPower, tab: () => tab,
+    sound: () => state.sound, musicOn: () => state.music, fighting: (on) => { arenaFight = on; syncMusic(); },
+    rpc: arenaRpc, edge: arenaCall, flair: syncFlair, keepFlair, claim: claimArena,
+    season: (s) => { state.tn = { ...state.tn, ends: Date.now() + s.left_s * 1000 }; save(); },
+    // the server tells the total ever won; what was already paid is in the same save as the coins
+    take: async () => {
+      const all = await arenaRpc('tn_take'), n = all - (state.tn?.got?.[myId()] || 0); if (stale || n <= 0) return 0;
+      state.coin += n; state.tn = { ...state.tn, got: { ...state.tn?.got, [myId()]: all } }; save(); renderTop(); return n;
+    },
+    close: closeArena,
+  };
+  arenaFr = Object.assign(document.createElement('iframe'), { id: 'arena', src: 'turnamen.html?v=1', title: 'Turnamen Arena' });
+  document.body.append(arenaFr); hangar?.pause(true);
+  arenaFr.onload = () => arenaFr?.contentWindow.focus();
+}
+function closeArena() {
+  try { arenaFr?.contentWindow.flushTeam?.(); } catch { /* not loaded yet */ }
+  arenaFr?.remove(); arenaFr = null; arenaFight = false; window.bmtArena = null;
+  hangar?.pause(screen === 'tempur' || SOLID.has(screen)); syncMusic(); renderTop();
+  if (screen === 'profil') renderProfil(); else if (screen === 'hangar') renderHangar();
+}
+// photo in its border, or just the photo while there is none. Written as text first, drawn by badgesIn().
+const badgeHtml = (p, name, cls, scale) => (p && borderNow(p) ? `<i data-bd="${escH(JSON.stringify({ name, avatar: p.avatar, peak: p.peak, border: p.border }))}" data-s="${scale}"></i>` : avaHtml(name, p?.avatar, cls));
+const badgesIn = (box) => { for (const el of box.querySelectorAll('[data-bd]')) { const p = JSON.parse(el.dataset.bd); el.replaceWith(badgeEl(p, Number(el.dataset.s), p.name.length * 0.37)); } };
 function renderCommunity() {
   $$('#com-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.com === comTab));
   const box = $('#forum-screen');
@@ -3891,8 +3971,9 @@ async function renderForum(refresh = true) {
     const rows = forumTab === 'open' ? forumRows.filter((p) => !p.answers) : forumRows;
     list.innerHTML = rows.length ? rows.map((p) => {
       const who = p.profiles?.name || '???';
-      return `<button class="fq2-card" data-fq="${p.id}">${avaHtml(who, p.profiles?.avatar, 'fq2-ava')}<div><b>${escH(cleanText(p.title))}</b><small>${escH(who)} · ${ago(p.last_at)}</small></div>${p.answers ? `<em>${p.answers}<i>JAWABAN</i></em>` : '<em class="none">BARU</em>'}</button>`;
+      return `<button class="fq2-card" data-fq="${p.id}">${badgeHtml(p.profiles, who, 'fq2-ava', 0.5)}<div><b>${escH(cleanText(p.title))}</b><small>${escH(who)} ${titleHtml(p.profiles?.title)} · ${ago(p.last_at)}</small></div>${p.answers ? `<em>${p.answers}<i>JAWABAN</i></em>` : '<em class="none">BARU</em>'}</button>`;
     }).join('') : `<small class="fq2-empty">${forumTab === 'open' ? 'Semua pertanyaan udah ada jawabannya.' : 'Belum ada pertanyaan. Jadi yang pertama!'}</small>`;
+    badgesIn(list);
   };
   if (forumRows && !refresh) return paint();
   const seq = ++forumSeq;
@@ -3944,7 +4025,8 @@ async function threadSheet(id, draft = '') {
     if (!post) { th.innerHTML = '<small>Pertanyaan ini udah dihapus.</small>'; return; }
     th.innerHTML = `<div class="fq-q"><b>${escH(cleanText(post.title))}</b><small>${escH(post.profiles?.name || '???')} · ${ago(post.created_at)}</small><button class="msg-rep" title="Lapor" data-frep="post:${post.id}">⚑</button>${post.body ? `<p>${escH(cleanText(post.body))}</p>` : ''}</div>
       <div class="fq-h">${answers.length} JAWABAN</div>
-      ${answers.map((a) => `<div class="msg ${a.user_id === me ? 'me' : ''}">${avaHtml(a.profiles?.name, a.profiles?.avatar, 'msg-ava')}<b>${escH(a.profiles?.name || '???')}</b><small>${ago(a.created_at)}</small><button class="msg-rep" title="Lapor" data-frep="answer:${a.id}">⚑</button><p>${escH(cleanText(a.body))}</p></div>`).join('') || '<small>Belum ada jawaban. Bantu jawab!</small>'}`;
+      ${answers.map((a) => `<div class="msg ${a.user_id === me ? 'me' : ''}"><div class="msg-hd">${badgeHtml(a.profiles, a.profiles?.name || '???', 'msg-ava', 0.4)}<b>${escH(a.profiles?.name || '???')} ${titleHtml(a.profiles?.title)}</b><small>${ago(a.created_at)}</small><button class="msg-rep" title="Lapor" data-frep="answer:${a.id}">⚑</button></div><p>${escH(cleanText(a.body))}</p></div>`).join('') || '<small>Belum ada jawaban. Bantu jawab!</small>'}`;
+    badgesIn(th);
   };
   try { await load(); } catch (e) { th.innerHTML = `<small>${escH(errText(e))}</small>`; return; }
   th.onclick = async (e) => {
@@ -3985,9 +4067,9 @@ async function renderProfil() {
   const done = clearedCount(), total = MISSIONS.length, n = state.units.length;
   const bar = (label, v, max) => `<div class="pf-bar"><span>${label}</span><b>${v}/${max}</b><i style="--p:${Math.round((v / max) * 100)}%"></i></div>`;
   box.innerHTML = `<section class="panel pf-card">
-      <button class="pf-ava" data-pf-pp aria-label="Ganti foto profil">${avaHtml(p?.name || 'K', myAvatar(), 'pf-img')}<b>GANTI</b></button>
-      <div class="pf-id"><span data-px="${p ? p.name.toUpperCase() : 'KOMANDAN'}" data-scale="3" data-col="#ffd36b"></span><span class="pf-st ${p ? 'on' : ''}">${p ? 'ONLINE' : 'BELUM LOGIN'}</span>
-      <button class="u-act ghost" data-pf-name>${p ? 'GANTI NAMA' : 'BIKIN NAMA'}</button></div>
+      <button class="pf-ava ${p && borderNow(p) ? 'bd' : ''}" data-pf-pp aria-label="Ganti foto profil">${badgeHtml(p && { ...p, avatar: myAvatar() }, p?.name || 'K', 'pf-img', 1.2)}<b>GANTI</b></button>
+      <div class="pf-id"><span data-px="${p ? p.name.toUpperCase() : 'KOMANDAN'}" data-scale="3" data-col="#ffd36b"></span>${titleHtml(p?.title)}<span class="pf-st ${p ? 'on' : ''}">${p ? 'ONLINE' : 'BELUM LOGIN'}</span>
+      <button class="u-act ghost" data-pf-name>${p ? 'GANTI NAMA' : 'BIKIN NAMA'}</button>${p ? '<button class="u-act ghost" data-pf-bd>BORDER &amp; TITLE</button>' : ''}</div>
     </section>
     <div class="pf-big">
       <div class="gold"><small>PERINGKAT</small><span data-pf-rank data-px="-" data-scale="3" data-col="#ffd36b"></span></div>
@@ -3998,7 +4080,8 @@ async function renderProfil() {
     <section class="panel pf-sec"><h3>MESIN TERKUAT</h3>
       <div class="loot pf-top">${top.map(({ u, s }, i) => `<div><span><i class="pf-no">${i + 1}</i>${escH(s.name)} <small>LV ${u.lv}</small></span><b>${s.power}</b></div>`).join('') || '<div><span>Belum ada mesin. Rakit dulu!</span></div>'}</div>
     </section>`;
-  pxIn(box);
+  pxIn(box); badgesIn(box);
+  box.querySelector('[data-pf-bd]')?.addEventListener('click', () => { sfx.click(); openArena('border'); });
   box.querySelector('[data-pf-pp]').onclick = () => { sfx.click(); ppSheet(); };
   box.querySelector('[data-pf-name]').onclick = async () => {
     sfx.click();

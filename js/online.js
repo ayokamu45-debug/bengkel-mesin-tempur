@@ -108,7 +108,7 @@ export const NAME_RE = /^[A-Za-z0-9_ .-]{3,16}$/;
 export async function myProfile() {
   await session();
   if (sess.profile) return sess.profile;
-  const rows = await req(`/rest/v1/profiles?id=eq.${uid()}&select=id,name,banned,avatar`);
+  const rows = await req(`/rest/v1/profiles?id=eq.${uid()}&select=id,name,banned,avatar,peak,border,title,titles`);
   if (rows[0]) keep({ ...sess, profile: rows[0] });
   return rows[0] || null;
 }
@@ -142,9 +142,16 @@ export async function submitScore({ score, wave, kills, power }) {
   return req('/rest/v1/rpc/submit_score', { method: 'POST', body: { p_score: score, p_wave: wave, p_kills: kills, p_power: power } });
 }
 export async function leaderboard(limit = 50) {
-  return req(`/rest/v1/leaderboard?select=user_id,name,score,wave,power,avatar&limit=${limit}`, { auth: false });
+  return req(`/rest/v1/leaderboard?select=user_id,name,score,wave,power,avatar,peak,border,title&limit=${limit}`, { auth: false });
 }
 export const myId = () => uid();
+// ---- TURNAMEN (v15, supabase/turnamen.sql): reading goes straight to the database, everything that counts through the Edge Function
+const ENGINE = 1; // the same number as in supabase/functions/turnamen/index.js: an old copy of the game is told to reload
+// a connection that hangs must not lock the arena (around everything, so a login refresh counts too)
+const inTime = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('timeout'), { name: 'TimeoutError' })), 20000))]);
+export const arenaRpc = (name, args = {}) => inTime(req(`/rest/v1/rpc/${name}`, { method: 'POST', body: args }));
+export const arenaCall = (body) => inTime(req('/functions/v1/turnamen', { method: 'POST', body: { v: ENGINE, ...body } }));
+export const keepFlair = (f) => { if (sess?.profile) keep({ ...sess, profile: { ...sess.profile, ...f } }); };
 // TOP 30 prizes of finished weeks not claimed yet: [{ week, rank }], each returned only once
 export async function claimRewards() {
   return req('/rest/v1/rpc/claim_rewards', { method: 'POST', body: {} });
@@ -171,7 +178,7 @@ export const cachedProfile = () => sess?.profile || null;
 // ---- chat ----
 export async function chatFetch(afterId = 0) {
   const q = afterId ? `&id=gt.${afterId}&order=id.asc&limit=50` : '&order=id.desc&limit=40';
-  const rows = await req(`/rest/v1/messages?select=id,body,created_at,user_id,profiles(name,avatar)${q}`, { auth: false });
+  const rows = await req(`/rest/v1/messages?select=id,body,created_at,user_id,profiles(name,avatar,peak,border,title)${q}`, { auth: false });
   return afterId ? rows : rows.reverse();
 }
 export async function chatSend(body) {
@@ -187,7 +194,7 @@ export async function chatReport(messageId) {
 }
 
 // ---- DISKUSI (questions + answers) ----
-const WHO = 'user_id,profiles(name,avatar)';
+const WHO = 'user_id,profiles(name,avatar,peak,border,title)';
 export async function forumList(limit = 40) {
   return req(`/rest/v1/posts?select=id,title,answers,created_at,last_at,${WHO}&order=last_at.desc&limit=${limit}`, { auth: false });
 }
