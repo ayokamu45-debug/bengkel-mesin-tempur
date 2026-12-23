@@ -52,7 +52,7 @@ const blank = () => ({
   inf: { best: 0, bestWave: 0, week: '', weekBest: 0, weekWave: 0, weekKills: 0, runs: 0 },
   avatar: null,
   train: { lv: 1, bays: [], at: Date.now(), carry: 0 }, feed: {},
-  tickets: {}, // v2.8: redeem-code build tickets { GOD: n, 'EX+': n }
+  tickets: {}, // v2.8: redeem-code build tickets { GOD: n, 'EX+': n, S: n }
 });
 let state = blank();
 try {
@@ -1111,17 +1111,17 @@ function buildChoice(onPick, { reroll = false, base = 0, luckyBase = base } = {}
       <div class="lk-opt lk-gold"><small>★ SUPER LUCKY ${word}</small><b>HOKI-HOKIAN</b><span>Semua roda part pakai peluang lucky. Tetap untung-untungan!</span>
         <ul class="lk-odds">${odds}</ul>
         <div class="lk-pay"><button class="u-act" data-lk="diamond" ${canPay(cD) ? '' : 'disabled'}>${price(cD)}</button><button class="u-act" data-lk="coin" ${canPay(cC) ? '' : 'disabled'}>${price(cC)}</button></div></div>
-      ${TICKETS.filter((g) => state.tickets?.[g] > 0).map((g) => `<button class="lk-opt lk-ticket" data-ticket="${g}" style="--c:${GRADE_COLOR[g]}"><small>TIKET ${g} · PUNYA ${state.tickets[g]}</small><b>PASTI ${g}</b><span>Roda tetap diputar, tapi hasil akhirnya dijamin grade ${g}. Gratis, pakai 1 tiket.</span></button>`).join('')}
+      ${TICKETS.filter((g) => state.tickets?.[g] > 0).map((g) => `<button class="lk-opt lk-ticket" data-ticket="${g}" style="--c:${GRADE_COLOR[g]}"><small>TIKET ${g} · PUNYA ${state.tickets[g]}</small><b>${g === 'S' ? 'MINIMAL S' : `PASTI ${g}`}</b><span>Roda tetap diputar, tapi hasil akhirnya dijamin grade ${g}${g === 'S' ? ' ke atas' : ''}. Gratis, pakai 1 tiket.</span></button>`).join('')}
     </div>`);
   body.querySelectorAll('[data-lk]').forEach((b) => b.addEventListener('click', () => { sfx.click(); closeSheet(); const k = b.dataset.lk; onPick(k !== 'free', k); }));
   body.querySelectorAll('[data-ticket]').forEach((b) => b.addEventListener('click', () => { sfx.click(); closeSheet(); onPick(false, null, b.dataset.ticket); }));
 }
 
 // ---- v2.8 build tickets (from REDEEM CODE): the build's grade is guaranteed to land in the band
-const TICKETS = ['GOD', 'EX+'];
-const TICKET_BAND = { GOD: [540, Infinity], 'EX+': [440, 540] }; // part-stat total, see GRADES in data.js
+const TICKETS = ['GOD', 'EX+', 'S']; // S = S or better
+const TICKET_BAND = { GOD: [540, Infinity], 'EX+': [440, 540], S: [179, Infinity] }; // part-stat total, see GRADES in data.js
 // tier weights while drawing a ticket build (the band check below has the final say)
-const TICKET_W = { GOD: { UNBOUND: 30, UNREAL: 45, MITOS: 20, LEGENDA: 5 }, 'EX+': { UNBOUND: 3, UNREAL: 30, MITOS: 42, LEGENDA: 25 } };
+const TICKET_W = { GOD: { UNBOUND: 30, UNREAL: 45, MITOS: 20, LEGENDA: 5 }, 'EX+': { UNBOUND: 3, UNREAL: 30, MITOS: 42, LEGENDA: 25 }, S: { UNBOUND: 0.4, UNREAL: 1.7, MITOS: 5, LEGENDA: 13, EPIK: 23, LANGKA: 29, BIASA: 28 } };
 function useTicket(g) {
   if (!(state.tickets?.[g] > 0)) { toast(`TIKET ${g} HABIS`); return false; }
   state.tickets[g]--;
