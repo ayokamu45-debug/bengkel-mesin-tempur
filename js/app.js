@@ -3973,7 +3973,7 @@ $('#m-redeem').addEventListener('click', () => {
     <p class="note" data-err></p>${have ? `<p class="note">PUNYA: ${have} · pakai di RAKIT</p>` : ''}
     <div class="actions"><button class="btn btn-big" data-ok>REDEEM</button></div>`);
   const input = body.querySelector('input'), err = body.querySelector('[data-err]'), ok = body.querySelector('[data-ok]');
-  input.addEventListener('input', () => { input.value = input.value.toUpperCase().replace(/[^A-Z0-9-]/g, ''); });
+  input.addEventListener('input', () => { input.value = input.value.toUpperCase().replace(/[^A-Z0-9 -]/g, ''); }); // codes may have spaces
   const go1 = async () => {
     const code = input.value.trim();
     if (!code) return;
@@ -4266,7 +4266,19 @@ async function loginScreen() {
     body.querySelector('[data-lg-go]').onclick = enter;
     return;
   }
-  if (on) return googleBtn('MASUK DENGAN GOOGLE', back?.error ? escH(back.error) : cachedProfile() ? `Akun lama <b>${escH(cachedProfile().name)}</b> bakal disambungin, progres tetap aman.` : 'Main wajib login, biar progres lu aman dan bisa dibuka di HP lain.');
+  if (on) {
+    const show = () => googleBtn('MASUK DENGAN GOOGLE', back?.error ? escH(back.error) : cachedProfile() ? `Akun lama <b>${escH(cachedProfile().name)}</b> bakal disambungin, progres tetap aman.` : 'Main wajib login, biar progres lu aman dan bisa dibuka di HP lain.');
+    show();
+    // installed app: Google can finish in the browser instead of here, so look for the login when the player comes back
+    const back2 = () => {
+      if (document.hidden) return;
+      let u = null; try { u = JSON.parse(localStorage.getItem('bmt.online'))?.user; } catch { /* no session */ }
+      if (u && !u.is_anonymous) location.reload(); else show();
+    };
+    document.addEventListener('visibilitychange', back2);
+    addEventListener('pageshow', (e) => { if (e.persisted) back2(); });
+    return;
+  }
   // Google not switched on yet: a nickname account. There is no way in without an account.
   const p = cachedProfile();
   if (p) {
