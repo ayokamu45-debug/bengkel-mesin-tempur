@@ -18,14 +18,14 @@ import { setPixelText } from './pixfont.js';
 import { drawChest } from './chest_art.js?v=1';
 import { eventIntro } from './event_intro.js?v=1';
 import { createWheel } from './wheel.js?v=91';
-import { createBaseView as createHangar } from './baseview.js?v=120';
+import { createBaseView as createHangar } from './baseview.js?v=121';
 import { hemat, hematMode, setHematMode, onHemat } from './perf.js';
 import { createFx } from './fx.js';
 import { createMusic } from './music.js?v=2';
 import { portrait } from './portrait.js?v=97';
 import { layers } from './walk.js';
 import { createRTS, canLead, LEADER_MIN_GRADE } from './rts.js?v=111';
-import { createRTSView } from './rtsview.js?v=122';
+import { createRTSView } from './rtsview.js?v=123';
 import { feedIcon } from './feedart.js';
 import { icoRows, hasIco } from './item_ico.js?v=1';
 import { drawScene } from './scene.js?v=2';
@@ -535,9 +535,35 @@ function goBack() {
   return true;
 }
 $('#t-back').addEventListener('click', () => { sfx.click(); goBack(); });
-// the phone's back button / gesture does the same; on MARKAS it leaves the game as usual
-addEventListener('pointerdown', () => history.pushState({ bmt: 1 }, ''), { once: true });
-addEventListener('popstate', () => { if (goBack()) history.pushState({ bmt: 1 }, ''); });
+// the phone's back button / gesture does the same; on MARKAS it leaves the game as usual (the installed app asks first)
+const APP = matchMedia('(pointer: coarse)').matches && (navigator.standalone === true || ['fullscreen', 'standalone'].some((m) => matchMedia(`(display-mode: ${m})`).matches));
+let bye = false, backKey = null;
+function askLeave() {
+  const b = openSheet('KELUAR DARI GAME?', '<p>Yakin mau keluar? Progres lu udah kesimpen.</p><div class="actions"><button class="btn btn-ghost" data-stay>LANJUT MAIN</button><button class="btn" data-leave>KELUAR</button></div>');
+  b.querySelector('[data-stay]').onclick = () => { sfx.click(); closeSheet(); };
+  b.querySelector('[data-leave]').onclick = () => {
+    save(); closeSheet();
+    bye = true; backKey?.destroy(); backKey = null;
+    if (!window.CloseWatcher) history.back();
+    window.close(); // not every browser lets a page close itself: the next back press then does it
+    setTimeout(() => toast('PENCET BACK SEKALI LAGI BUAT KELUAR'), 400);
+  };
+}
+// CloseWatcher hears the back button without filling the history, so the app can still close itself
+function armBack() {
+  if (!APP || !window.CloseWatcher || backKey || bye || !$('#login').hidden) return;
+  backKey = new CloseWatcher();
+  backKey.onclose = () => { backKey = null; if (!goBack()) askLeave(); armBack(); };
+}
+if (APP && window.CloseWatcher) addEventListener('pointerdown', () => { bye = false; armBack(); });
+else {
+  addEventListener('pointerdown', () => history.pushState({ bmt: 1 }, ''), { once: true });
+  addEventListener('popstate', () => {
+    if (bye) { history.back(); return; }
+    if (goBack()) history.pushState({ bmt: 1 }, '');
+    else if (APP && $('#login').hidden) { history.pushState({ bmt: 1 }, ''); askLeave(); }
+  });
+}
 function go(name, arg) {
   if (name === 'gacha' && !state.draft) return requestBuild();
   if (bt && name !== 'tempur') endBattleScreen();
@@ -3730,36 +3756,31 @@ document.addEventListener('click', (e) => {
   else if (e.target.closest('[data-chat]')) { sfx.click(); openChat(); }
 });
 
-// ---------------------------------------------------------------- avatars (v1.5): photos shrunk to 32x32 pixel art
-const AVA_RE = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/;
-// a player's picture, or their initial on a tile when they have none
+// ---------------------------------------------------------------- avatars: photos cropped to a small sharp JPEG
+const AVA_RE = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/;
+// a player's picture, or their initial on a tile when they have none (PNG = the old 32x32 pixel pictures)
 function avaHtml(name, src, cls = 'ava') {
-  return src && AVA_RE.test(src) ? `<img class="${cls} px-img" src="${src}" alt="">` : `<span class="${cls} ava-ini">${escH(String(name || '?')[0].toUpperCase())}</span>`;
+  const type = src && AVA_RE.exec(src)?.[1];
+  return type ? `<img class="${cls} ${type === 'png' ? 'px-img' : 'ph-img'}" src="${src}" alt="">` : `<span class="${cls} ava-ini">${escH(String(name || '?')[0].toUpperCase())}</span>`;
 }
 const myAvatar = () => (onlineReady() && cachedProfile()?.avatar) || state.avatar || null;
-// crop the middle square of a photo, shrink it to size x size and flatten the colours into a pixel-art look
-async function photoToPixel(file, size = 32) {
-  const img = await createImageBitmap(file);
-  const side = Math.min(img.width, img.height);
-  let src = document.createElement('canvas');
-  src.width = src.height = 128;
-  src.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 128, 128);
-  const out = document.createElement('canvas');
-  out.width = out.height = size;
-  const g = out.getContext('2d');
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(src, 0, 0, size, size);
-  const d = g.getImageData(0, 0, size, size);
-  for (let i = 0; i < d.data.length; i += 4) for (let c = 0; c < 3; c++) d.data[i + c] = Math.min(255, Math.round(d.data[i + c] / 36) * 36);
-  g.putImageData(d, 0, 0);
-  const url = out.toDataURL('image/png');
-  return url.length > 7800 && size > 16 ? photoToPixel(file, size - 8) : url;
+// crop the middle square of a photo; quality first, then size, goes down until it fits the 8000 characters the server takes
+async function photoToAvatar(file) {
+  const img = await createImageBitmap(file), side = Math.min(img.width, img.height), out = document.createElement('canvas');
+  for (const size of [128, 112, 96, 80, 64]) {
+    out.width = out.height = size;
+    const g = out.getContext('2d');
+    g.imageSmoothingQuality = 'high'; g.fillStyle = '#0b1016'; g.fillRect(0, 0, size, size);
+    g.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+    for (const q of [0.85, 0.75, 0.65, 0.55]) { const url = out.toDataURL('image/jpeg', q); if (url.length <= 7900) return url; }
+  }
+  return out.toDataURL('image/jpeg', 0.4);
 }
 function ppSheet() {
   let pick = myAvatar();
   const name = cachedProfile()?.name || 'KOMANDAN';
   const body = openSheet('FOTO PROFIL', `<div class="pp-prev" data-pp-prev></div>
-    <p class="note">Foto dipotong kotak terus diubah jadi <b>pixel 32x32</b> biar nyatu sama game. ${onlineReady() && cachedProfile() ? 'Keliatan sama pemain lain di chat, diskusi, dan leaderboard.' : 'Main offline: foto cuma kesimpen di HP ini.'}</p>
+    <p class="note">Foto dipotong kotak dari tengah. ${onlineReady() && cachedProfile() ? 'Keliatan sama pemain lain di chat, diskusi, dan leaderboard.' : 'Main offline: foto cuma kesimpen di HP ini.'}</p>
     <p class="note" data-pp-err></p>
     <input type="file" accept="image/*" data-pp-file hidden>
     <div class="actions"><button class="btn btn-ghost" data-pp-del>HAPUS</button><button class="btn btn-ghost" data-pp-pick>PILIH FOTO</button><button class="btn" data-pp-ok>SIMPAN</button></div>`);
@@ -3771,16 +3792,16 @@ function ppSheet() {
     const f = file.files[0];
     if (!f) return;
     err.textContent = 'Memproses...';
-    try { pick = await photoToPixel(f); err.textContent = ''; paint(); } catch { err.textContent = 'Foto ini gagal dibaca. Coba foto lain.'; }
+    try { pick = await photoToAvatar(f); err.textContent = ''; paint(); } catch { err.textContent = 'Foto ini gagal dibaca. Coba foto lain.'; }
   };
   body.querySelector('[data-pp-del]').onclick = () => { sfx.click(); pick = null; paint(); };
   body.querySelector('[data-pp-ok]').onclick = async () => {
-    state.avatar = pick;
-    save();
     if (onlineReady() && cachedProfile()) {
       err.textContent = 'Menyimpan...';
       try { await setAvatar(pick); } catch (e) { err.textContent = errText(e); return; }
     }
+    state.avatar = pick; // only after the server took it, so the player never sees a picture others do not
+    save();
     sfx.done(); toast('FOTO PROFIL DISIMPAN');
     closeSheet();
     if (screen === 'profil') renderProfil();
@@ -4193,7 +4214,10 @@ function uiZoom() {
 addEventListener('resize', uiZoom);
 uiZoom();
 // landscape only: try to lock the screen on the first tap (works in fullscreen / installed app; elsewhere the rotate overlay covers portrait)
-addEventListener('pointerdown', () => window.screen.orientation?.lock?.('landscape').catch(() => {}), { once: true });
+const lockLand = () => window.screen.orientation?.lock?.('landscape').catch(() => {});
+addEventListener('pointerdown', lockLand, { once: true });
+// coming back from the home screen Android can hand the app over in portrait: ask again
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !realLand()) lockLand(); });
 matchMedia('(orientation: landscape)').addEventListener('change', () => { requestAnimationFrame(() => dispatchEvent(new Event('resize'))); });
 $('#rot-go').onclick = () => { localStorage.setItem('bmt.rot', '1'); applyForced(); dispatchEvent(new Event('resize')); };
 go('hangar');
@@ -4221,6 +4245,7 @@ async function loginScreen() {
   const enter = () => {
     sfx.click();
     el.hidden = true;
+    armBack();
     hangar?.cover(false);
     syncMusic();
     if (oldParts.length) { oldPartsSheet(); return; }

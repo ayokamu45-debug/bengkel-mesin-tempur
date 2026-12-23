@@ -153,7 +153,8 @@ export function createBaseView(canvas) {
   ];
 
   function resize() {
-    const r = canvas.getBoundingClientRect();
+    // turned 90deg (body.forced): the on-screen rect has width and height swapped, so use the layout size
+    const r = document.body.classList.contains('forced') ? { width: canvas.clientWidth, height: canvas.clientHeight } : canvas.getBoundingClientRect();
     W = Math.max(1, Math.round(r.width || window.innerWidth));
     H = Math.max(1, Math.round(r.height || window.innerHeight));
     dpr = Math.min(2, window.devicePixelRatio || 1);

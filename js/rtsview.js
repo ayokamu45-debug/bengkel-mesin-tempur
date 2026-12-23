@@ -44,6 +44,8 @@ const ICONS = {
 const ico = (k) => `<svg class="ic" viewBox="0 0 12 12" aria-hidden="true"><path d="${ICONS[k].map((row, y) => [...row.matchAll(/#+/g)].map((m) => `M${m.index} ${y}h${m[0].length}v1h-${m[0].length}z`).join('')).join('')}"/></svg>`;
 const TECH_ICON = { mine: 'pick', arms: 'gun', armor: 'shield', base: 'fort' };
 
+// taps arrive in game space when the screen is turned 90deg (body.forced), so measure there too
+const rectOf = (el) => (document.body.classList.contains('forced') ? window.gameRect(el) : el.getBoundingClientRect());
 export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onAuto, onSpeed } = {}) {
   let spd = speed || 1;
   let ended = false;
@@ -144,7 +146,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
     VH = Math.round(clamp(384 / camZoom, 290, 510));
     VW = Math.max(520, Math.round(VH * (W / H)));
     // the lowest lane (ground + 41) stays clear of the unit cards
-    groundY = Math.round(Math.min(VH * 0.755, VH * (1 - (dockEl.offsetHeight ? (host.getBoundingClientRect().bottom - dockEl.getBoundingClientRect().top) / host.getBoundingClientRect().height : 0)) - 44));
+    groundY = Math.round(Math.min(VH * 0.755, VH * (1 - (dockEl.offsetHeight ? (rectOf(host).bottom - rectOf(dockEl).top) / rectOf(host).height : 0)) - 44));
     pBuf.width = VW;
     pBuf.height = VH;
   }
@@ -154,7 +156,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
 
   const worldViewW = () => VW * 1.78;
   const maxCamX = () => Math.max(0, WORLD_W - worldViewW());
-  const hudH = () => Math.round((hudEl.getBoundingClientRect().height / cv.getBoundingClientRect().height) * VH); // bottom of the top bar, in picture px
+  const hudH = () => Math.round((rectOf(hudEl).height / rectOf(cv).height) * VH); // bottom of the top bar, in picture px
   const w2pX = (wx) => ((wx - camX) / worldViewW()) * VW;
   const p2wX = (px) => camX + (px / VW) * worldViewW();
   // 2.5D ground belt: depth spreads +/- 41px vertically around groundY (set in resize)
@@ -284,7 +286,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
   const padEl = $('[data-pad]'), knobEl = $('[data-knob]');
   let padPid = null;
   const updatePad = (clientX, clientY) => {
-    const rect = padEl.getBoundingClientRect();
+    const rect = rectOf(padEl);
     const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
     const maxR = rect.width * 0.36;
     const dx = clientX - cx, dy = clientY - cy;
@@ -407,7 +409,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
   const updateAimFromClient = (clientX, clientY) => {
     const ctrl = getControlled(r);
     if (!ctrl) return;
-    const rect = cv.getBoundingClientRect();
+    const rect = rectOf(cv);
     const px = ((clientX - rect.left) / rect.width) * VW;
     const py = ((clientY - rect.top) / rect.height) * VH;
     const wx = p2wX(px);
@@ -457,7 +459,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
     drag = null;
     if (!wasTap || r.over) return;
 
-    const rect = cv.getBoundingClientRect();
+    const rect = rectOf(cv);
     const sx = ((e.clientX - rect.left) / rect.width) * VW;
     const sy = ((e.clientY - rect.top) / rect.height) * VH;
     const wx = p2wX(sx);
@@ -485,7 +487,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
   // Minimap scrub
   let mDrag = false;
   const miniJump = (e) => {
-    const rect = mCv.getBoundingClientRect();
+    const rect = rectOf(mCv);
     const frac = clamp((e.clientX - rect.left) / rect.width, 0, 1);
     if (r.ctrlId) exitTakeOver(r);
     targetCamX = clamp(frac * WORLD_W - worldViewW() * 0.5, 0, maxCamX());

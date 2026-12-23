@@ -22,6 +22,7 @@
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); overflow: hidden; }
 body { font-size: 14px; letter-spacing: 0.03em; -webkit-font-smoothing: antialiased; font-synthesis: none; user-select: none; }
 button { font: inherit; color: inherit; cursor: pointer; }
+.ph-img { object-fit: cover; display: block; }
 canvas.px, .px-img { image-rendering: pixelated; image-rendering: crisp-edges; display: block; }
 [hidden] { display: none !important; }
 

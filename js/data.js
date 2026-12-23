@@ -786,11 +786,12 @@ export const cleanName = (s) => s.toUpperCase().replace(/[^A-Z0-9 .,:!?'\-\/+#&(
 
 // ---- LIMITED EVENT machines (v13): never in the wheel or a chest, only built from 10 fragments of their own boss.
 // A unit with `ev` keeps a full set of top parts under its own body, so levels, items and fights work like any machine.
+// The last number scales HP and attack, so each one lands halfway between a typical EX+ and a typical GOD machine.
 export const EVENTS = Object.fromEntries([
-  ['leviathan', 'LEVIATHAN', 'ULAR BESI DARI PALUNG BINTANG', 'WARSHIP', 'BRAWLER', '#ff3fd0', 'Melingkar di antara puing bulan, nelen satelit buat sarapan. Jatuh ke orbit kita bareng hujan meteor.'],
-  ['kraken', 'KRAKEN', 'MATA DARI RUANG HAMPA', 'CARRIER', 'DISRUPTOR', '#8dff3a', 'Satu mata, delapan lengan. Nyelinap lewat celah hampa dan narik kapal yang lewat ke dalam gelap.'],
-  ['garuda', 'GARUDA', 'BURUNG API DARI KOMET', 'AIRCRAFT', 'ASSASSIN', '#ffb020', 'Nempel di ekor komet ribuan tahun. Sayapnya bara, bulunya bilah baja.'],
-].map(([key, name, title, kelas, role, col, blurb]) => [key, { key, id: `ev-${key}`, slot: 'event', name, short: name, title, kelas, role, col, blurb }]));
+  ['leviathan', 'LEVIATHAN', 'ULAR BESI DARI PALUNG BINTANG', 'WARSHIP', 'BRAWLER', '#ff3fd0', 'Melingkar di antara puing bulan, nelen satelit buat sarapan. Jatuh ke orbit kita bareng hujan meteor.', 0.67],
+  ['kraken', 'KRAKEN', 'MATA DARI RUANG HAMPA', 'CARRIER', 'DISRUPTOR', '#8dff3a', 'Satu mata, delapan lengan. Nyelinap lewat celah hampa dan narik kapal yang lewat ke dalam gelap.', 0.72],
+  ['garuda', 'GARUDA', 'BURUNG API DARI KOMET', 'AIRCRAFT', 'ASSASSIN', '#ffb020', 'Nempel di ekor komet ribuan tahun. Sayapnya bara, bulunya bilah baja.', 0.81],
+].map(([key, name, title, kelas, role, col, blurb, k]) => [key, { k, key, id: `ev-${key}`, slot: 'event', name, short: name, title, kelas, role, col, blurb }]));
 export const EVENT_KEYS = Object.keys(EVENTS);
 export const FRAG_NEED = 10;
 export function eventPicks(key) {
@@ -828,7 +829,7 @@ export function summarize(picks, name = '', lv = 1, acc = null, u = null) {
   // every rare part (and half per rare accessory) multiplies HP and attack
   const op = items.reduce((a, it) => a + (TIER[it.tier]?.op || 0) * (it.share || 1), 0) + accs.reduce((a, it) => a + (TIER[it.tier]?.op || 0) * it.opk, 0);
   const rank = u?.rank || 0;
-  const rk = 1 + RANK_BONUS * rank;
+  const rk = (1 + RANK_BONUS * rank) * (u?.ev ? EVENTS[u.ev].k : 1);
   const power = Math.round(base * lvMult(lv) * (1 + op) * rk);
   const by = Object.fromEntries([...items, ...accs].map((it) => [it.slot, it]));
   if (u?.ev) by.event = EVENTS[u.ev];
