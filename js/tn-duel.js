@@ -7,6 +7,9 @@ export const HEAT_FROM = 7;      // from this round on, all damage grows (no end
 export const ROUND_MAX = 15;     // then the side with more HP left wins
 const K = 0.52;                  // damage scale, tuned for ~7 rounds
 const DODGE_K = 0.5, SPLASH = 0.5;
+// the machine's own tier counts here too: +1.5% HP and damage per step above F
+const GRADES = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'SSS+', 'EX', 'EX+', 'GOD'];
+export const gradeBonus = (g) => 0.015 * (g === 'EVENT' ? 11 : GRADES.indexOf(g));
 const ARMOR_OF = { MECHA: 'lapis', CARRIER: 'lapis', AIRCRAFT: 'ringan', HOVERCRAFT: 'ringan', LANDSHIP: 'berat', WARSHIP: 'berat' };
 
 // one ultimate per ROLE (same names as in the game), opened by a full gauge
@@ -37,12 +40,12 @@ const status = (x) => ({ rage: x.rage, guard: x.guard, taunt: x.taunt, buff: !!x
 const events = (D) => { const ev = []; ev.push = (e) => Array.prototype.push.call(ev, { ...e, st: D.units.map(status) }); return ev; };
 
 function fighter(u, side, i) {
-  const cs = combatStats(u); // its own level and rank
+  const cs = combatStats(u), gx = 1 + gradeBonus(cs.s.grade), max = Math.round(cs.hpMax * gx); // its own level and rank
   return {
     id: side * 3 + i, side, i, name: cs.s.name, lv: u.lv, rank: u.rank || 0, by: cs.s.by, grade: cs.s.grade, role: cs.role, kelas: cs.kelas, power: cs.s.power,
-    max: cs.hpMax, hp: cs.hpMax, atk: cs.atk, spd: cs.spd, dodge: cs.dodge * DODGE_K, crit: cs.crit + (cs.role === 'MARKSMAN' ? 0.08 : 0), cdmg: cs.cdmg,
+    max, hp: max, atk: cs.atk * gx, spd: cs.spd, dodge: cs.dodge * DODGE_K, crit: cs.crit + (cs.role === 'MARKSMAN' ? 0.08 : 0), cdmg: cs.cdmg,
     def: cs.armor, steal: cs.steal, bite: 0, regen: Math.min(0.05, cs.regen * 3), armor: ARMOR_OF[cs.kelas] || 'lapis', meleeX: cs.meleeX,
-    bar: cs.shield ? Math.round(cs.hpMax * cs.shield.k * 0.5) : 0,
+    bar: cs.shield ? Math.round(max * cs.shield.k * 0.5) : 0,
     basic: cs.basic, skills: cs.skills.slice(0, 2), cd: [0, 0], // four buttons at most: attack, two skills, ultimate
     ult: ULT[cs.role], rage: 0, rageK: Math.min(1.25, Math.sqrt(cs.en)),
     dmgX: 1, areaX: cs.role === 'ARTILLERY' ? 1.15 : 1,

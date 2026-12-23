@@ -19,7 +19,7 @@ import { drawChest } from './chest_art.js?v=2';
 import { SPELLS, SPELL_CHEST, SPELL_SLOTS, SPELL_MAX, spellK, spellNeed, spellIcon, drawSpells } from './spells.js?v=1';
 import { eventIntro } from './event_intro.js?v=1';
 import { createWheel } from './wheel.js?v=91';
-import { createBaseView as createHangar } from './baseview.js?v=121';
+import { createBaseView as createHangar } from './baseview.js?v=122';
 import { hemat, hematMode, setHematMode, onHemat } from './perf.js';
 import { createFx } from './fx.js';
 import { createMusic } from './music.js?v=2';
@@ -32,7 +32,7 @@ import { icoRows, hasIco } from './item_ico.js?v=1';
 import { drawScene } from './scene.js?v=2';
 import { TITLES, titleHtml } from './title.js?v=1';
 import { badgeEl, borderNow } from './flair.js?v=1';
-import { bossState, bossHit, bossClaim, onlineReady, myProfile, setName, NAME_RE, submitScore, leaderboard, myId, cachedProfile, setAvatar, claimRewards, account, googleReady, googleCheck, googleStart, signOut, takeRedirect, cloudGet, cloudPut, arenaRpc, arenaCall, keepFlair, cloudAt, videoWeeks, videoSend, redeemCode, forumList, forumThread, forumAsk, forumAnswer, forumReport, chatFetch, chatSend, chatReport, cleanText } from './online.js?v=4';
+import { bossState, bossHit, bossClaim, onlineReady, myProfile, setName, NAME_RE, submitScore, leaderboard, myId, cachedProfile, setAvatar, claimRewards, account, googleReady, googleCheck, googleStart, signOut, takeRedirect, cloudGet, cloudPut, arenaRpc, arenaCall, keepFlair, cloudAt, videoWeeks, videoSend, redeemCode, forumList, forumThread, forumAsk, forumAnswer, forumReport, chatFetch, chatSend, chatReport, cleanText } from './online.js?v=5';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -430,7 +430,7 @@ function syncMarkasSquad() {
     const u = unitById(id);
     if (!u) return null;
     const s = sumU(u);
-    return { id: u.id, by: s.by, grade: s.grade, name: s.name, lv: u.lv };
+    return { id: u.id, by: s.by, grade: s.grade, name: s.name, lv: u.lv, up: canRank(u) };
   });
   hangar.setEvent(eventNow());
   hangar.setSquad(deck, state.unlocked, {
@@ -967,24 +967,18 @@ function renderHangar() {
   }
   showHomeUnit();
 }
-// live event cards: world boss, daily ops, infinite week
+// live event cards: only the two bosses. The tournament has its island, OPS HARIAN the supply ship, INFINITE its portal.
 function homeEvents() {
-  const B = bossCache, ops = opsToday(), done = OPS_LIST.filter((o) => opDone(o)).length;
-  const I = infWeek();
+  const B = bossCache;
   const hp = B ? Math.max(0, 1 - B.dmg / B.max) : null;
   const E = eventNow(), ef = fragOf(E.key);
   return `<div class="h-events">
     <button class="ev ev-event" data-go="event" style="--c:${E.col}"><span class="ev-k"><i class="live">BARU</i>EVENT BOSS</span><b>${E.name}</b>
       <span class="ev-bar"><i style="width:${Math.min(100, (ef / FRAG_NEED) * 100)}%"></i></span>
       <small>FRAGMENT ${ef}/${FRAG_NEED}</small></button>
-    <button class="ev ev-arena" data-go="arena"><span class="ev-k"><i class="live">BARU</i>TURNAMEN</span><b>ARENA 3V3</b><small>REBUT TROFI, MENANGIN TIKET SUPER LUCKY</small></button>
     <button class="ev ev-boss" data-go="boss"><span class="ev-k"><i class="live">LIVE</i>WORLD BOSS</span><b>${BOSS.name}</b>
       <span class="ev-bar"><i style="width:${hp == null ? 100 : (hp * 100).toFixed(1)}%"></i></span>
       <small>${B ? `HP ${fmtBig(Math.max(0, B.max - B.dmg))} / ${fmtBig(B.max)}` : 'SERANG BARENG SEMUA PEMAIN'} · ${bossTickets()}/${BOSS.tickets} TIKET</small></button>
-    <button class="ev ev-ops" data-ops><span class="ev-k">OPS HARIAN</span><b>${done}/${OPS_LIST.length} SELESAI</b>
-      <span class="ev-pips">${OPS_LIST.map((o) => `<i class="${opDone(o) ? 'on' : ''} ${opDone(o) && !ops.got[o.k] ? 'claim' : ''}"></i>`).join('')}</span>
-      <small>${opsClaimable() ? 'ADA HADIAH! TAP BUAT AMBIL' : `${IC.gem}${OPS_LIST.reduce((a, o) => a + o.gem, 0) + OPS_BONUS} DIAMOND / HARI`}</small></button>
-    <button class="ev ev-inf" data-go="infinite"><span class="ev-k">INFINITE · MINGGU INI</span><b>${infOpen() ? `REKOR ${I.weekBest}` : 'TERKUNCI'}</b><small>${infOpen() ? `GELOMBANG ${I.weekWave} · TOP 30 DAPAT HADIAH` : `SELESAIKAN ${INF.unlock} MISI`}</small></button>
   </div>`;
 }
 // bottom-right: RAKIT (secondary) + LANJUT OPERASI (primary)
@@ -1490,15 +1484,19 @@ document.addEventListener('click', (e) => {
   if (!b) return;
   sfx.click(); cTab = b.dataset.ctab; renderCard(cardId); $('#c-body').scrollTop = 0;
 });
+// the level is stuck until the machine ranks up
+const canRank = (u) => u.lv >= lvCap(u.rank) && !!RANKS[u.rank + 1];
+function rankUpBtn(u) {
+  const next = RANKS[u.rank + 1], coin = Math.max(0, next.coin - state.coin), gem = Math.max(0, next.diamond - state.diamond), ok = !coin && !gem;
+  return `<button class="cd-up ${ok ? 'ok' : ''}" data-rankup="${u.id}" ${ok ? '' : 'disabled'}><b>RANK UP</b><span>${ok ? `NAIK KE ${next.name}, LEVEL BISA SAMPAI ${next.cap}` : `KURANG ${coin ? `${coin} KOIN` : ''}${coin && gem ? ' + ' : ''}${gem ? `${gem} DIAMOND` : ''}`}</span><em>${IC.coin}${next.coin}${next.diamond ? ` ${IC.gem}${next.diamond}` : ''}</em></button>`;
+}
 function cardStat(u, s) {
   const cs = combatStats(u), rp = rtsProfile(u), R = RANKS[u.rank], next = RANKS[u.rank + 1], free = spTotal(u) - spUsed(u), top = Math.max(60, ...STAT_KEYS.map((k) => s.stats[k]));
-  const can = next && u.lv >= lvCap(u.rank) && state.coin >= next.coin && state.diamond >= next.diamond;
-  return `<div class="cd-big"><div><small>HP</small><b>${cs.hpMax}</b></div><div><small>SERANGAN</small><b>${Math.round(cs.atk)}</b></div><div><small>BIAYA</small><b>${rp.cost}</b></div></div>
+  return `${canRank(u) ? rankUpBtn(u) : ''}<div class="cd-big"><div><small>HP</small><b>${cs.hpMax}</b></div><div><small>SERANGAN</small><b>${Math.round(cs.atk)}</b></div><div><small>BIAYA</small><b>${rp.cost}</b></div></div>
     <div class="cd-stats">${STAT_KEYS.map((k) => `<div style="--c:${STAT_COLOR[k]}"><span>${STAT_LABEL[k]}</span><i><u style="width:${Math.min(100, (s.stats[k] / top) * 100)}%"></u></i><b>${s.stats[k]}</b>
       ${free ? `<button data-sp="${u.id}:${k}:1">+1</button><button data-sp="${u.id}:${k}:5" ${free >= 5 ? '' : 'disabled'}>+5</button>` : ''}</div>`).join('')}</div>
     ${free || spUsed(u) ? `<div class="cd-line"><span>${free ? `<b>${free}</b> poin belum dibagi` : 'Semua poin sudah dibagi'}</span>${free ? `<button class="u-act" data-spauto="${u.id}">BAGI OTOMATIS</button>` : `<button class="u-act ghost" data-spreset="${u.id}">RESET ${IC.coin}${SP_RESET}</button>`}</div>` : ''}
-    <div class="cd-line"><span>RANK <b>${R.name}</b><small>${!next ? 'Rank tertinggi' : u.lv >= lvCap(u.rank) ? `Siap naik ke ${next.name}` : `Naik ke ${next.name} di LV ${R.cap}`}</small></span>
-      ${next ? `<button class="u-act ${can ? 'glow' : 'ghost'}" data-rankup="${u.id}" ${can ? '' : 'disabled'}>RANK UP ${IC.coin}${next.coin}${next.diamond ? ` ${IC.gem}${next.diamond}` : ''}</button>` : ''}</div>
+    <div class="cd-line"><span>RANK <b>${R.name}</b><small>${!next ? 'Rank tertinggi' : canRank(u) ? `Siap naik ke ${next.name}` : `Naik ke ${next.name} di LV ${R.cap}`}</small></span></div>
     ${s.accs.length ? `<div class="cd-fx"><small>EFEK ITEM</small>${Object.keys(ACC_FX).filter((k) => s.fx[k]).map((k) => `<span>${ACC_FX[k].text(Math.round(s.fx[k] * 100))}</span>`).join('')}</div>` : ''}`;
 }
 function cardParts(u, s) {
@@ -1542,7 +1540,7 @@ function renderCard(id) {
   $('#c-lv').innerHTML = `<b>LV ${unit.lv}</b><small>${expText(unit)}</small>${expBar(unit)}`;
   cardSlots(unit, s);
   const free = spTotal(unit) - spUsed(unit);
-  $('#c-tabs').innerHTML = [['stat', 'STATUS', free], ['part', 'PART', 0], ['skill', 'SKILL', 0]]
+  $('#c-tabs').innerHTML = [['stat', 'STATUS', canRank(unit) ? '!' : free], ['part', 'PART', 0], ['skill', 'SKILL', 0]]
     .map(([k, l, n]) => `<button data-ctab="${k}" class="${cTab === k ? 'on' : ''}">${l}${n ? `<em>${n}</em>` : ''}</button>`).join('');
   $('#c-body').innerHTML = { stat: cardStat, part: cardParts, skill: cardSkills }[cTab](unit, s);
   const isShow = padUnit()?.id === unit.id;
@@ -3923,7 +3921,7 @@ async function openArena(tab = null) {
   const from = screen;
   try { if (!(await haveName())) return; } catch (e) { toast(errText(e).toUpperCase()); return; }
   toast('MEMUAT ARENA...');
-  if (!(await fetch('turnamen.html?v=1').catch(() => null))?.ok) return toast('INTERNET PUTUS'); // a frame that fails to load has no way out
+  if (!(await fetch('turnamen.html?v=2').catch(() => null))?.ok) return toast('INTERNET PUTUS'); // a frame that fails to load has no way out
   if (arenaFr || screen !== from) return; // went somewhere else meanwhile
   closeSheet();
   window.bmtArena = {
@@ -3939,7 +3937,7 @@ async function openArena(tab = null) {
     },
     close: closeArena,
   };
-  arenaFr = Object.assign(document.createElement('iframe'), { id: 'arena', src: 'turnamen.html?v=1', title: 'Turnamen Arena' });
+  arenaFr = Object.assign(document.createElement('iframe'), { id: 'arena', src: 'turnamen.html?v=2', title: 'Turnamen Arena' });
   document.body.append(arenaFr); hangar?.pause(true);
   arenaFr.onload = () => arenaFr?.contentWindow.focus();
 }

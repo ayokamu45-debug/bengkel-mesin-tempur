@@ -58,15 +58,9 @@
   .ev b { font-size: 13px; letter-spacing: 0.05em; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ev small { font-size: 10.5px; font-weight: 800; color: var(--dim); letter-spacing: 0.04em; }
   .ev-boss { --c: #ff4d6a; background: linear-gradient(135deg, #2a0d12f0, #0b1016e6 70%); }
-  .ev-ops { --c: var(--yellow); }
-  .ev-inf { --c: #c27dff; }
   .live { font-style: normal; background: #ff4d6a; color: #fff; padding: 1px 4px; font-size: 10px; animation: blink 1.2s steps(2) infinite; }
   .ev-bar { display: block; height: 7px; background: #1b2530; border: 1px solid #000; }
   .ev-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ff4d6a, #ff8a5a); }
-  .ev-pips { display: flex; gap: 3px; }
-  .ev-pips i { flex: 1; height: 6px; background: #1b2530; }
-  .ev-pips i.on { background: var(--yellow); }
-  .ev-pips i.claim { animation: blink 0.8s steps(2) infinite; }
 
   .h-squad { grid-area: squad; align-self: end; display: flex; align-items: flex-end; gap: 5px; min-width: 0; overflow-x: auto; }
   .h-squad .sec { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 10px; font-weight: 900; letter-spacing: 0.12em; color: var(--cyan); align-self: stretch; text-align: center; }
@@ -1100,8 +1094,6 @@ button.lk-opt:hover { border-color: #4fa8ff; }
   .h-events .ev b { font-size: 12px !important; }
   .h-events .ev-bar { height: 3px !important; border: 0 !important; background: #3a1620 !important; margin-right: -4px; }
   .h-events .ev-bar i { background: #ff4d6a !important; }
-  .h-events .ev-pips { gap: 2px !important; }
-  .h-events .ev-pips i { height: 3px !important; transform: skewX(-20deg); }
 
   /* ---- hub: squad = cut-corner portrait plates on a slanted tray ---- */
   .h-squad { gap: 4px !important; padding: 0 0 0 2px; align-items: flex-end !important; }
@@ -1129,7 +1121,7 @@ button.lk-opt:hover { border-color: #4fa8ff; }
   .h-events .ev { display: flex !important; align-items: center; gap: 6px !important; width: auto !important; max-width: 220px !important; height: 24px; padding: 0 16px 0 14px !important; }
   .h-events .ev-k { font-size: 9.5px !important; white-space: nowrap; }
   .h-events .ev b { font-size: 11px !important; }
-  .h-events .ev-bar, .h-events .ev-pips { display: none !important; }
+  .h-events .ev-bar { display: none !important; }
   .h-events { gap: 3px !important; }
 }
 
@@ -1792,7 +1784,6 @@ button.lk-opt:hover { border-color: #4fa8ff; }
 /* ---- v15 turnamen, border and title ---- */
 #arena { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; z-index: 17; background: #0b1016; }
 .op-tabs .t-ar { color: #ffd36b; border-color: #7a5c14; }
-.ev-arena { --c: #ffd36b; } .h-events .ev-arena { --f: #1e1706; }
 .tt { font-weight: 400; letter-spacing: 0.03em; vertical-align: middle; font-family: 'Tiny5', ui-monospace, Consolas, monospace; } .tt b { font: inherit !important; letter-spacing: inherit !important; padding: 0 !important; }
 .tt:not(.tt-legenda, .tt-mitos, .tt-event) b { color: inherit !important; }
 .tt-legenda b, .tt-mitos b, .tt-event b { color: transparent !important; }
@@ -1800,3 +1791,8 @@ button.lk-opt:hover { border-color: #4fa8ff; }
 .lb-row { grid-template-columns: 26px 40px minmax(0, 1fr) auto auto !important; } .lb-row .lb-ava { justify-self: center; } .lb-row .tt { display: block; width: fit-content; margin-top: 2px; font-size: 10px; } .lb-row .bd-cv { margin: -12px -9px; }
 .fq2-card .bd-cv { margin: -10px -8px; } .fq-thread .msg .bd-cv { margin: -14px -10px -14px -14px; display: inline-block; vertical-align: middle; }
 .pf-ava.bd { width: 104px; height: 104px; border: 0; background: none; } .pf-ava.bd .bd-cv { margin: -25px; } .pf-ava.bd > b { left: 26px; right: 26px; bottom: -4px; z-index: 1; }
+/* RANK UP: the level is stuck until this is pressed, so it is the biggest thing in the tab */
+.cd-up { width: 100%; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; padding: 12px 16px; text-align: left; border: 2px solid #4a5f72; background: #161f2b; color: #b9cbdc; }
+.cd-up b { font-size: 22px; line-height: 1; letter-spacing: 0.06em; } .cd-up span { grid-column: 1; font-size: 11.5px; font-weight: 800; } .cd-up em { grid-column: 2; grid-row: 1 / 3; display: flex; align-items: center; gap: 4px; font-style: normal; font-size: 15px; font-weight: 900; }
+.cd-up.ok { color: #1a1205; background: linear-gradient(180deg, #fff2b0, #ffc938 40%, #ff9a2a); border-color: #fff; animation: rankup 0.8s steps(4) infinite alternate; } @keyframes rankup { to { box-shadow: 0 0 22px #ffc938; } }
+@media (prefers-reduced-motion: reduce) { .cd-up.ok, 

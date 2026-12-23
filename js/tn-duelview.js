@@ -1,9 +1,9 @@
 // TURNAMEN: draws a duel and lets the player choose. All rules live in duel.js; this file only shows the events.
-import { drawMecha2D, artFor } from './mecha2d.js?v=97';
+import { drawMecha2D, artFor, GRADE_COL } from './mecha2d.js?v=97';
 import { portrait } from './portrait.js?v=97';
 import { drawText, measure } from './pixfont.js';
 import { DMG, ROLES, typeMult } from './rules.js?v=94';
-import { act, choices, current, think, guess, open } from './tn-duel.js?v=1';
+import { act, choices, current, think, guess, open } from './tn-duel.js?v=2';
 import { createStage, SIDE } from './tn-stage.js?v=1';
 import { createFx, TONE } from './tn-fx.js?v=1';
 
@@ -57,7 +57,7 @@ export function createDuelView(host, D, { sfx, onEnd, onQuit, head, col = '#ffc9
   let clear = 12;
   function size() {
     const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return;
-    k = Math.max(0.75, Math.min(h / 236, w / 440)); VW = Math.ceil(w / k); VH = Math.ceil(h / k); cv.width = VW; cv.height = VH;
+    k = Math.max(0.75, Math.min(h / 264, w / 492)); VW = Math.ceil(w / k); VH = Math.ceil(h / k); cv.width = VW; cv.height = VH;
     const tl = $('.dv-tools'); clear = Math.round((tl.offsetTop + tl.offsetHeight) / k) + 12; // names stay below the buttons in the corner
     const low = w / h > 1.3 ? VH - 12 : VH - 190 / k - 16, gap = Math.min(88, low * 0.38);
     gTop = Math.round(low - gap - 24);
@@ -248,10 +248,11 @@ export function createDuelView(host, D, { sfx, onEnd, onQuit, head, col = '#ffc9
   function plate(u) {
     if (u.dead != null) return;
     const x = u.x, X0 = mid(u)[0], w = 54, X = Math.round(X0 - w / 2 + 8), Y = Math.max(x.side && x.i ? clear : 12, Math.round(spot(u)[1] - air(u) - u.top - (u.s.drones ? 32 : 17))), f = u.hp / x.max, now = active(u);
-    let name = x.name; while (measure(name) > 66) name = name.slice(0, -1);
-    drawText(pg, name, X, Y - 12, 1, now ? '#ffe88a' : x.side ? '#ffc0c4' : '#d8f4ff', '#000000');
+    let name = x.name; const gw = measure(x.grade) + 4; while (measure(name) > 84 - gw) name = name.slice(0, -1);
+    drawText(pg, x.grade, X - 19, Y - 12, 1, GRADE_COL[x.grade], '#000000'); // the machine's tier
+    drawText(pg, name, X - 19 + gw, Y - 12, 1, now ? '#ffe88a' : x.side ? '#ffc0c4' : '#d8f4ff', '#000000');
     // level tile, with one pip per rank under it
-    R(X - 19, Y - 9, 17, 17, '#05080c'); R(X - 18, Y - 8, 15, 15, x.side ? '#7a1c28' : '#14506a'); drawText(pg, String(x.lv), Math.round(X - 10.5 - measure(String(x.lv)) / 2), Y - 6, 1, '#ffffff', '#00000088'); for (let i = 0; i < 5; i++) R(X - 17 + i * 3, Y + 4, 2, 2, i <= x.rank ? '#ffd34a' : '#00000066');
+    R(X - 19, Y - 2, 17, 17, '#05080c'); R(X - 18, Y - 1, 15, 15, x.side ? '#7a1c28' : '#14506a'); drawText(pg, String(x.lv), Math.round(X - 10.5 - measure(String(x.lv)) / 2), Y + 1, 1, '#ffffff', '#00000088'); for (let i = 0; i < 5; i++) R(X - 17 + i * 3, Y + 11, 2, 2, i <= x.rank ? '#ffd34a' : '#00000066');
     // HP bar with the percentage in it; what a blow took off stays behind in orange for a moment
     const hot = f > 0.5 ? '#2fbf69' : f > 0.25 ? '#d99a1e' : '#e0384a', pctOf = (n) => (n <= 0 ? 0 : Math.max(1, Math.round(n * 100)));
     R(X - 1, Y - 1, w + 2, 14, '#05080c'); R(X, Y, w, 9, '#301319'); R(X, Y, (w * u.lag) / x.max, 9, '#ff7a2a'); R(X, Y, w * f, 9, hot); R(X, Y, w * f, 1, '#ffffff66');

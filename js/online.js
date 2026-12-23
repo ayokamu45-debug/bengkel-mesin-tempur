@@ -146,7 +146,7 @@ export async function leaderboard(limit = 50) {
 }
 export const myId = () => uid();
 // ---- TURNAMEN (v15, supabase/turnamen.sql): reading goes straight to the database, everything that counts through the Edge Function
-const ENGINE = 1; // the same number as in supabase/functions/turnamen/index.js: an old copy of the game is told to reload
+const ENGINE = 2; // the same number as in supabase/functions/turnamen/index.js: an old copy of the game is told to reload
 // a connection that hangs must not lock the arena (around everything, so a login refresh counts too)
 const inTime = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('timeout'), { name: 'TimeoutError' })), 20000))]);
 export const arenaRpc = (name, args = {}) => inTime(req(`/rest/v1/rpc/${name}`, { method: 'POST', body: args }));

@@ -7,9 +7,9 @@ import { ROLES, synergyOf } from './rules.js?v=94';
 import { portrait } from './portrait.js?v=97';
 import { createMusic } from './music.js?v=2';
 import { combatStats } from './combat.js?v=94';
-import { newDuel, synText } from './tn-duel.js?v=1';
+import { newDuel, synText, gradeBonus } from './tn-duel.js?v=2';
 import { createLineup, PLACE } from './tn-lineup.js?v=1';
-import { createDuelView, icon } from './tn-duelview.js?v=1';
+import { createDuelView, icon } from './tn-duelview.js?v=2';
 import { BORDERS } from './border-list.js?v=1';
 import { borderEl } from './border.js?v=1';
 import { badgeEl, borderNow, faceOf } from './flair.js?v=1';
@@ -41,6 +41,7 @@ document.addEventListener('visibilitychange', () => { music.pause(document.hidde
 // ---- machines
 const sums = new WeakMap(), sum = (u) => { if (!sums.has(u)) sums.set(u, summarize(u.picks, u.name, u.lv, u.acc, u)); return sums.get(u); };
 const lvTag = (u) => `LV ${u.lv} · ${RANKS[u.rank || 0].name}`;
+const gradeEl = (u) => { const g = sum(u).grade; return `<u class="gr" style="--g:${GRADE_COL[g]}">${g}</u>`; };
 const GARAGE = host ? host.units().sort((a, b) => sum(b).power - sum(a).power) : [];
 const img = (u, o) => { try { return portrait(sum(u).by, o); } catch { return ''; } };
 
@@ -108,7 +109,7 @@ function prizePop(p) {
 }
 const seen = () => { if (S.news) { S.news = 0; host.rpc('tn_seen').catch(() => {}); } };
 
-const minis = (t) => `<span class="mi">${t.map((u) => `<span title="${esc(u.name)}"><img src="${img(u, { size: 64, flip: true })}" alt="${esc(u.name)}"><small>${u.lv}</small></span>`).join('')}</span>`;
+const minis = (t) => `<span class="mi">${t.map((u) => `<span title="${esc(u.name)}"><img src="${img(u, { size: 64, flip: true })}" alt="${esc(u.name)}">${gradeEl(u)}<small>LV${u.lv}</small></span>`).join('')}</span>`;
 const ago = (s) => (s < 60 ? 'barusan' : s < 3600 ? `${Math.floor(s / 60)} menit lalu` : s < 86400 ? `${Math.floor(s / 3600)} jam lalu` : `${Math.floor(s / 86400)} hari lalu`);
 const histRow = (h) => `<div class="h-row ${h.win ? 'w' : 'l'}"><i>${h.kind === 'serang' ? 'NYERANG' : 'JAGA'}</i><span><b>${esc(h.name)}</b><small>${ago(h.ago)}</small></span><em>${h.win ? 'MENANG' : 'KALAH'}<small>${signed(h.dt)} TROFI${h.coin ? ` · +${h.coin} KOIN` : ''}</small></em></div>`;
 
@@ -120,8 +121,8 @@ function arena() {
     view.innerHTML = '<section class="ar-l"><div class="lu"></div><div class="lu-info"></div><div class="lu-strip"></div></section><section class="ar-r"></section>';
     lineup = createLineup($('.lu'), () => ({ team: team.map((u) => { const q = sum(u); return { by: q.by, grade: q.grade, kelas: q.kelas }; }), sel, col: rankOf(me().trophy)[2] }), (i) => { sfx.click(); sel = i; arena(); });
   }
-  view.querySelectorAll('.lu-slot').forEach((b, i) => { b.setAttribute('aria-pressed', i === sel); b.innerHTML = `<span><small>${PLACE[i]}</small><b>${esc(team[i].name)}</b></span>`; });
-  $('.lu-info').innerHTML = `<div style="--c:${ROLES[s.role].col};--g:${GRADE_COL[s.grade]}"><b>${esc(s.name)}</b> <u>${s.grade}</u> <i>${s.role}</i> <small>${lvTag(team[sel])}</small></div><div class="lu-st"><span>HP <b>${num(cs.hpMax)}</b></span><span>SERANGAN <b>${num(Math.round(cs.atk))}</b></span>${cs.skills.slice(0, 2).map((k) => `<span class="sk">${icon(k)}${k.name}</span>`).join('')}</div>${syn.map((q) => `<p>BONUS ${q.key}: ${synText(q)}</p>`).join('')}`;
+  view.querySelectorAll('.lu-slot').forEach((b, i) => { b.setAttribute('aria-pressed', i === sel); b.innerHTML = `<span><small>${PLACE[i]}</small><b>${gradeEl(team[i])} ${esc(team[i].name)}</b></span>`; });
+  $('.lu-info').innerHTML = `<div style="--c:${ROLES[s.role].col};--g:${GRADE_COL[s.grade]}"><b>${esc(s.name)}</b> <u>${s.grade}</u> <i>${s.role}</i> <small>${lvTag(team[sel])}</small></div><div class="lu-st"><span>HP <b>${num(cs.hpMax)}</b></span><span>SERANGAN <b>${num(Math.round(cs.atk))}</b></span><span style="color:${GRADE_COL[s.grade]}">TIER ${s.grade}: HP & DAMAGE +${Math.round(gradeBonus(s.grade) * 100)}%</span>${cs.skills.slice(0, 2).map((k) => `<span class="sk">${icon(k)}${k.name}</span>`).join('')}</div>${syn.map((q) => `<p>BONUS ${q.key}: ${synText(q)}</p>`).join('')}`;
   const strip = $('.lu-strip'), x0 = strip.scrollLeft;
   strip.innerHTML = GARAGE.map((u, n) => { const q = sum(u), at = team.indexOf(u); return `<button data-u="${n}" class="${at >= 0 ? 'in' : ''} ${at === sel ? 'on' : ''}" style="--c:${ROLES[q.role].col};--g:${GRADE_COL[q.grade]}" aria-label="${esc(u.name)}, ${q.role}, level ${u.lv}${at >= 0 ? `, di posisi ${PLACE[at]}` : ''}"><i>${q.grade}</i>${at >= 0 ? `<em>${PLACE[at]}</em>` : ''}<img src="${img(u, { size: 128 })}" alt=""><b>${esc(u.name)}</b><small>LV ${u.lv}</small></button>`; }).join('');
   strip.scrollLeft = x0;
@@ -149,7 +150,7 @@ function paintList() {
   box.querySelectorAll('[data-side]').forEach((b) => { b.onclick = () => { sfx.click(); side = b.dataset.side; if (side === 'riwayat') seen(); paintList(); }; });
   box.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { sfx.click(); attack({ i: Number(b.dataset.go) }); }; });
   box.querySelectorAll('[data-pay]').forEach((b) => { b.onclick = () => { sfx.click(); attack({ revenge: Number(b.dataset.pay) }); }; });
-  $('[data-tier]').onclick = () => { sfx.click(); ask('TIER TURNAMEN', `${tierList()}${prizeList()}<small>Tiket SUPER LUCKY pasti dapet mesin EX ke atas. Hadiah dibagi pas turnamen selesai, sesuai tier dan peringkat akhir. Lawan lu selalu dari tier yang sama. Lawan BOT muncul kalau pemain di tier lu masih kurang.</small>`, [['OKE', () => {}]], 'tier'); };
+  $('[data-tier]').onclick = () => { sfx.click(); ask('TIER TURNAMEN', `${tierList()}${prizeList()}<small>Tiket SUPER LUCKY pasti dapet mesin EX ke atas. Hadiah dibagi pas turnamen selesai, sesuai tier dan peringkat akhir. Lawan lu selalu dari tier yang sama. Lawan BOT muncul kalau pemain di tier lu masih kurang, dan makin tinggi tiernya makin kuat BOT-nya. Tier mesin (F sampai GOD) nambah HP dan damage, GOD paling gede: +18%.</small>`, [['OKE', () => {}]], 'tier'); };
   $('[data-board]').onclick = () => { sfx.click(); board = 'trophy'; go('rank'); };
   $('[data-new]')?.addEventListener('click', async () => { sfx.click(); if (!S.me?.left) await refresh().catch(() => {}); loadFoes(); }); // a new day brings new attacks
 }
@@ -196,7 +197,7 @@ async function attack(what) {
 }
 // both sides walk in: photo, border, tier and the three machines with their levels. A tap skips it.
 function versus(box, m) {
-  const el = document.createElement('div'), half = (p, t, i) => { const d = document.createElement('div'); d.className = `vs-s vs${i}`; d.append(badge(p, 1.25), nameEls(p, true)); d.insertAdjacentHTML('beforeend', `<div class="vs-m">${t.map((u) => `<span><img src="${img(u, { size: 128, flip: !!i })}" alt=""><b>${esc(u.name)}</b><small>${lvTag(u)}</small></span>`).join('')}</div>`); return d; };
+  const el = document.createElement('div'), half = (p, t, i) => { const d = document.createElement('div'); d.className = `vs-s vs${i}`; d.append(badge(p, 1.25), nameEls(p, true)); d.insertAdjacentHTML('beforeend', `<div class="vs-m">${t.map((u) => `<span><img src="${img(u, { size: 128, flip: !!i })}" alt="">${gradeEl(u)}<b>${esc(u.name)}</b><small>${lvTag(u)}</small></span>`).join('')}</div>`); return d; };
   el.className = 'vs-in'; el.append(half(me(), m.a, 0), half(m.foe, m.b, 1)); el.insertAdjacentHTML('beforeend', '<b class="vs-x">VS</b>');
   return new Promise((done) => { const end = () => { el.remove(); done(); }; queueMicrotask(() => { box.append(el); sfx.ult(); }); el.onclick = end; setTimeout(end, 2600); });
 }
