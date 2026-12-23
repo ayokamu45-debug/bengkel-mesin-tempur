@@ -21,7 +21,7 @@ import { createWheel } from './wheel.js?v=91';
 import { createBaseView as createHangar } from './baseview.js?v=120';
 import { hemat, hematMode, setHematMode, onHemat } from './perf.js';
 import { createFx } from './fx.js';
-import { createMusic } from './music.js';
+import { createMusic } from './music.js?v=2';
 import { portrait } from './portrait.js?v=97';
 import { layers } from './walk.js';
 import { createRTS, canLead, LEADER_MIN_GRADE } from './rts.js?v=111';
@@ -48,7 +48,7 @@ const blank = () => ({
   units: [], slots: Array(SLOTS).fill(null), unlocked: 1, showcase: null, draft: null,
   coin: START.coin, diamond: START.diamond, energy: ENERGY_MAX, energyAt: Date.now(),
   inv: [], invSeq: 0, stars: {}, starClaim: {}, pity: { part: 0, pilot: 0 }, daily: { day: '', wins: 0, refills: 0 },
-  seen: { intro: false, coach: false, misi: false, tut: false }, sound: true, music: true, fast: false, auto: false, btSpeed: 1,
+  seen: { intro: false, coach: false, misi: false, tut: false, war: false }, sound: true, music: true, fast: false, auto: false, btSpeed: 1,
   inf: { best: 0, bestWave: 0, week: '', weekBest: 0, weekWave: 0, weekKills: 0, runs: 0 },
   avatar: null,
   train: { lv: 1, bays: [], at: Date.now(), carry: 0 }, feed: {},
@@ -1444,9 +1444,6 @@ function finishUnit() {
     setTimeout(() => dialog([
       `Mantap, Komandan! <b>${s.name}</b> lulus uji dengan <b>Grade ${s.grade}</b>.`,
       `Class <b>${s.cls}</b> punya trait <b>${s.passive.name}</b>: ${s.passive.text}`,
-      `Role-nya <b>${s.role}</b>: skill aktif <b>${ROLES[s.role].active}</b>, pasif <b>${ROLES[s.role].passive}</b>. Pilotnya <b>${s.by.pilot.name}</b> juga punya pasif: ${pilotPassive(s.by.pilot).text}`,
-      'Sekarang buka <b>MISI</b>. Tiap misi makan <b>ENERGI</b>. Menang = <b>KOIN</b>, <b>EXP</b>, kadang <b>DIAMOND</b> dan aksesoris.',
-      'Di <b>TOKO</b> ada peti <b>aksesoris</b> (6 slot per mesin, tiap item nambah stat dan 1 efek) dan rekrut pilot. Part mesin cuma dari <b>roda RAKIT</b>, ga bisa dituker. Aksesoris dan pilot masuk <b>GUDANG</b> (menu SKUAD).',
     ], updateCoach), 900);
   }
 }
@@ -3917,7 +3914,7 @@ async function renderProfil() {
   const bar = (label, v, max) => `<div class="pf-bar"><span>${label}</span><b>${v}/${max}</b><i style="--p:${Math.round((v / max) * 100)}%"></i></div>`;
   box.innerHTML = `<section class="panel pf-card">
       <button class="pf-ava" data-pf-pp aria-label="Ganti foto profil">${avaHtml(p?.name || 'K', myAvatar(), 'pf-img')}<b>GANTI</b></button>
-      <div class="pf-id"><span data-px="${p ? p.name.toUpperCase() : 'KOMANDAN'}" data-scale="3" data-col="#ffd36b"></span><span class="pf-st ${p ? 'on' : ''}">${p ? 'ONLINE' : 'MAIN OFFLINE'}</span>
+      <div class="pf-id"><span data-px="${p ? p.name.toUpperCase() : 'KOMANDAN'}" data-scale="3" data-col="#ffd36b"></span><span class="pf-st ${p ? 'on' : ''}">${p ? 'ONLINE' : 'BELUM LOGIN'}</span>
       <button class="u-act ghost" data-pf-name>${p ? 'GANTI NAMA' : 'BIKIN NAMA'}</button></div>
     </section>
     <div class="pf-big">
@@ -3999,7 +3996,7 @@ $('#m-redeem').addEventListener('click', () => {
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go1(); });
   setTimeout(() => input.focus(), 60);
 });
-$('#m-tutorial').addEventListener('click', () => { state.seen = blank().seen; save(); go('hangar'); intro(); });
+$('#m-tutorial').addEventListener('click', () => { state.seen = blank().seen; warAt = warT = 0; save(); go('hangar'); intro(); });
 $('#m-reset').addEventListener('click', () => {
   if (!confirm('Hapus semua mecha, koin dan progres di perangkat ini? Tidak bisa dibatalkan.')) return;
   state = blank(); save();
@@ -4053,29 +4050,50 @@ function dialog(lines, done) {
 const vis = (el) => { if (!el || el.disabled) return false; const r = el.getBoundingClientRect(); return r.width > 4 && r.height > 4 && !el.closest('[hidden]'); };
 const sheetOpen = () => !$('#sheet').hidden;
 const GUIDE = [
-  { k: '1/5 · RAKIT', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet .lk-opt'), text: 'Pilih <b>RAKIT BIASA</b>. Mesin pertama <b>GRATIS</b>.' },
-  { k: '1/5 · RAKIT', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet [data-ok]'), text: 'Nama udah ada. Tap tombol ini buat mulai ngerakit!' },
-  { k: '1/5 · KASIH NAMA', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet .name-in'), text: 'Ketik nama mesinmu di sini, atau tap <b>ACAK NAMA</b>.' },
-  { k: '2/5 · PUTAR RODA', when: () => screen === 'gacha' && !state.units.length && !sheetOpen(), el: () => $('#g-spin'), text: `Tap terus tombol ini. Tiap roda = <b>1 part</b>, ${RODA} roda = mesin jadi. Warna makin langka = makin sakti!` },
-  { k: '1/5 · RAKIT', when: () => !state.units.length && !state.draft && !sheetOpen(), el: () => $('.dock .dock-main'), text: 'Tap <b>RAKIT</b> buat bikin mesin tempur pertamamu.' },
-  { k: '1/5 · RAKIT', when: () => !state.units.length && state.draft && screen !== 'gacha' && !sheetOpen(), el: () => $('.dock .dock-main'), text: 'Rakitanmu belum selesai. Tap <b>RAKIT</b> buat lanjut muter roda.' },
-  { k: '3/5 · OPERASI', when: () => state.units.length && !['misi', 'tempur', 'gacha'].includes(screen) && !sheetOpen(), el: () => $('.dock [data-go="misi"]'), text: 'Mesin jadi! Tap <b>OPERASI</b> buat kirim mesinmu ke misi.' },
-  { k: '3/5 · PILIH MISI', when: () => screen === 'misi' && !sheetOpen(), el: () => $('.mi-go'), text: 'Misi pertama udah kepilih di peta. Tap <b>MULAI</b>! Tiap misi makan energi ⚡ yang ngisi sendiri.' },
-  { k: '3/5 · MULAI', when: () => sheetOpen(), el: () => $('#sheet [data-start]'), text: 'Tap <b>MULAI MISI</b>. Misi makan energi ⚡ yang ngisi sendiri tiap waktu.' },
+  { k: '1/4 · RAKIT', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet .lk-opt'), text: 'Pilih <b>RAKIT BIASA</b>. Mesin pertama <b>GRATIS</b>.' },
+  { k: '1/4 · RAKIT', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet [data-ok]'), text: 'Nama udah ada. Tap tombol ini buat mulai ngerakit!' },
+  { k: '1/4 · KASIH NAMA', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet .name-in'), text: 'Ketik nama mesinmu di sini, atau tap <b>ACAK NAMA</b>.' },
+  // said once: silent from the first spin until the machine is finished
+  { k: '2/4 · PUTAR RODA', when: () => screen === 'gacha' && !state.units.length && !sheetOpen() && state.draft && !state.draft.picks.length, el: () => $('#g-spin'), text: 'Pencet tombol ini terus <b>sampai mesinnya jadi</b>.' },
+  { k: '1/4 · RAKIT', when: () => !state.units.length && !state.draft && !sheetOpen(), el: () => $('.dock .dock-main'), text: 'Tap <b>RAKIT</b> buat bikin mesin tempur pertamamu.' },
+  { k: '1/4 · RAKIT', when: () => !state.units.length && state.draft && screen !== 'gacha' && !sheetOpen(), el: () => $('.dock .dock-main'), text: 'Rakitanmu belum selesai. Tap <b>RAKIT</b> buat lanjut muter roda.' },
+  { k: '3/4 · OPERASI', when: () => state.units.length && !['misi', 'tempur', 'gacha'].includes(screen) && !sheetOpen(), el: () => $('.dock [data-go="misi"]'), text: 'Mesin jadi! Tap <b>OPERASI</b> buat perang.' },
+  { k: '3/4 · PILIH MISI', when: () => screen === 'misi' && !sheetOpen(), el: () => $('.mi-go'), text: 'Misi pertama udah kepilih. Tap <b>MULAI</b>.' },
+  { k: '3/4 · MULAI', when: () => sheetOpen(), el: () => $('#sheet [data-start]'), text: 'Tap <b>MULAI MISI</b>.' },
   { k: 'HADIAH', when: () => sheetOpen() && screen === 'tempur', el: () => $('#sheet [data-rw-spin]'), text: 'MENANG! Tiap <b>bintang</b> = 1 putaran <b>RODA HADIAH</b>. Tap buat muter.' },
   { k: 'HADIAH', when: () => sheetOpen() && screen === 'tempur', el: () => $('#sheet [data-back]'), text: 'Hadiah udah masuk. Tap <b>KE MISI</b> buat lanjut.' },
-  { k: '4/5 · PILIH JALUR', when: () => screen === 'tempur', el: () => $('#bt-fork .fk-pk'), text: 'Tiap babak pilih <b>jalur</b>. Liat hadiah dan kekuatan musuhnya, terus tap salah satu.' },
-  { k: '5/5 · TEMPUR', when: () => screen === 'tempur' && bt?.b && !bt.b.over && (bt.b.t || 0) < 8, el: () => $('.gd-units > *'), text: 'Mesin nembak sendiri. <b>Seret mesin</b> atas/bawah buat ngindar <b>zona merah</b>, tap tombol <b>skill</b>, tekan <b>OD</b> pas penuh.' },
 ];
+// the first battle, once for every player: three short tips. The last two also leave by themselves.
+const warOf = () => (screen === 'tempur' && bt?.b?.deck && !bt.b.over && !bt.b.auto && !sheetOpen() ? bt.b : null);
+const WAR_GUIDE = [
+  { k: '1/3', done: (r) => r.allies.length || r.deck.some((d) => d.q > 0), el: () => $('.rq-slot:not(.drone):not(.poor):not(.stop)'), text: 'Tap <b>kartu mesin</b> buat ngirim pasukan.' },
+  { k: '2/3', done: (r) => r.stance === 'attack', el: () => warOf().allies.length && $('[data-st="attack"]'), sec: 10, text: 'Tap <b>SERBU</b> biar semua maju.' },
+  { k: '3/3', done: (r) => r.ctrlId, el: () => warOf().allies.length && $('.rts-mini'), sec: 7, bare: true, text: 'Mau nyetir sendiri? Tap <b>mesin lu</b> di lapangan.' },
+];
+let warAt = 0, warT = 0;
+function warStep(shown) {
+  const r = warOf();
+  if (state.seen.war || !r) return null;
+  const s = WAR_GUIDE[warAt];
+  if (shown === s) warT += 0.2;
+  if (s.done(r) || warT > (s.sec || Infinity)) {
+    warT = 0;
+    if (++warAt === WAR_GUIDE.length) { state.seen.war = true; save(); }
+    return null;
+  }
+  return s;
+}
 let guideStep = null;
 function guideTick() {
   const g = $('#guide');
   const on = state.seen.intro && !state.seen.tut && $('#dialog').hidden && $('#login').hidden && $('#loading').hidden;
   let step = null, el = null;
-  if (on) for (const s of GUIDE) { if (!s.when()) continue; const e = s.el(); if (vis(e)) { step = s; el = e; break; } }
+  const war = $('#dialog').hidden && $('#loading').hidden && warStep(guideStep);
+  if (war) { const e = war.el(); if (vis(e)) { step = war; el = e; } } else if (on) for (const s of GUIDE) { if (!s.when()) continue; const e = s.el(); if (vis(e)) { step = s; el = e; break; } }
   if (!step) { g.hidden = true; guideStep = null; return; }
   g.hidden = false;
-  if (guideStep !== step) { guideStep = step; el.scrollIntoView?.({ block: 'nearest' }); g.querySelector('small').textContent = `TUTORIAL ${step.k}`; g.querySelector('p').innerHTML = step.text; g.classList.remove('pop'); void g.offsetWidth; g.classList.add('pop'); }
+  g.classList.toggle('war', !!war); g.classList.toggle('bare', !!step.bare);
+  if (guideStep !== step) { guideStep = step; el.scrollIntoView?.({ block: 'nearest' }); g.querySelector('small').textContent = `${war ? 'PANDUAN' : 'TUTORIAL'} ${step.k}`; g.querySelector('p').innerHTML = step.text; g.classList.remove('pop'); void g.offsetWidth; g.classList.add('pop'); }
   const r = gameRect(el), W = gameW(), H = gameH(), pad = 5;
   const ring = g.querySelector('.gd-ring'), arrow = g.querySelector('.gd-arrow'), tip = g.querySelector('.gd-tip');
   Object.assign(ring.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
@@ -4249,17 +4267,19 @@ async function loginScreen() {
     return;
   }
   if (on) return googleBtn('MASUK DENGAN GOOGLE', back?.error ? escH(back.error) : cachedProfile() ? `Akun lama <b>${escH(cachedProfile().name)}</b> bakal disambungin, progres tetap aman.` : 'Main wajib login, biar progres lu aman dan bisa dibuka di HP lain.');
-  // Google not switched on yet: nickname, as before
-  const p = onlineReady() ? cachedProfile() : null;
-  if (p) body.innerHTML = `<button class="btn lg-go" data-lg-go>MASUK<small>sebagai ${escH(p.name)}</small></button>`;
+  // Google not switched on yet: a nickname account. There is no way in without an account.
+  const p = cachedProfile();
+  if (p) {
+    body.innerHTML = `<button class="btn lg-go" data-lg-go>MASUK<small>sebagai ${escH(p.name)}</small></button>`;
+    body.querySelector('[data-lg-go]').onclick = enter;
+  }
   else {
-    body.innerHTML = `${onlineReady() ? `<label class="lg-lbl">NAMA KOMANDAN</label>
+    body.innerHTML = `<label class="lg-lbl">NAMA KOMANDAN</label>
       <input class="name-in" maxlength="16" autocomplete="off" spellcheck="false" placeholder="3-16 huruf/angka">
       <p class="note" data-err></p>
-      <button class="btn lg-go" data-lg-on>MASUK ONLINE<small>leaderboard + chat</small></button>` : ''}
-      <button class="btn btn-ghost" data-lg-go>MAIN OFFLINE</button>`;
+      <button class="btn lg-go" data-lg-on>MASUK<small>bikin nama dulu, cukup sekali</small></button>`;
     const bn = body.querySelector('[data-lg-on]');
-    if (bn) bn.onclick = async () => {
+    bn.onclick = async () => {
       const input = body.querySelector('input'), err = body.querySelector('[data-err]');
       if (!NAME_RE.test(input.value.trim())) { err.textContent = 'Nama 3-16 huruf/angka (boleh spasi, titik, strip).'; return; }
       bn.disabled = true; err.textContent = 'Masuk...';
@@ -4267,6 +4287,5 @@ async function loginScreen() {
       catch (e) { err.textContent = errText(e); bn.disabled = false; }
     };
   }
-  body.querySelector('[data-lg-go]').onclick = enter;
 }
 loginScreen();

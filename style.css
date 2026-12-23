@@ -901,6 +901,8 @@ body[data-screen="tempur"] .chat-fab { display: grid; }
 .lg-sub { font-size: 10px; letter-spacing: 0.18em; color: var(--cyan); margin: 2px 0 14px; }
 .lg-body { width: 100%; display: flex; flex-direction: column; gap: 8px; }
 .lg-body .btn { width: 100%; }
+.lg-app { width: min(340px, 100%); } .lg-app[hidden] { display: none; } .lg-app .btn { width: 100%; } .lg-app .note { margin: 8px 0 0; font-size: 11px; line-height: 1.5; }
+@media (orientation: landscape) { .login .lg-app { position: absolute; right: calc(14px + env(safe-area-inset-right, 0px)); bottom: 14px; width: min(200px, calc(50% - 190px)); display: flex; flex-direction: column-reverse; gap: 8px; } .login .lg-app[hidden] { display: none; } .login .lg-app .note { margin: 0; } }
 .lg-lbl { font-size: 11px; font-weight: 900; letter-spacing: 0.1em; color: var(--dim); text-align: left; }
 .lg-body .note { margin: 0; font-size: 11px; }
 .lg-body [data-err] { color: #ff8a8a; min-height: 0; }

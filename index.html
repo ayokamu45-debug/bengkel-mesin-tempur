@@ -5,11 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0b1016">
 <title>Bengkel Mesin Tempur PRO · v8.0</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="BMT">
+<script>addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.bmtInstall = e; dispatchEvent(new Event('bmt-install')); });</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tiny5&display=swap">
-<link rel="stylesheet" href="style.css?v=88">
-<link rel="stylesheet" href="landscape.css?v=115">
+<link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Tiny5&display=swap">
+<link rel="stylesheet" href="style.css?v=90">
+<link rel="stylesheet" href="landscape.css?v=117">
 </head>
 <body>
 <canvas id="scene" aria-hidden="true"></canvas>
@@ -229,16 +237,19 @@
 
 <div class="rotate" id="rotate" aria-live="polite"><i class="rotate-phone"></i><b>MIRINGIN HP LU</b><small>BENGKEL MESIN TEMPUR DIMAININ LANDSCAPE (HP MIRING)</small>
   <button class="btn rot-go" id="rot-go">GA BISA DIPUTER? MAIN AJA<small>layar game diputer otomatis, pegang HP miring</small></button>
-  <small class="rot-tip">iPhone: kalau layar ga ikut muter, matiin <b>Kunci Rotasi</b> (ikon gembok di Control Center), atau tap tombol di atas.</small></div>
+  <small class="rot-tip">iPhone: kalau layar ga ikut muter, matiin <b>Kunci Rotasi</b> (ikon gembok di Control Center), atau tap tombol di atas.</small>
+  <div class="lg-app" data-app hidden><button class="btn btn-ghost">PASANG APLIKASI<small>layar penuh, ga usah buka web</small></button><p class="note" hidden></p></div></div>
 <div class="login" id="login" hidden>
   <div class="lg-box">
     <span class="lg-logo" data-px="BENGKEL" data-scale="5"></span>
     <span class="lg-logo2" data-px="MESIN TEMPUR" data-scale="3"></span>
     <p class="lg-sub">RAKIT · TEMPUR · KUASAI LEADERBOARD</p>
     <div class="lg-body" id="lg-body"></div>
+    <div class="lg-app" data-app hidden><button class="btn btn-ghost">PASANG APLIKASI<small>layar penuh, ga usah buka web</small></button><p class="note" hidden></p></div>
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=159"></script>
+<script type="module" src="js/app.js?v=161"></script>
+<script type="module" src="js/pwa.js?v=1"></script>
 </body>
 </html>
