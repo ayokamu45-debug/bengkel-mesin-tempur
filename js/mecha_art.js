@@ -16,7 +16,7 @@ const [SHEETS, ZONES] = await loadSheets('mecha/game', 'mecha', ART.sizes, 1);
 // Paint zones (0 main, 100 second, 200 trim), cut to the outline of the sprites they belong to.
 export const zoned = (sheets, zones) => sheets.map((sh, i) => {
   if (!sh || !zones[i]) return null;
-  const cv = document.createElement('canvas'), g = cv.getContext('2d');
+  const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }); // kept in plain memory: every pose reads it back, from the graphics card that froze a battle for up to a second
   cv.width = sh.naturalWidth; cv.height = sh.naturalHeight;
   g.drawImage(sh, 0, 0); g.globalCompositeOperation = 'source-atop'; g.drawImage(zones[i], 0, 0);
   return cv;

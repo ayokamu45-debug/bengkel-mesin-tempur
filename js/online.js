@@ -14,6 +14,35 @@ let sess = null;
 try { sess = JSON.parse(localStorage.getItem(SKEY)); } catch { sess = null; }
 const keep = (s) => { sess = s; if (s) localStorage.setItem(SKEY, JSON.stringify(s)); else localStorage.removeItem(SKEY); };
 
+// CLAN (supabase/clan.sql): its columns are only asked for once the server has answered with a clan state, so the game also runs before that file is installed
+const CKEY = 'bmt.clan';
+const cc = () => (localStorage.getItem(CKEY) === '1' ? ',clan,juara' : '');
+// ---- photos ----
+// A photo weighs far more than the text around it, so lists come without photos: each one is fetched once, kept on this device
+// and looked at again after a day. FACES holds id -> { a: photo or null, t: when }.
+const FKEY = 'bmt.faces', FACE_MS = 864e5, FACE_MAX = 120;
+let faces = {};
+try { faces = JSON.parse(localStorage.getItem(FKEY)) || {}; } catch { faces = {}; }
+const keepFaces = () => {
+  const ids = Object.keys(faces);
+  if (ids.length > FACE_MAX) for (const id of ids.sort((a, b) => faces[a].t - faces[b].t).slice(0, ids.length - FACE_MAX)) delete faces[id];
+  try { localStorage.setItem(FKEY, JSON.stringify(faces)); } catch { localStorage.removeItem(FKEY); } // storage full: the save goes first
+};
+// rows with user_id; the photo goes into row.profiles, or into the row itself
+export async function withFaces(rows) {
+  const now = Date.now(), put = (r) => { const p = r.profiles || r; if (r.user_id) p.avatar = faces[r.user_id]?.a || null; };
+  const ids = [...new Set(rows.map((r) => r.user_id))].filter((id) => id && !(now - faces[id]?.t < FACE_MS));
+  if (ids.length) {
+    try {
+      const got = await req(`/rest/v1/profiles?id=in.(${ids.join(',')})&select=id,avatar`, { auth: false });
+      for (const id of ids) faces[id] = { a: null, t: now };
+      for (const r of got) faces[r.id].a = r.avatar;
+    } catch { /* letters instead of photos this time */ }
+  }
+  rows.forEach(put);
+  if (ids.length) keepFaces();
+  return rows;
+}
 export const onlineReady = () => !!(ONLINE.url && ONLINE.key);
 
 // ---- Google account (v13): Supabase's hosted sign-in, tokens come back in the address after '#' ----
@@ -108,7 +137,7 @@ export const NAME_RE = /^[A-Za-z0-9_ .-]{3,16}$/;
 export async function myProfile() {
   await session();
   if (sess.profile) return sess.profile;
-  const rows = await req(`/rest/v1/profiles?id=eq.${uid()}&select=id,name,banned,avatar,peak,border,title,titles`);
+  const rows = await req(`/rest/v1/profiles?id=eq.${uid()}&select=id,name,banned,avatar,peak,border,title,titles${cc()}`);
   if (rows[0]) keep({ ...sess, profile: rows[0] });
   return rows[0] || null;
 }
@@ -133,6 +162,7 @@ export async function setAvatar(avatar) {
   await myProfile();
   const rows = await req(`/rest/v1/profiles?id=eq.${uid()}`, { method: 'PATCH', body: { avatar }, headers: { Prefer: 'return=representation' } });
   keep({ ...sess, profile: { ...(sess.profile || {}), ...rows[0] } });
+  faces[uid()] = { a: avatar, t: Date.now() }; keepFaces();
   return sess.profile;
 }
 
@@ -141,8 +171,9 @@ export async function setAvatar(avatar) {
 export async function submitScore({ score, wave, kills, power }) {
   return req('/rest/v1/rpc/submit_score', { method: 'POST', body: { p_score: score, p_wave: wave, p_kills: kills, p_power: power } });
 }
-export async function leaderboard(limit = 50) {
-  return req(`/rest/v1/leaderboard?select=user_id,name,score,wave,power,avatar,peak,border,title&limit=${limit}`, { auth: false });
+export async function leaderboard(limit = 50, photos = true) {
+  const rows = await req(`/rest/v1/leaderboard?select=user_id,name,score,wave,power,peak,border,title${cc()}&limit=${limit}`, { auth: false });
+  return photos ? withFaces(rows) : rows;
 }
 export const myId = () => uid();
 // ---- TURNAMEN (v15, supabase/turnamen.sql): reading goes straight to the database, everything that counts through the Edge Function
@@ -172,14 +203,41 @@ export async function bossHit(dmg, power) {
 export async function bossClaim() {
   return req('/rest/v1/rpc/boss_claim', { method: 'POST', body: {} });
 }
+// ---- CLAN: every rule is on the server, see supabase/clan.sql ----
+const clanSaw = async (s) => { await withFaces(s.top); localStorage.setItem(CKEY, '1'); keepFlair({ clan: s.me?.clan || null, juara: s.me?.juara || null }); return s; };
+export async function clanState() {
+  try { return await clanSaw(await arenaRpc('clan_state')); } catch (e) { if (e.status === 404) localStorage.removeItem(CKEY); throw e; }
+}
+export const clanJoin = async (clan) => clanSaw(await arenaRpc('clan_join', { p_clan: clan }));
+export const clanAim = (land) => arenaRpc('clan_aim', { p_land: land });
+export const clanClaim = () => arenaRpc('clan_claim');
+// one finished game -> points. A lost answer is asked again once; the key keeps it from counting twice.
+export async function clanHit(kind, n = 1) {
+  const body = { p_kind: kind, p_n: Math.round(n), p_key: crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 12)}` };
+  try { return await arenaRpc('clan_hit', body); } catch (e) { if (e.status) throw e; await new Promise((r) => setTimeout(r, 4000)); return arenaRpc('clan_hit', body); }
+}
+export async function clanChatFetch(afterId = 0) {
+  const q = afterId ? `&id=gt.${afterId}&order=id.asc&limit=50` : '&order=id.desc&limit=40';
+  const rows = await req(`/rest/v1/clan_messages?select=id,body,created_at,user_id,profiles(name,peak,border,title${cc()})${q}`);
+  return withFaces(afterId ? rows : rows.reverse());
+}
+export const clanSay = (body) => arenaRpc('clan_say', { p_body: body.trim().slice(0, 200) });
+export async function clanReport(messageId) {
+  try { await req('/rest/v1/clan_reports', { method: 'POST', body: { message_id: messageId } }); } catch (e) { if (e.code !== '23505') throw e; }
+}
 // nickname saved on this device (no network): null until the player picks one
 export const cachedProfile = () => sess?.profile || null;
 
 // ---- chat ----
 export async function chatFetch(afterId = 0) {
   const q = afterId ? `&id=gt.${afterId}&order=id.asc&limit=50` : '&order=id.desc&limit=40';
-  const rows = await req(`/rest/v1/messages?select=id,body,created_at,user_id,profiles(name,avatar,peak,border,title)${q}`, { auth: false });
-  return afterId ? rows : rows.reverse();
+  const rows = await req(`/rest/v1/messages?select=id,body,created_at,user_id,profiles(name,peak,border,title${cc()})${q}`, { auth: false });
+  return withFaces(afterId ? rows : rows.reverse());
+}
+// how many messages from others are newer (10 = many): only their numbers are asked for
+export async function chatUnread(afterId) {
+  const me = uid();
+  return (await req(`/rest/v1/messages?select=id&id=gt.${afterId}${me ? `&user_id=neq.${me}` : ''}&order=id.desc&limit=10`, { auth: false })).length;
 }
 export async function chatSend(body) {
   body = body.trim().slice(0, 200);
@@ -194,15 +252,16 @@ export async function chatReport(messageId) {
 }
 
 // ---- DISKUSI (questions + answers) ----
-const WHO = 'user_id,profiles(name,avatar,peak,border,title)';
+const WHO = () => `user_id,profiles(name,peak,border,title${cc()})`;
 export async function forumList(limit = 40) {
-  return req(`/rest/v1/posts?select=id,title,answers,created_at,last_at,${WHO}&order=last_at.desc&limit=${limit}`, { auth: false });
+  return withFaces(await req(`/rest/v1/posts?select=id,title,answers,created_at,last_at,${WHO()}&order=last_at.desc&limit=${limit}`, { auth: false }));
 }
 export async function forumThread(id) {
   const [posts, answers] = await Promise.all([
-    req(`/rest/v1/posts?id=eq.${Number(id)}&select=id,title,body,answers,created_at,${WHO}`, { auth: false }),
-    req(`/rest/v1/answers?post_id=eq.${Number(id)}&select=id,body,created_at,${WHO}&order=id.asc&limit=200`, { auth: false }),
+    req(`/rest/v1/posts?id=eq.${Number(id)}&select=id,title,body,answers,created_at,${WHO()}`, { auth: false }),
+    req(`/rest/v1/answers?post_id=eq.${Number(id)}&select=id,body,created_at,${WHO()}&order=id.asc&limit=200`, { auth: false }),
   ]);
+  await withFaces(answers);
   return { post: posts[0] || null, answers };
 }
 export async function forumAsk(title, body) {

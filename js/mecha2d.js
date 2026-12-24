@@ -9,8 +9,8 @@
 // - Dynamic paint/reactor/trim re-paletting + offscreen sprite caching for crisp 60fps performance
 
 import { artReady, drawMechaArt, mechaTop, mechaFit } from './mecha_art.js?v=13';
-import { EVENT_ART } from './event_art.js?v=1';
-import { drawAcc, visibleAcc } from './acc_art.js?v=5';
+import { EVENT_ART } from './event_art.js?v=2';
+import { drawAcc, visibleAcc } from './acc_art.js?v=7';
 import { landReady, drawLandArt, landTop, landFit } from './land_art.js?v=10';
 import { hoverReady, drawHoverArt, hoverTop, hoverFit } from './hover_art.js?v=4';
 import { warReady, drawWarArt, warTop, warFit } from './war_art.js?v=3';

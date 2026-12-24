@@ -14,18 +14,18 @@ import {
   setManualInput, triggerManualDash, triggerManualAction, triggerManualUlt, setAutoLock,
 } from './rts.js?v=112';
 import { SPELLS, spellIcon } from './spells.js?v=1';
-import { drawMecha2D, artFor, GRADE_COL } from './mecha2d.js?v=97';
+import { drawMecha2D, artFor, GRADE_COL } from './mecha2d.js?v=98';
 import { guardOf } from './mecha_art.js?v=13';
-import { portrait } from './portrait.js?v=97';
+import { portrait } from './portrait.js?v=98';
 import { lookOf } from './walk.js';
 import { drawText, measure } from './pixfont.js';
 import { frameDrawn } from './perf.js';
 import { drawArena } from './arena.js?v=3';
-import { drawFoe, foeTop } from './foe_art.js?v=3';
-import { drawScrapDrone, drawWasp, droneIcon } from './drone_art.js?v=1';
-import { drawEvent } from './event_art.js?v=1';
+import { drawFoe, foeTop } from './foe_art.js?v=4';
+import { drawScrapDrone, drawWasp, droneIcon } from './drone_art.js?v=2';
+import { drawEvent } from './event_art.js?v=2';
 import { drawRelay, drawRift } from './fieldart.js?v=12';
-import { drawAllyBase, drawFoeBase, drawBaseBack } from './bases.js?v=2';
+import { drawAllyBase, drawFoeBase, drawBaseBack } from './bases.js?v=3';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);

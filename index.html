@@ -16,9 +16,11 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Tiny5&display=swap">
-<link rel="stylesheet" href="style.css?v=91">
+<link rel="stylesheet" href="style.css?v=93">
 <link rel="stylesheet" href="flair.css?v=1">
-<link rel="stylesheet" href="landscape.css?v=120">
+<link rel="stylesheet" href="landscape.css?v=121">
+<link rel="stylesheet" href="op.css?v=4">
+<link rel="stylesheet" href="clan.css?v=1">
 </head>
 <body>
 <canvas id="scene" aria-hidden="true"></canvas>
@@ -119,21 +121,33 @@
 
   <!-- MISI -->
   <section class="screen" data-screen="misi">
-    <nav class="op-tabs"><button data-go="misi">KAMPANYE</button><button data-go="infinite">INFINITE</button><button data-go="boss"><i class="live">LIVE</i> WORLD BOSS</button><button data-go="event" class="t-ev">EVENT BOSS</button><button data-go="arena" class="t-ar">TURNAMEN</button></nav>
+    <nav class="op-tabs"><button data-go="misi">KAMPANYE</button><button data-go="expo" class="t-ex">EXPEDITION</button><button data-go="infinite">INFINITE</button><button data-go="boss"><i class="live">LIVE</i> WORLD BOSS</button><button data-go="event" class="t-ev">EVENT BOSS</button><button data-go="arena" class="t-ar">TURNAMEN</button></nav>
     <div class="mp" id="mi-map"></div>
     <aside class="mf" id="mi-info"></aside>
   </section>
 
   <!-- TOKO -->
   <section class="screen" data-screen="infinite">
-    <nav class="op-tabs"><button data-go="misi">KAMPANYE</button><button data-go="infinite">INFINITE</button><button data-go="boss"><i class="live">LIVE</i> WORLD BOSS</button><button data-go="event" class="t-ev">EVENT BOSS</button><button data-go="arena" class="t-ar">TURNAMEN</button></nav>
+    <nav class="op-tabs"><button data-go="misi">KAMPANYE</button><button data-go="expo" class="t-ex">EXPEDITION</button><button data-go="infinite">INFINITE</button><button data-go="boss"><i class="live">LIVE</i> WORLD BOSS</button><button data-go="event" class="t-ev">EVENT BOSS</button><button data-go="arena" class="t-ar">TURNAMEN</button></nav>
     <div id="inf-screen"></div>
+  </section>
+
+  <!-- EXPEDITION -->
+  <section class="screen" data-screen="expo">
+    <nav class="op-tabs"><button data-go="misi">KAMPANYE</button><button data-go="expo" class="t-ex">EXPEDITION</button><button data-go="infinite">INFINITE</button><button data-go="boss"><i class="live">LIVE</i> WORLD BOSS</button><button data-go="event" class="t-ev">EVENT BOSS</button><button data-go="arena" class="t-ar">TURNAMEN</button></nav>
+    <div id="expo-screen"></div>
   </section>
 
   <!-- EVENT BOSS -->
   <section class="screen" data-screen="event">
-    <nav class="op-tabs"><button data-go="misi">KAMPANYE</button><button data-go="infinite">INFINITE</button><button data-go="boss"><i class="live">LIVE</i> WORLD BOSS</button><button data-go="event" class="t-ev">EVENT BOSS</button><button data-go="arena" class="t-ar">TURNAMEN</button></nav>
+    <nav class="op-tabs"><button data-go="misi">KAMPANYE</button><button data-go="expo" class="t-ex">EXPEDITION</button><button data-go="infinite">INFINITE</button><button data-go="boss"><i class="live">LIVE</i> WORLD BOSS</button><button data-go="event" class="t-ev">EVENT BOSS</button><button data-go="arena" class="t-ar">TURNAMEN</button></nav>
     <div id="event-screen"></div>
+  </section>
+
+  <!-- CLAN -->
+  <section class="screen" data-screen="clan">
+    <nav class="op-tabs com-tabs" id="clan-tabs" hidden><button data-cl="perang">PERANG WILAYAH</button><button data-cl="anggota">CLAN LU</button><button data-cl="chat">CHAT CLAN</button></nav>
+    <div id="clan-screen"></div>
   </section>
 
   <!-- KOMUNITAS -->
@@ -160,7 +174,7 @@
 
   <!-- WORLD BOSS (v2.0) -->
   <section class="screen" data-screen="boss">
-    <nav class="op-tabs"><button data-go="misi">KAMPANYE</button><button data-go="infinite">INFINITE</button><button data-go="boss"><i class="live">LIVE</i> WORLD BOSS</button><button data-go="event" class="t-ev">EVENT BOSS</button><button data-go="arena" class="t-ar">TURNAMEN</button></nav>
+    <nav class="op-tabs"><button data-go="misi">KAMPANYE</button><button data-go="expo" class="t-ex">EXPEDITION</button><button data-go="infinite">INFINITE</button><button data-go="boss"><i class="live">LIVE</i> WORLD BOSS</button><button data-go="event" class="t-ev">EVENT BOSS</button><button data-go="arena" class="t-ar">TURNAMEN</button></nav>
     <div id="boss-screen"></div>
   </section>
 
@@ -183,6 +197,7 @@
       <button class="row-btn" id="m-music"></button>
       <button class="row-btn" id="m-fast"></button>
       <button class="row-btn" id="m-hemat"></button>
+      <button class="row-btn" id="m-latar"></button>
       <small class="sec">INFO</small>
       <button class="row-btn" data-lb>LEADERBOARD MINGGUAN</button>
       <button class="row-btn" data-go="arsip">ARSIP EPISODE</button>
@@ -205,6 +220,7 @@
   <button data-go="koleksi" data-icon="skuad">SKUAD</button>
   <button data-go="gacha" data-icon="gacha" class="dock-main">RAKIT</button>
   <button data-go="misi" data-icon="misi">OPERASI</button>
+  <button data-go="clan" data-icon="clan">CLAN</button>
   <button data-go="toko" data-icon="toko">TOKO</button>
   <a class="dock-donate" href="https://saweria.co/MechaIndonesia" target="_blank" rel="noopener" data-icon="heart" aria-label="Dukung Atmin lewat Saweria"><span>DUKUNG<br>ATMIN</span></a>
 </nav>
@@ -212,6 +228,7 @@
 <button class="chat-fab" id="chat-fab" data-chat aria-label="Chat pemain" data-ico="chat"><b class="chat-badge" hidden></b></button>
 
 <div class="clean-bar" id="clean-bar" hidden>
+  <button class="btn" id="cl-latar"></button>
   <button class="icon-btn" id="cl-exit" aria-label="Tampilkan tombol" data-ico="eye"></button>
 </div>
 
@@ -250,7 +267,7 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=169"></script>
+<script type="module" src="js/app.js?v=178"></script>
 <script type="module" src="js/pwa.js?v=1"></script>
 </body>
 </html>

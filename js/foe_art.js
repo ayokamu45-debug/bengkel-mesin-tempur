@@ -37,7 +37,13 @@ export function forge(w, h, ox, oy) {
       const y0 = Math.floor(Math.min(...ys)) - 1, y1 = Math.ceil(Math.max(...ys)) + 1, x0 = Math.floor(Math.min(...xs)) - 1, x1 = Math.ceil(Math.max(...xs)) + 1;
       let area = 0; P.forEach((q, i) => { const n = P[(i + 1) % P.length]; area += q[0] * n[1] - n[0] * q[1]; });
       const sg = area > 0 ? 1 : -1, cut = F.paint === ramp && y1 - y0 > 15 ? y0 + (y1 - y0) * 0.6 : 1e9;
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      for (let y = y0; y <= y1; y++) {
+        let xl = 1e9, xr = -1e9; // only the part of this row the shape can reach
+        for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
+          const [ax, ay] = P[j], [bx, by] = P[i], lo = Math.max(y - 0.5, Math.min(ay, by)), hi = Math.min(y + 1.5, Math.max(ay, by)); if (lo > hi) continue;
+          const at = (q) => (ay === by ? ax : ax + ((bx - ax) * (q - ay)) / (by - ay)), u = at(lo), v = ay === by ? bx : at(hi); xl = Math.min(xl, u, v); xr = Math.max(xr, u, v);
+        }
+        for (let x = Math.max(x0, Math.floor(xl) - 2), xe = Math.min(x1, Math.ceil(xr) + 1); x <= xe; x++) {
         const X = x + 0.5, Y = y + 0.5; let ins = false, best = 1e9, nx = 0, ny = 0;
         for (let i = 0, j = P.length - 1; i < P.length; j = i++) {
           const [ax, ay] = P[j], [bx, by] = P[i], ex = bx - ax, ey = by - ay, l2 = ex * ex + ey * ey || 1;
@@ -49,6 +55,7 @@ export function forge(w, h, ox, oy) {
         const e = Math.max(0, 1 - best / b), lum = v + e * (nx * LX + ny * LY) * k - ((y - y0) / (y1 - y0) - 0.5) * 0.26;
         const e2 = Math.round(cut + (x - x0) * 0.12 - (x1 - x0) * 0.06);
         put(x, y, y === e2 ? BLACK[0] : tone(y > e2 ? BLACK : ramp, y > e2 ? lum + 0.12 : lum - 0.03, x, y));
+      }
       }
       return F;
     },

@@ -2,21 +2,19 @@
 // hangar interior are pre-rendered pixel art from one master palette (tools/build_base.py); this file moves the
 // camera and draws everything that lives on top: the squad, traffic, engines, lights, tags.
 
-import { drawMecha2D, WIP_DOCK, artFor, GRADE_COL } from './mecha2d.js?v=97';
+import { drawMecha2D, WIP_DOCK, artFor, GRADE_COL } from './mecha2d.js?v=98';
 import { drawText, measure } from './pixfont.js';
-import { drawEvent } from './event_art.js?v=1';
+import { drawEvent, warmEvent } from './event_art.js?v=2';
 import { frameDrawn } from './perf.js';
-import { BASE, PARTS } from './base_art_data.js?v=5';
+import { BASE, PARTS } from './base_art_data.js?v=6';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const R = Math.random;
 const C = BASE.pal; // colour ramps, dark -> light: iv bone armour, sl gun steel, rd blood red, oc hazard amber, tl field drab, cy cold light, vi rift, dk deck; districts: nv command navy, ol field olive, mr honour maroon, bz old gold
 
 const art = {};
-for (const n of ['deck', 'parts', 'sky', 'bay']) {
-  art[n] = new Image();
-  art[n].src = new URL(`../assets/base/${n}.png?v=5`, import.meta.url).href;
-}
+const load = (n) => { const im = new Image(); im.src = new URL(`../assets/base/${n}.png?v=6`, import.meta.url).href; return im; };
+for (const n of ['deck', 'parts', 'sky', 'bay']) art[n] = load(n);
 const artReady = Promise.all(Object.values(art).map((im) => im.decode())).then(() => true, () => false);
 
 // world: u = along the ship (stern 0 -> bow), v = across (far edge 0 -> near edge 460), z = height above the deck
@@ -128,6 +126,77 @@ function bakeIsle() {
   return c;
 }
 
+// EXPEDITION: a dungeon tower on its own floating island, and the small islands around it. Painted once.
+const ST = ['#0f0f1a', '#25243a', '#403f58', '#625f7a', '#8e8aa3', '#cbc6d8'], GR = ['#2a2738', '#474358', '#686380', '#928da8'], EM = ['#5c2c0a', '#cf7a1c', '#ffc64c', '#fff4d0'], RF = ['#111c33', '#1f365c', '#335a8c', '#6290bd']; // basalt, moon dust, lamp light, roof slate
+const hash = (n) => { const s = Math.sin(n * 127.1) * 43758.5; return s - Math.floor(s); };
+function rock(P, X, Y, rx, ry, deep, seed = 0) { // a slab of asteroid: hanging rock, dusty cratered top
+  for (let d = -rx + 1; d < rx; d++) {
+    const e = Math.sqrt(1 - (d / rx) ** 2), top = Y + Math.round(ry * e), w = Math.max(4, Math.round(rx / 8)), dep = Math.round((deep * e ** 1.6 + 3) * (0.72 + 0.4 * hash(Math.floor((d + 200) / w) + seed)));
+    for (let q = 0; q < dep; q++) { const f = hash(Math.floor((d + q * 0.5 + 300) / 9) * 7 + Math.floor((q + d * 0.2 + 90) / 8) + seed), k = (d < -rx * 0.3 ? 3 : d < rx * 0.25 ? 2 : 1) + (f > 0.72 ? 1 : f < 0.25 ? -1 : 0) - (q > dep * 0.7 ? 1 : 0); P.px(X + d, top + q, ST[Math.max(0, Math.min(4, k))]); }
+    P.rect(X + d, top, 1, 2, GR[d < 0 ? 3 : 1]);
+    if (rx > 30 && hash(d * 3 + seed) > 0.93) P.rect(X + d, top + 10, 1, Math.min(Math.max(0, dep - 14), 10), EM[1]);
+  }
+  P.ellipse(X, Y, rx - 1, ry, GR[1]); P.ellipse(X, Y - 1, rx - 2, ry - 1, GR[2]);
+  for (let i = 0; i < rx * 3; i++) { const a = hash(i + seed) * 6.283, r = Math.sqrt(hash(i * 7 + seed)) * 0.93; P.rect(X + Math.cos(a) * (rx - 3) * r, Y - 1 + Math.sin(a) * (ry - 2) * r, 2, 1, GR[hash(i * 3) > 0.6 ? 3 : 1]); }
+  for (let i = 0; i < Math.min(9, rx / 8); i++) { const a = hash(i * 11 + seed) * 6.283, q = 0.45 + hash(i * 5 + seed) * 0.35, w = Math.max(2, rx * (0.05 + hash(i + seed) * 0.07)), x = X + Math.cos(a) * rx * q, y = Y + Math.sin(a) * ry * q; P.ellipse(x, y, w + 1, w * 0.4 + 1, GR[3]); P.ellipse(x, y, w, w * 0.4, GR[0]); P.ellipse(x + 1, y + 1, w - 1, w * 0.3, GR[1]); }
+}
+const TW = { w: 210, h: 440, x: 105, y: 330, top: 38 }; // canvas, ground centre, tip of the spire
+function bakeTower() {
+  const c = document.createElement('canvas'); c.width = TW.w; c.height = TW.h;
+  const P = mkPix(c.getContext('2d')), X = TW.x, Y = TW.y, lights = [];
+  rock(P, X, Y, 96, 34, 78);
+  for (let i = 0; i < 7; i++) P.ellipse(X - 6 + i * 2, Y + 30 - i * 4, 13 - i, 3, i % 2 ? ST[4] : ST[3]); // path to the gate
+  for (const [x, y, h] of [[-76, 2, 22], [-62, 14, 13], [66, 12, 26], [80, 0, 12], [50, 22, 9]]) { P.rect(X + x - 4, Y + y - h, 9, h + 2, ST[0]); P.rect(X + x - 3, Y + y - h + 1, 7, h, ST[3]); P.rect(X + x - 3, Y + y - h + 1, 2, h, ST[4]); P.rect(X + x + 2, Y + y - h + 1, 2, h, ST[2]); P.rect(X + x - 5, Y + y - h - 1, 11, 3, ST[4]); P.rect(X + x - 3, Y + y - 2, 7, 2, GR[2]); } // broken pillars
+  // one round storey: curved brick wall, windows, and a ledge on top
+  const storey = (y, r, h, n) => {
+    const ry = r * 0.36;
+    for (let d = -r; d <= r; d++) {
+      const e = Math.sqrt(1 - (d / (r + 0.5)) ** 2), top = Math.round(y - h + ry * e), a = Math.asin(d / (r + 0.5)), lit = d < -r * 0.45 ? 4 : d < r * 0.15 ? 3 : d < r * 0.65 ? 2 : 1;
+      for (let q = 0; q < h; q++) { const row = Math.floor(q / 5), br = Math.floor((a * r) / 6 + (row % 2) * 0.5), f = hash(row * 17 + br * 5 + n * 31), seam = q % 5 === 0 || Math.abs(((a * r) / 6 + (row % 2) * 0.5) % 1) < 0.13; P.px(X + d, top + q, ST[Math.max(0, Math.min(5, lit + (seam ? -1 : f > 0.8 ? 1 : f < 0.12 ? -1 : 0)))]); }
+    }
+    for (const w of n ? [-0.85, -0.05, 0.75] : [-0.95, 0.95]) { // windows
+      const x = Math.round(X + Math.sin(w + n * 0.13) * r), b = Math.round(y - h * 0.32 + ry * Math.cos(w)), hw = Math.max(1, Math.round(2.4 * Math.cos(w)));
+      P.rect(x - hw - 1, b - 13, hw * 2 + 3, 14, ST[0]); P.rect(x - hw, b - 11, hw * 2 + 1, 11, EM[1]); P.rect(x - hw, b - 7, hw * 2 + 1, 7, EM[2]); P.rect(x - hw + 1, b - 13, Math.max(1, hw * 2 - 1), 2, EM[1]); P.rect(x - hw - 2, b + 1, hw * 2 + 5, 1, ST[5]); lights.push([x, b - 6]);
+    }
+    for (let d = -r - 4; d <= r + 4; d++) { const e = Math.sqrt(1 - (d / (r + 4.5)) ** 2), y0 = Math.round(y - h + 6 + (r + 4) * 0.36 * e); for (let q = 0; q < 8; q++) P.px(X + d, y0 + q, RF[q > 6 ? 0 : Math.max(0, Math.min(3, (d < -r * 0.4 ? 3 : d < r * 0.4 ? 2 : 1) - ((d + 90 + (q >> 2) * 2) % 5 === 0 ? 1 : 0)))]); } // slate roof under the ledge
+    const R2 = r + 5, r2 = Math.round(R2 * 0.36); // ledge with teeth
+    P.ellipse(X, y - h + 4, R2, r2, ST[0]); P.ellipse(X, y - h + 2, R2, r2, ST[2]); P.ellipse(X, y - h, R2, r2, ST[5]); P.ellipse(X, y - h, R2 - 2, r2 - 1, ST[2]); P.ellipse(X, y - h + 1, R2 - 4, r2 - 2, ST[1]);
+    for (let k = 0; k <= 12; k++) { const a = (k / 12) * Math.PI, x = X + Math.cos(a) * (R2 - 1), yy = y - h + Math.sin(a) * r2; P.rect(x - 2, yy - 5, 4, 7, ST[0]); P.rect(x - 1, yy - 4, 3, 5, ST[k > 6 ? 5 : 3]); }
+  };
+  let y = Y + 2; const R0 = [47, 40, 34, 28, 22, 16], HH = [54, 46, 42, 38, 34, 28];
+  R0.forEach((r, n) => { if (n) for (const g of [-1, 1]) { const x = X + g * (r + 3); P.poly([[x - 3, y - 22], [x + 3, y - 22], [x + g * 5 + 2, y + 2], [x + g * 5 - 4, y + 2]], ST[g < 0 ? 4 : 1], ST[0]); P.poly([[x - 5, y - 21], [x + 5, y - 21], [x, y - 36]], RF[g < 0 ? 2 : 1], RF[0]); P.rect(x - 2, y - 24, 1, 3, RF[3]); } storey(y, r, HH[n], n); y -= HH[n]; }); // buttresses and little spires on every step
+  P.rect(X - 13, Y - 15, 27, 34, ST[0]); P.ellipse(X, Y - 15, 13, 12, ST[0]); P.rect(X - 11, Y - 14, 23, 32, ST[5]); P.ellipse(X, Y - 15, 11, 10, ST[5]); P.rect(X - 8, Y - 12, 17, 30, EM[0]); P.ellipse(X, Y - 13, 8, 8, EM[0]); P.rect(X - 5, Y - 8, 11, 26, EM[1]); P.ellipse(X, Y - 8, 5, 6, EM[1]); P.rect(X - 2, Y - 3, 5, 21, EM[2]); // the gate
+  for (const g of [-1, 1]) { P.rect(X + g * 19 - 1, Y - 2, 3, 18, ST[1]); lights.push([X + g * 19, Y - 5]); }
+  for (let k = 0; k < 5; k++) { const a = Math.PI + (k / 4) * Math.PI, x = Math.round(X + Math.cos(a) * 15), b = Math.round(y - Math.sin(a) * -5), h = k === 2 ? 0 : 26 - (k % 2) * 8; if (h) P.poly([[x - 3, b + 4], [x + 3, b + 4], [x + Math.sign(X - x) * 4, b - h]], ST[k < 2 ? 4 : 2], ST[0]); } // claws round the crystal
+  return { c, lights, cap: y };
+}
+function bakeIslet(r, kind) {
+  const c = document.createElement('canvas'); c.width = r * 2 + 6; c.height = r * 4 + 12;
+  const P = mkPix(c.getContext('2d')), X = r + 3, Y = r * 2 + 4; rock(P, X, Y, r, Math.round(r * 0.38), r * 1.15, r * 13 + kind);
+  if (kind === 0) for (const [x, h] of [[-0.35, 1.1], [0.1, 1.6], [0.45, 0.8]]) { const w = Math.max(2, Math.round(r * 0.16)), q = Math.round(X + x * r), t = Math.round(h * r * 0.8); P.poly([[q - w, Y], [q - w, Y - t + w], [q, Y - t - w], [q + w, Y - t + w], [q + w, Y]], EM[1], EM[0]); P.rect(q - w + 1, Y - t + w, 1, t - w, EM[3]); }
+  if (kind === 1) { // a dead listening post: mast, dish, one lamp still on
+    const q = Math.round(X - r * 0.15), t = Math.round(r * 1.25); P.rect(q - 1, Y - t, 3, t + 1, ST[0]); P.rect(q, Y - t, 1, t, ST[4]); for (const g of [-1, 1]) P.line(q, Y - t * 0.4, q + g * r * 0.3, Y, ST[3]);
+    P.ellipse(q + r * 0.12, Y - t, r * 0.42, r * 0.3, ST[0]); P.ellipse(q + r * 0.12, Y - t, r * 0.34, r * 0.23, ST[4]); P.ellipse(q + r * 0.2, Y - t + 1, r * 0.22, r * 0.15, ST[2]); P.rect(q + r * 0.12, Y - t - 1, 3, 2, EM[2]);
+    P.poly([[X + r * 0.3, Y + 2], [X + r * 0.45, Y - r * 0.5], [X + r * 0.7, Y + 1]], ST[3], ST[0]);
+  }
+  if (kind === 2) { const w = Math.round(r * 0.34), t = Math.round(r * 1.35); P.rect(X - w - 1, Y - t, w * 2 + 3, t + 2, ST[0]); P.rect(X - w, Y - t + 1, w * 2 + 1, t, ST[3]); P.rect(X - w, Y - t + 1, w, t, ST[4]); for (let i = 0; i < t; i += 4) P.rect(X - w, Y - i, w * 2 + 1, 1, ST[2]); P.rect(X - w - 2, Y - t - 2, w * 2 + 5, 3, ST[5]); P.rect(X - 1, Y - t * 0.6, 3, 5, EM[2]); }
+  return { c, r, Y };
+}
+// [from the tower, size, what stands on it, chained to the big island]
+const ISLETS = [[-104, -118, 21, 2, 1], [96, -84, 27, 0, 1], [92, -206, 19, 1], [-78, -262, 15, 0], [-132, 40, 14, 1, 1], [106, 78, 13, 0, 1], [58, -300, 12, 2], [-196, -352, 17, 1], [-1206, -110, 13, 2], [-1010, -40, 12, 0]];
+
+// a heap of cloud, lit from the upper left: w x h px, one of the ramps below
+const FAIR = ['#7d9dba', '#a0b9cd', '#c4d4dc', '#e6e8e2', '#fffbee'], STORM = ['#191a2c', '#2a2c47', '#414666', '#626a8e', '#8f9aba'];
+function bakeCloud(w, h, ramp, seed) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const P = mkPix(c.getContext('2d')), balls = [];
+  for (let i = 0; i < 46; i++) { const u = hash(seed + i * 3) * 2 - 1, top = (1 - u * u) * (0.55 + 0.45 * Math.sin(u * 5 + seed)), e = hash(seed + i * 5), r = h * (0.1 + 0.13 * hash(seed + i * 7) + 0.12 * top * (1 - e)); balls.push([w / 2 + u * (w / 2 - r - 1), h - r * 0.8 - e * top * (h - r * 2.2), r, e]); }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let z = -1e9, l = 0; for (const [bx, by, r, e] of balls) { const dx = (x - bx) / r, dy = (y - by) / r, q = 1 - dx * dx - dy * dy; if (q <= 0) continue; const n = Math.sqrt(q), k = n * r - e * h * 0.3; if (k > z) { z = k; l = -dx * 0.4 - dy * 0.65 + n * 0.2; } }
+    if (z > -1e8) P.px(x, y, ramp[clamp(Math.round(2.6 + l * 2 - (y / h) * 2 + (((x + y * 2) & 3) - 1.5) * 0.16), 0, 4)]);
+  }
+  return c;
+}
+
 export function createBaseView(canvas) {
   const ctx = canvas.getContext('2d');
   const newBuf = () => { const c = document.createElement('canvas'); c.width = c.height = 1; return c; };
@@ -159,14 +228,20 @@ export function createBaseView(canvas) {
 
   let squad = [];
   let unlockedSlots = 5;
+  let clan = null;
   let badges = { ops: false, boss: false, gacha: false };
   let locks = {};
   let hovered = null;
-  let event = null;                                   // this week's EVENT BOSS, adrift in the empty sky to starboard
-  const EVZ = { id: 'event', x: 1094, y: 494, rx: 78, ry: 76, col: '#ff5cf0', action: { type: 'go', target: 'event' } };
+  let sky = art.sky, earth = false;                   // the backdrop the player picked: deep space, or the sea and sky of earth
+  let photo = false;                                  // clean screen: no words, no tags, camera on the stage
+  let event = null;                                   // this week's EVENT BOSS, in a storm of its own below the stern
+  const EVZ = { id: 'event', x: 0, y: 0, foot: 0, k: 2, rx: 130, ry: 105, col: '#ff5cf0', action: { type: 'go', target: 'event' } };
   // the tournament arena on its own floating rock, left of the ship under the event strips
   const ISL = { id: 'arena', x: 0, y: 0, rx: 62, ry: 62, col: C.oc[4], action: { type: 'go', target: 'arena' } };
   const isle = bakeIsle();
+  const TOW = { id: 'expo', x: 1146, y: 440, rx: 74, ry: 190, short: 'EXPEDITION', label: 'MENARA EXPEDITION', sub: 'DUNGEON', col: EM[2], action: { type: 'go', target: 'expo' } };
+  const tower = bakeTower(), islets = ISLETS.map(([x, y, r, k, chain], i) => ({ x, y, chain, ph: i * 1.7, ...bakeIslet(r, k) }));
+  const clouds = [[190, 58, 60, 5], [130, 40, 330, 8], [240, 74, 700, 6], [110, 34, 150, 11]].map(([w, h, y, spd], i) => ({ c: bakeCloud(w, h, FAIR, 3 + i * 9), y, spd, ph: i * 430 })), storm = [0, 1, 2].map((i) => bakeCloud(96 + i * 14, 46 + i * 5, STORM, 5 + i * 11));
   let actionCb = null;
   const ripples = [];
   const smoke = [];
@@ -195,16 +270,16 @@ export function createBaseView(canvas) {
     bayBuf.width = BAY_W; bayBuf.height = BAY_H;
   }
   // resting camera; short phone screens slide over so the leader stands clear of the top-right buttons
-  const homeX = () => CAM0.x + (H < 500 ? 62 : 0), homeY = () => CAM0.y - (H < 500 ? 20 : 0);
+  const homeX = () => CAM0.x + (H < 500 ? 40 : 14), homeY = () => CAM0.y - (H < 500 ? 62 : 36);
   resize();
   cam.zoom = cam.tzoom = fitZoom(); cam.x = cam.tx = homeX(); cam.y = cam.ty = homeY();
   const ro = new ResizeObserver(() => { resize(); wake(); });
   ro.observe(canvas);
 
-  // zoom that frames the whole carrier (~1060x660 world px); short phone screens stay closer
+  // zoom that frames the carrier, the tower beside it and the boss behind it (~1290x800 world px); short phone screens stay closer
   function fitZoom() {
     const baseSc = Math.max(W / 468, H / 270);
-    return clamp(Math.min(W / (baseSc * 1060), H / (baseSc * 660)), H < 500 ? 0.42 : 0.34, 0.75);
+    return clamp(Math.min(W / (baseSc * 1290), H / (baseSc * 800)), H < 500 ? 0.36 : 0.2, 0.75);
   }
   function mapTransform() {
     const sc = Math.max(W / 468, H / 270) * cam.zoom;
@@ -212,7 +287,8 @@ export function createBaseView(canvas) {
   }
   function placeIsle() { // a fixed spot of the resting view, so it stands free on every screen shape
     const sc = Math.max(W / 468, H / 270) * fitZoom(), low = H < 500;
-    ISL.x = Math.round(homeX() + ((low ? 74 : 132) - W / 2) / sc); ISL.y = Math.round(homeY() + ((low ? 206 : 390) - H / 2) / sc);
+    EVZ.k = low ? 1.6 : 2.1; EVZ.x = Math.round(homeX() + ((low ? 112 : 172) - W / 2) / sc); EVZ.foot = Math.round(homeY() + (H - (low ? 46 : 92) - H / 2) / sc); EVZ.y = EVZ.foot - EVZ.k * 48;
+    ISL.x = Math.round(homeX() + ((low ? 74 : W < H * 1.3 ? 94 : 132) - W / 2) / sc); ISL.y = Math.round(homeY() + ((low ? 206 : 390) - H / 2) / sc);
   }
   function screenToWorld(sx, sy) {
     const { sc, ox, oy } = mapTransform();
@@ -220,7 +296,7 @@ export function createBaseView(canvas) {
   }
   function clampCam() {
     const { sc } = mapTransform();
-    const padX = Math.max(24, PW * 0.5 - (W * 0.5) / sc + 26);
+    const padX = Math.max(24, PW * 0.5 - (W * 0.5) / sc + 90);
     const padY = Math.max(18, PH * 0.5 - (H * 0.5) / sc + 22);
     cam.tx = clamp(cam.tx, CAM0.x - padX, CAM0.x + padX);
     cam.ty = clamp(cam.ty, CAM0.y - padY, CAM0.y + padY);
@@ -231,11 +307,12 @@ export function createBaseView(canvas) {
   const airY = () => Math.round(Math.sin(t * 2.0) * 3);
 
   function hitTest(sx, sy) {
-    if (viewName !== 'hangar') return null;
+    if (viewName !== 'hangar' || photo) return null;
     const p = screenToWorld(sx, sy), bob = bobY();
     const inside = (z, y) => ((p.x - z.x) / z.rx) ** 2 + ((p.y - y) / z.ry) ** 2 <= 1;
-    if (event && inside(EVZ, EVZ.y)) return { kind: 'zone', zone: EVZ };
     if (inside(ISL, ISL.y - 12)) return { kind: 'zone', zone: ISL };
+    if (event && inside(EVZ, EVZ.y)) return { kind: 'zone', zone: EVZ };
+    if (inside(TOW, TOW.y - 120)) return { kind: 'zone', zone: TOW };
     if (inside(BY_ID.airship, BY_ID.airship.y + airY())) return { kind: 'zone', zone: BY_ID.airship };
     for (let i = 0; i < DECK_PADS.length; i++) {
       const pd = DECK_PADS[i];
@@ -320,6 +397,42 @@ export function createBaseView(canvas) {
     for (const s of [-1, 1]) { bg.fillStyle = s < 0 ? C.cy[4] : C.rd[4]; bg.globalAlpha = 0.16; const a = Math.sin(t * 0.6 + s) * 10; bg.beginPath(); bg.moveTo(x + s * 40 - 1, y - 30); bg.lineTo(x + s * 52 + a - 6, y - 78); bg.lineTo(x + s * 52 + a + 6, y - 78); bg.lineTo(x + s * 40 + 1, y - 30); bg.fill(); bg.globalAlpha = 1; }
   }
 
+  const towY = () => Math.round(Math.sin(t * 0.8 + 1) * 3);
+  function drawTower() {
+    const x = TOW.x, y = TOW.y + towY(), lk = isLocked('expo'), tip = y - (TW.y - tower.cap) - 20;
+    const glow = (gx, gy, r, a) => { const gr = bg.createRadialGradient(gx, gy, 1, gx, gy, r); gr.addColorStop(0, `rgba(255, 190, 80, ${a})`); gr.addColorStop(1, 'rgba(200, 90, 20, 0)'); bg.fillStyle = gr; bg.fillRect(gx - r, gy - r, r * 2, r * 2); };
+    for (const q of islets) { // small islands, some chained to the big one
+      const ix = x + q.x, iy = TOW.y + q.y + Math.round(Math.sin(t * 0.9 + q.ph) * 4);
+      if (q.chain) { const ex = x + Math.sign(q.x) * 80, ey = y + 8; for (let i = 0; i <= 26; i++) { const k = i / 26, cx = ix + (ex - ix) * k, cy = iy + 4 + (ey - iy - 4) * k + Math.sin(k * Math.PI) * 16; D.rect(cx - 1, cy - 1, i % 2 ? 2 : 3, i % 2 ? 3 : 2, i % 2 ? ST[2] : ST[4]); } }
+      bg.drawImage(q.c, ix - q.r - 3, iy - q.Y);
+    }
+    bg.save(); bg.globalCompositeOperation = 'lighter'; glow(x, y + 60, 90, 0.22); glow(x, tip, 60, lk ? 0.2 : 0.5 + Math.sin(t * 2) * 0.1);
+    if (!lk) for (const [w, a] of [[9, 0.1], [4, 0.2], [1, 0.5]]) { bg.fillStyle = `rgba(255, 190, 80, ${a})`; bg.fillRect(x - w, tip - 420, w * 2 + 1, 420); } // light from the spire
+    bg.restore();
+    const rune = (front) => { for (let i = 0; i < 14; i++) { const a = t * 0.45 + (i / 14) * Math.PI * 2; if (Math.sin(a) > 0 === front) { const rx = Math.round(x + Math.cos(a) * 58), ry = Math.round(y - 150 + Math.sin(a) * 17); D.rect(rx - 1, ry - 2, 3, 5, i % 3 ? EM[2] : EM[3]); D.rect(rx, ry - 1, 1, 3, EM[1]); } } };
+    rune(false);
+    bg.drawImage(tower.c, x - TW.x, y - TW.y);
+    const cy = tip + Math.round(Math.sin(t * 2.2) * 2); // the crystal
+    D.poly([[x, cy - 15], [x + 7, cy], [x, cy + 13], [x - 7, cy]], lk ? ST[3] : EM[2], lk ? ST[1] : EM[0]); D.poly([[x, cy - 13], [x, cy + 11], [x - 5, cy]], lk ? ST[4] : EM[3]);
+    tower.lights.forEach(([lx, ly], i) => { if (Math.sin(t * 7 + i * 5) > 0.55) D.rect(x - TW.x + lx - 1, y - TW.y + ly - 2, 3, 4, EM[3]); });
+    for (let i = 0; i < 12; i++) { const k = (t * 0.12 + i / 12) % 1, a = i * 2.4 + t * 0.5; D.rect(Math.round(x + Math.cos(a) * (70 - k * 45)), Math.round(y + 10 - k * 260), 2, 2, k > 0.7 ? EM[1] : EM[2]); } // sparks climbing the tower
+    for (const [fx, n] of [[-58, 5], [64, 4]]) for (let i = 0; i < 40; i++) { const f = (i * 3 + t * 46) % 60; if (i % 3) D.rect(x + fx + (i % n), y + 28 + f, 1, 3, f > 42 ? EM[0] : i % 2 ? EM[1] : EM[2]); } // glowing dust pouring off the edge
+    rune(true);
+  }
+
+  // the EVENT BOSS holds a storm of its own: dark cloud turning round it, lit from inside by its colour
+  function drawLair() {
+    const low = H < 500, x = EVZ.x, y = EVZ.foot, k = EVZ.k;
+    const gr = bg.createRadialGradient(x, y - 50, 8, x, y - 50, 190); gr.addColorStop(0, 'rgba(22, 20, 44, 0.85)'); gr.addColorStop(0.6, 'rgba(30, 32, 62, 0.45)'); gr.addColorStop(1, 'rgba(30, 40, 80, 0)'); bg.fillStyle = gr; bg.fillRect(x - 190, y - 240, 380, 380);
+    const N = 15, puff = Array.from({ length: N }, (_, i) => { const a = t * 0.16 + (i / N) * Math.PI * 2; return { i, s: Math.sin(a), x: x + Math.cos(a) * 118 * (low ? 0.9 : 1) }; }).sort((a, b) => a.s - b.s);
+    const put = (q) => { const c = storm[q.i % 3]; bg.drawImage(c, Math.round(q.x - c.width / 2), Math.round(y - 14 + q.s * 20 - c.height / 2 + Math.sin(t + q.i) * 2)); };
+    const bolt = (n, dy) => { const q = t * 0.9 + n * 0.37, f = q % 1, h = Math.floor(q) * 13 + n * 7; if (f > 0.16 || (f > 0.05 && f < 0.09)) return; let bx = x + (hash(h) - 0.5) * 220, by = y + dy; for (let i = 0; i < 7; i++) { const nx = bx + (hash(h + i * 3) - 0.5) * 26, ny = by + 7 + hash(h + i) * 7; D.line(bx - 1, by, nx - 1, ny, event.col); D.line(bx, by, nx, ny, '#ffffff'); D.line(bx + 1, by, nx + 1, ny, event.col); bx = nx; by = ny; } };
+    puff.filter((q) => q.s < 0).forEach(put); bolt(0, -90); bolt(1, -110);
+    bg.save(); bg.globalCompositeOperation = 'lighter'; bg.globalAlpha = 0.34 + Math.sin(t * 2) * 0.08; const g2 = bg.createRadialGradient(x, y - 16, 4, x, y - 16, 110); g2.addColorStop(0, event.col); g2.addColorStop(1, 'rgba(0, 0, 0, 0)'); bg.fillStyle = g2; bg.fillRect(x - 110, y - 126, 220, 180); bg.restore();
+    drawEvent(bg, event.key, x, y - 6, { k, t });
+    puff.filter((q) => q.s >= 0).forEach(put); bolt(2, 6);
+  }
+
   // what each structure does while you watch it: L = its own (u, v, z) projector
   const flash = (p, r) => { D.disc(p[0], p[1], r, C.oc[4]); D.disc(p[0], p[1], Math.ceil(r / 2), C.iv[5]); };
   const LIVE = {
@@ -398,8 +511,17 @@ export function createBaseView(canvas) {
   }
 
   // ---- labels: drawn on the display canvas at a whole-pixel scale, so they stay sharp at any zoom ----
-  function plateTag(sx, sy, k, lines, col, { fill = C.sl[0], lockIcon = false, star = false, alert = false, point = 'down' } = {}) {
-    const icon = lockIcon || star ? 8 : 0, w = Math.max(...lines.map(([s], i) => measure(s) + (i ? 0 : icon))) + 10, h = lines.length * 9 + 3;
+  // words are kept as finished little pictures: letter by letter they were the most expensive thing on this screen
+  const inked = new Map();
+  function ink(s, z, c, edge) {
+    const id = `${s}|${z}|${c}|${edge ? 1 : 0}`; let p = inked.get(id); if (p) return p;
+    if (inked.size > 160) inked.clear();
+    p = document.createElement('canvas'); p.width = Math.max(1, (measure(s) + 2) * z); p.height = 10 * z; const g = p.getContext('2d');
+    if (edge) for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [0, 2]]) drawText(g, s, (1 + a) * z, (1 + b) * z, z, C.sl[0]);
+    drawText(g, s, z, z, z, c); inked.set(id, p); return p;
+  }
+  function plateTag(sx, sy, k, lines, col, { fill = C.sl[0], lockIcon = false, star = false, alert = false, up = false, point = 'down' } = {}) {
+    const icon = lockIcon || star ? 8 : 0, w = Math.max(...lines.map(([s], i) => measure(s) + (i ? 0 : icon))) + (up ? 18 : 10), h = lines.length * 9 + 3;
     ctx.setTransform(k, 0, 0, k, Math.round(clamp(sx - (w * k) / 2, 2, canvas.width - w * k - 2)), Math.round(Math.max(2, sy - (point === 'down' ? (h + 4) * k : 0))));
     S.rect(-1, 1, w + 2, h - 2, C.sl[0]); S.rect(1, -1, w - 2, h + 2, C.sl[0]);
     S.rect(0, 1, w, h - 2, col); S.rect(1, 0, w - 2, h, col); S.rect(1, 1, w - 2, h - 2, fill); S.rect(1, 1, 2, h - 2, col);
@@ -408,8 +530,9 @@ export function createBaseView(canvas) {
       let x = 6;
       if (!i && lockIcon) { S.rect(x + 1, 2, 3, 2, C.oc[4]); S.rect(x + 2, 3, 1, 1, fill); S.rect(x, 4, 5, 4, C.oc[4]); S.rect(x + 2, 5, 1, 2, fill); x += 8; }
       if (!i && star) { S.rect(x + 2, 2, 1, 1, col); S.rect(x + 1, 3, 3, 1, col); S.rect(x, 4, 5, 1, col); S.rect(x + 1, 5, 3, 1, col); S.rect(x + 1, 6, 1, 1, col); S.rect(x + 3, 6, 1, 1, col); x += 8; }
-      drawText(ctx, s, x, 2 + i * 9, 1, c);
+      ctx.imageSmoothingEnabled = false; ctx.drawImage(ink(s, 1, c), x - 1, 1 + i * 9);
     });
+    if (up) { const c = blink(6) ? C.oc[5] : C.oc[3], q = w - 9; S.rect(q + 2, 2, 1, 1, c); S.rect(q + 1, 3, 3, 1, c); S.rect(q, 4, 5, 1, c); S.rect(q + 1, 5, 3, 4, c); } // ready to rank up
     if (alert) { S.rect(w - 3, -5, 7, 9, C.iv[5]); S.rect(w - 2, -4, 5, 7, blink(8) ? C.rd[3] : C.rd[2]); S.rect(w, -3, 1, 3, C.iv[5]); S.rect(w, 1, 1, 1, C.iv[5]); }
   }
 
@@ -418,10 +541,10 @@ export function createBaseView(canvas) {
     const at = (x, y) => [(ox + x * sc) * dpr, (oy + y * sc) * dpr];
     ctx.save();
     for (let i = 0; i < DECK_PADS.length; i++) {
-      const pd = DECK_PADS[i], u = squad[i], lk = i >= unlockedSlots, [x, y] = at(pd.x, pd.y + bob + (u ? (i ? 16 : 25) : -4));
+      const pd = DECK_PADS[i], u = squad[i], lk = i >= unlockedSlots, [x, y] = at(pd.x, pd.y + bob + (i ? 20 : 26));
       const lead = i === 0 && (!u || LEAD_OK.has(u.grade)); // leader seat needs grade S+ (matches rts.js canLead)
-      if (lk) plateTag(x, y, k, [['LOCK', C.iv[3]]], C.dk[3], { lockIcon: true, point: '' });
-      else plateTag(x, y, k, [[u ? `${u.grade} LV${u.lv}` : `+ BAY ${i + 1}`, C.iv[5]], ...(u?.up ? [['RANK UP!', blink(6) ? C.oc[5] : C.oc[3]]] : [])], u ? GRADE_COL[u.grade] || PAD_COL[i] : PAD_COL[i], { star: lead, point: '' });
+      if (lk) plateTag(x, y, k, [['', C.iv[3]]], C.dk[3], { lockIcon: true, point: '' });
+      else plateTag(x, y, k, [[u ? `${u.grade} ${u.lv}` : '+', C.iv[5]]], u ? GRADE_COL[u.grade] || PAD_COL[i] : PAD_COL[i], { star: lead, point: '', up: u?.up });
     }
     const tag = (z, active) => {
       const lk = locks[z.id] || {}, air = z.id === 'airship', p = iso(z.u, z.v, z.tagZ), [x, y] = at(p[0], p[1] + (air ? airY() - 10 : bob));
@@ -429,15 +552,17 @@ export function createBaseView(canvas) {
       const col = lk.locked ? C.oc[3] : z.col;
       plateTag(x, y, k, active ? [[z.label, C.iv[5]], [lk.locked ? lk.reqShort || 'TERKUNCI' : z.sub, col]] : [[z.short, lk.locked ? C.iv[3] : C.iv[5]]], col, { lockIcon: !!lk.locked, alert, fill: active ? C.sl[1] : C.sl[0] });
     };
-    if (event) { const [x, y] = at(EVZ.x, EVZ.y + (H < 500 ? 62 : 78)); plateTag(x, y, k, [['EVENT BOSS', C.iv[5]], [event.name, event.col]], event.col, { point: '' }); }
-    { // no plate, just words hanging in the air over the arena
-      const [x, y] = at(ISL.x, ISL.y - 58 + isleY()), z = Math.round(k) + (H < 500 ? 0 : 1);
+    const words = (s, wx, wy, z, col) => { // no plate, just words hanging in the air
+      const [x, y] = at(wx, wy), X = Math.round(x - (measure(s) * z) / 2), Y = Math.round(y - 9 * z);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
-      const s = 'TURNAMEN', X = Math.round(x - (measure(s) * z) / 2), Y = Math.round(y - 9 * z);
-      for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [0, 2]]) drawText(ctx, s, X + a * z, Y + b * z, z, C.sl[0]);
-      drawText(ctx, s, X, Y, z, Math.floor(t * 1.5) % 4 ? C.oc[4] : C.iv[5]);
-    }
-    const hot = hovered?.kind === 'zone' && hovered.zone !== EVZ && hovered.zone !== ISL ? hovered.zone : null;
+      ctx.drawImage(ink(s, z, col, true), X - z, Y - z);
+    };
+    const wz = Math.round(k) + (H < 500 ? 0 : 1), shine = Math.floor(t * 1.5) % 4;
+    if (event) words(event.name, EVZ.x, EVZ.foot + 22, wz, shine ? event.col : C.iv[5]);
+    words('TURNAMEN', ISL.x, ISL.y - 58 + isleY(), wz, shine ? C.oc[4] : C.iv[5]);
+    words('EXPEDITION', TOW.x, TOW.y + (H < 500 ? 78 : 128) + towY(), wz, isLocked('expo') ? ST[4] : shine ? EM[2] : C.iv[5]);
+    words(isLocked('expo') ? 'TERKUNCI' : `LANTAI ${locks.expo?.floor || 1}`, TOW.x, TOW.y + (H < 500 ? 78 : 128) + towY() + (11 * wz) / (sc * dpr), Math.max(1, wz - 1), C.iv[5]);
+    const hot = hovered?.kind === 'zone' && hovered.zone !== EVZ && hovered.zone !== ISL && hovered.zone !== TOW ? hovered.zone : null;
     for (const z of BASE_BUILDINGS) if (z !== hot) tag(z, false);
     if (hot) tag(hot, true);
     ctx.restore();
@@ -451,30 +576,28 @@ export function createBaseView(canvas) {
     bg.setTransform(1, 0, 0, 1, 0, 0);
     bg.imageSmoothingEnabled = false;
     // sky: slower than the ship when the camera pans
-    const SW = art.sky.naturalWidth, SH = art.sky.naturalHeight, ks = Math.max(1, Math.ceil(Math.max(vw / SW, vh / SH)));
+    const SW = sky.naturalWidth, SH = sky.naturalHeight, ks = Math.max(1, Math.ceil(Math.max(vw / SW, vh / SH)));
     const pan = (c, c0, S0, v) => Math.round(clamp(S0 / 2 + (c - c0) * 0.2 - v / ks / 2, 0, S0 - v / ks));
-    bg.drawImage(art.sky, pan(cam.x, CAM0.x, SW, vw), pan(cam.y, CAM0.y, SH, vh), vw / ks, vh / ks, 0, 0, vw, vh);
+    bg.drawImage(sky, pan(cam.x, CAM0.x, SW, vw), pan(cam.y, CAM0.y, SH, vh), vw / ks, vh / ks, 0, 0, vw, vh);
     bg.setTransform(1, 0, 0, 1, -x0, -y0);
-    // a battle far off: bolts crossing the dark and the odd explosion
-    for (let i = 0; i < 9; i++) {
-      const k = (t * (0.5 + (i % 3) * 0.16) + i * 0.37) % 1, n = Math.floor(t * (0.5 + (i % 3) * 0.16) + i * 0.37), hx = (a) => { const q = Math.sin((n + i * 31) * a) * 4375.5; return q - Math.floor(q); };
-      const l = i % 2, x = (l ? 40 : 520) + hx(12.9) * 260 + (l ? 1 : -1) * k * 260, y = 20 + hx(78.2) * 190 + (hx(3.7) - 0.5) * 60 * k, col = l ? C.rd[4] : C.cy[4];
-      if (k < 0.8) { D.line(x, y, x + (l ? 9 : -9), y + (hx(3.7) - 0.5) * 2, col); D.rect(Math.round(x), Math.round(y), 2, 1, C.iv[5]); }
-      else if (hx(5.1) > 0.55) { const r = Math.round((k - 0.8) * 34); D.disc(x, y, r, k < 0.9 ? C.oc[4] : C.rd[2]); D.disc(x, y, Math.max(0, 3 - r), C.iv[5]); }
+    if (earth) {
+      for (const q of clouds) { const x = ((q.ph + t * q.spd) % 2000) - 420; bg.drawImage(q.c, Math.round(x), q.y); }
+      for (let f = 0; f < 2; f++) { // birds in formation
+        const x = ((t * (15 + f * 4) + f * 800) % 1900) - 300, y = (f ? 640 : 60) + Math.sin(t * 0.4 + f * 2) * 14;
+        for (let i = 0; i < 7; i++) { const k = Math.ceil(i / 2), bx = Math.round(x - k * 11), by = Math.round(y + (i % 2 ? -k : k) * 6), w = Math.floor(t * 7 + i * 1.7) % 4, up = w === 0 ? -2 : w === 2 ? 1 : -1; D.rect(bx - 1, by, 3, 1, '#f4f1e4'); D.line(bx - 2, by, bx - 4, by + up, '#dfe4e2'); D.line(bx + 2, by, bx + 4, by + up, '#dfe4e2'); }
+      }
+    } else {
+      // a battle far off: bolts crossing the dark and the odd explosion
+      for (let i = 0; i < 9; i++) {
+        const k = (t * (0.5 + (i % 3) * 0.16) + i * 0.37) % 1, n = Math.floor(t * (0.5 + (i % 3) * 0.16) + i * 0.37), hx = (a) => { const q = Math.sin((n + i * 31) * a) * 4375.5; return q - Math.floor(q); };
+        const l = i % 2, x = (l ? 40 : 520) + hx(12.9) * 260 + (l ? 1 : -1) * k * 260, y = 20 + hx(78.2) * 190 + (hx(3.7) - 0.5) * 60 * k, col = l ? C.rd[4] : C.cy[4];
+        if (k < 0.8) { D.line(x, y, x + (l ? 9 : -9), y + (hx(3.7) - 0.5) * 2, col); D.rect(Math.round(x), Math.round(y), 2, 1, C.iv[5]); }
+        else if (hx(5.1) > 0.55) { const r = Math.round((k - 0.8) * 34); D.disc(x, y, r, k < 0.9 ? C.oc[4] : C.rd[2]); D.disc(x, y, Math.max(0, 3 - r), C.iv[5]); }
+      }
     }
     for (const e of escorts) if (!e.near) drawShip(e);
 
-    if (event) { // it floats among its meteors, well clear of the hull (and, on a phone, of the LANJUT key)
-      const low = H < 500, ek = low ? 0.95 : 1.2;
-      EVZ.x = low ? 1136 : 1094; EVZ.y = low ? 444 : 494;
-      for (let i = 0; i < 5; i++) {
-        const q = (t * 0.11 * (1 + (i % 3) * 0.3) + i * 0.23) % 1, x = EVZ.x + 260 - q * 520 + i * 26, y = EVZ.y - 150 + q * 250 - i * 14, z = 2 + (i % 3);
-        if (q > 0.72) continue;
-        for (let j = 9; j > 0; j--) { bg.globalAlpha = (1 - j / 10) * 0.7; D.rect(Math.round(x + j * 5), Math.round(y - j * 2.4), z, z, j < 3 ? '#fff3c4' : j < 6 ? '#ffb03a' : event.col); }
-        bg.globalAlpha = 1; D.rect(Math.round(x) - z, Math.round(y) - z, z * 2 + 1, z * 2 + 1, '#2a2230'); D.rect(Math.round(x) - z, Math.round(y) - z, z, z, '#a08a84');
-      }
-      drawEvent(bg, event.key, EVZ.x, EVZ.y + 55 * ek, { k: ek, t, dir: -1 });
-    }
+    TOW.y = H < 500 ? 418 : 440; drawTower();
     const bob = bobY(), P = isoAt(BASE.ox, BASE.oy + bob);
     bg.drawImage(art.deck, 0, bob);
     for (const [u, v, k] of ENGINES) { const [x, y] = P(u, v, -72); drawExhaust(x, y, k); }
@@ -482,15 +605,16 @@ export function createBaseView(canvas) {
     // running lights: rim lamps chasing to the bow
     const chase = Math.floor(t * 9);
     for (let i = 0; i < 24; i++) for (const sg of [-1, 1]) if ((i + 24 - (chase % 24)) % 8 === 0) { const u = 30 + i * 30; if (u < 740) { const p = P(u, MID + sg * (half(u) - 3), 6); D.rect(p[0] - 2, p[1] - 2, 4, 3, C.iv[5]); } }
-    // stage of honour: energy running along the moat and two searchlights behind the crown
+    // stage of honour: energy running along the moat
     for (const sg of [-1, 1]) for (let k = 0; k < 4; k++) { const p = P(462, MID + sg * (26 + ((t * 60 + k * 44) % 170))); D.rect(p[0] - 2, p[1] - 1, 5, 2, C.oc[5]); }
-    bg.fillStyle = C.oc[5];
-    for (const sg of [-1, 1]) {
-      const p = P(690, MID + sg * 52, 4), a = Math.sin(t * 0.35 + sg) * 0.3 + sg * 0.16;
-      for (const [w, al] of [[26, 0.07], [12, 0.09]]) { bg.globalAlpha = al; const ex = p[0] + Math.sin(a) * 330, ey = p[1] - Math.cos(a) * 330; bg.beginPath(); bg.moveTo(p[0] - 2, p[1]); bg.lineTo(ex - w, ey); bg.lineTo(ex + w, ey); bg.lineTo(p[0] + 2, p[1]); bg.fill(); }
+    if (!earth) { // searchlights behind the gate, only against the dark
+      bg.fillStyle = C.oc[5];
+      for (const sg of [-1, 1]) {
+        const p = P(690, MID + sg * 52, 4), a = Math.sin(t * 0.35 + sg) * 0.3 + sg * 0.16;
+        for (const [w, al] of [[26, 0.07], [12, 0.09]]) { bg.globalAlpha = al; const ex = p[0] + Math.sin(a) * 330, ey = p[1] - Math.cos(a) * 330; bg.beginPath(); bg.moveTo(p[0] - 2, p[1]); bg.lineTo(ex - w, ey); bg.lineTo(ex + w, ey); bg.lineTo(p[0] + 2, p[1]); bg.fill(); }
+      }
+      bg.globalAlpha = 1;
     }
-    bg.globalAlpha = 1;
-
     // supply freighter on its tractor beam
     {
       const z = BY_ID.airship, ax = z.x + Math.round(Math.cos(t) * 2), ay = z.y + airY(), g = P(z.u - 20, MID - half(z.u) + 14), lk = isLocked('airship');
@@ -510,6 +634,15 @@ export function createBaseView(canvas) {
     STATIC.forEach(([id, d, x, y, sx, sy, w, h, u0, v0, z0], n) => add(d, () => {
       const z = BY_ID[id], lk = z && isLocked(id);
       bg.drawImage(lk ? dark : art.parts, sx, sy, w, h, x, y + bob, w, h);
+      if (clan && id === 'crest') { // the clan's emblem lit up in the halo gate; the gate stands along v, so the picture leans with it
+        const [cx, cy] = P(u0 + 5, v0, z0 + 98), q = 0.75 + 0.25 * Math.sin(t * 1.6);
+        bg.save(); bg.transform(1, 0.5, 0, 1, cx, cy);
+        bg.globalAlpha = 0.82; bg.fillStyle = '#070a12'; bg.beginPath(); bg.arc(0, 0, 49, 0, 7); bg.fill();
+        bg.globalAlpha = 0.34 * q; bg.fillStyle = clan.col; bg.beginPath(); bg.arc(0, 0, 49, 0, 7); bg.fill(); bg.globalAlpha = 0.3 * q; bg.beginPath(); bg.arc(0, 0, 36, 0, 7); bg.fill();
+        bg.globalAlpha = 0.9 * q; bg.strokeStyle = clan.col; bg.lineWidth = 2; bg.beginPath(); bg.arc(0, 0, 48, 0, 7); bg.stroke();
+        bg.globalAlpha = 1; if (clan.img.complete && clan.img.naturalWidth) bg.drawImage(clan.img, -40, -40, 80, 80);
+        bg.restore();
+      }
       if (LIVE[id] && !lk) { const o = P(u0, v0, z0); LIVE[id](isoAt(o[0], o[1]), n); }
     }));
     for (let i = 0; i < DECK_PADS.length; i++) add(DECK_PADS[i].v - DECK_PADS[i].u, () => drawPad(i, bob));
@@ -531,7 +664,7 @@ export function createBaseView(canvas) {
     }
     // honour guard: two ranks at attention along the front terrace, rifles lit
     for (const sg of [-1, 1]) for (let k = 0; k < 7; k++) {
-      const v = MID + sg * (k < 3 ? 34 + k * 14 : 96 + k * 14); // gap where the front lifts stand
+      const v = MID + sg * (k < 4 ? 34 + k * 14 : 102 + k * 14); // gap where the front lifts stand
       add(v - 484, () => { const [x, y] = P(484, v, 12.5); D.rect(x - 2, y, 5, 1, C.sl[0]); D.rect(x - 1, y - 6, 3, 6, k ? C.sl[4] : C.rd[3]); D.rect(x - 1, y - 8, 3, 2, C.iv[5]); D.rect(x + 2, y - 9, 1, 8, C.sl[2]); D.rect(x + 2, y - 10, 1, 1, Math.floor(t * 6) % 14 === k ? C.iv[5] : C.cy[3]); });
     }
     items.sort((a, b) => a.d - b.d);
@@ -554,10 +687,10 @@ export function createBaseView(canvas) {
       }
     }
     for (const e of escorts) if (e.near) drawShip(e);
-    placeIsle(); drawIsle();
+    placeIsle(); if (event) drawLair(); drawIsle();
     // hovered building: corner brackets
     if (hovered?.kind === 'zone') {
-      const z = hovered.zone, y = z.y + (z.id === 'airship' ? airY() : bob), p = Math.round(Math.sin(t * 9) * 1.5), w = Math.round(z.rx * 0.85) + p, h = Math.round(z.ry * 0.85) + p, col = isLocked(z.id) ? C.oc[4] : C.iv[5];
+      const z = hovered.zone, y = z.y + (z.id === 'airship' ? airY() : z === TOW ? towY() - 120 : bob), p = Math.round(Math.sin(t * 9) * 1.5), w = Math.round(z.rx * 0.85) + p, h = Math.round(z.ry * 0.85) + p, col = isLocked(z.id) ? C.oc[4] : C.iv[5];
       for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { const cx = z.x + a * w, cy = y + b * h; for (const [o, c] of [[1, C.sl[0]], [0, col]]) { D.rect(Math.min(cx, cx - a * 9) - o, cy - 1 - o, 9 + o * 2, 2 + o * 2, c); D.rect(cx - 1 - o, Math.min(cy, cy - b * 9) - o, 2 + o * 2, 9 + o * 2, c); } }
     }
     for (const rp of ripples) { ringAt([Math.round(rp.x), Math.round(rp.y)], 6 + rp.p * 26, rp.col || C.cy[4]); ringAt([Math.round(rp.x), Math.round(rp.y)], 4 + rp.p * 26, rp.col || C.cy[4]); }
@@ -571,7 +704,7 @@ export function createBaseView(canvas) {
       bigG.imageSmoothingEnabled = false; bigG.drawImage(buf, 0, 0, vw * n, vh * n);
       ctx.imageSmoothingEnabled = true; ctx.drawImage(big, dx, dy, vw * s, vh * s);
     }
-    drawTags(sc, ox, oy, bob);
+    if (!photo) drawTags(sc, ox, oy, bob);
   }
 
   // ---- RAKIT: two robot arms hang from the ceiling rail. One carries the fresh part in, the other welds it. ----
@@ -613,7 +746,7 @@ export function createBaseView(canvas) {
     }
   }
 
-  // ---- DRAW MODE 2: HANGAR CLOSE-UP (card / gacha / reveal / clean) ----
+  // ---- DRAW MODE 2: HANGAR CLOSE-UP (card / gacha / reveal) ----
   function drawBayScene() {
     const B = mkPix(bayG), g = bayG, AW = art.bay.naturalWidth;
     g.imageSmoothingEnabled = false;
@@ -622,7 +755,7 @@ export function createBaseView(canvas) {
     const fitH = focus ? (focus.h / H) * BAY_H : BAY_H * 0.66;
     const bx = Math.round(clamp(cx - AW / 2, BAY_W - AW, 0)), door = bx + AW / 2; // the bay door stays behind the machine
     // sky through the open door, a patrol passing by, then the hangar itself
-    g.drawImage(art.sky, 515 + Math.round(Math.sin(t * 0.05) * 14), 108, 110, 64, door - 55, 28, 110, 64);
+    g.drawImage(sky, 515 + Math.round(Math.sin(t * 0.05) * 14), earth ? 200 : 108, 110, 64, door - 55, 28, 110, 64);
     { const f = FLEET.corvette, k = (t * 0.06) % 1; g.drawImage(art.parts, f[4], f[5], f[6], f[7], Math.round(door - 80 + k * 160), Math.round(76 - k * 34), f[6], f[7]); }
     g.drawImage(art.bay, bx, 0);
     // warning lamps on the door posts, a welder on the catwalk
@@ -642,7 +775,7 @@ export function createBaseView(canvas) {
     B.ellipse(cx, cy, Math.round(pr * 0.66), Math.round(ry * 0.66), gc); B.ellipse(cx, cy, Math.round(pr * 0.66) - 2, Math.round(ry * 0.66) - 1, C.sl[2]);
     for (let k = 0; k < 14; k++) { const a = t * 0.5 + (k / 14) * Math.PI * 2; B.rect(Math.round(cx + Math.cos(a) * pr * 0.75), Math.round(cy + Math.sin(a) * ry * 0.75), 2, 1, k % 2 ? gc : C.iv[5]); }
 
-    const mech = clamp((fitH / 64) * (viewName === 'clean' ? 1.12 : 1), 0.8, 1.9) * (bay.by?.event ? 0.74 : ['LANDSHIP', 'HOVERCRAFT', 'WARSHIP', 'CARRIER'].includes(bay.by?.kelas?.key) ? 0.75 : bay.by?.kelas?.key === 'AIRCRAFT' ? 0.62 : 1);
+    const mech = clamp((fitH / 64), 0.8, 1.9) * (bay.by?.event ? 0.74 : ['LANDSHIP', 'HOVERCRAFT', 'WARSHIP', 'CARRIER'].includes(bay.by?.kelas?.key) ? 0.75 : bay.by?.kelas?.key === 'AIRCRAFT' ? 0.62 : 1);
     if (bay.wip) bay.wip.from = [cx + bay.wip.side * 84, 44];
     if (bay.by && (!bay.wip || bay.by.kelas)) {      // RAKIT before the CLASS spin: an empty pad
       drawMecha2D(g, bay.by, {
@@ -738,7 +871,11 @@ export function createBaseView(canvas) {
   document.addEventListener('visibilitychange', wake);
 
   return {
+    setPhoto() { // clean screen: straight to the stage of honour, words off
+      photo = true; hovered = null; viewName = 'hangar'; cam.tx = 880; cam.ty = 178; cam.tzoom = clamp(Math.min(W / 560, H / 350) / Math.max(W / 468, H / 270), 0.4, 2.1); wake();
+    },
     setView(name, f) {
+      photo = false;
       viewName = name || 'hangar';
       focus = f || null;
       if (viewName === 'hangar') {
@@ -767,7 +904,12 @@ export function createBaseView(canvas) {
       if (lockMap) locks = lockMap;
       wake();
     },
-    setEvent(e) { event = e; wake(); },
+    setEvent(e) { event = e; if (e) warmEvent(e.key, [H < 500 ? 1.6 : 2.1, 1.55]); wake(); }, // here and in the fight
+    setClan(c) { if (clan?.key !== c?.key) { clan = c && { ...c, img: Object.assign(new Image(), { src: c.src, onload: () => wake() }) }; wake(); } }, // { key, col, src } or null
+    setSky(name) { // the second backdrop is only fetched when somebody picks it
+      if (name !== 'bumi') { sky = art.sky; earth = false; wake(); return; }
+      art.bumi ||= load('bumi'); art.bumi.decode().then(() => { sky = art.bumi; earth = true; wake(); }, () => {});
+    },
     onAction(fn) { actionCb = fn; },
     hoverAt(sx, sy) {
       const h = hitTest(sx, sy);
@@ -807,7 +949,7 @@ export function createBaseView(canvas) {
     },
     zoom(f) {
       if (viewName === 'hangar') {
-        cam.tzoom = clamp(cam.tzoom / f, 0.34, 2.1);
+        cam.tzoom = clamp(cam.tzoom / f, Math.min(0.34, fitZoom()), 2.1);
         clampCam();
       }
       wake();

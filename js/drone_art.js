@@ -1,6 +1,6 @@
 // Player drones in battle, forged like the enemy machines (js/foe_art.js): the scrap drone and the Carrier's little fighters.
 // Drawn facing right; origin = the middle of the drone. Baked once per pose.
-import { forge, hx, R, INK, METAL, DARK, BLACK } from './foe_art.js?v=3';
+import { forge, hx, R, INK, METAL, DARK, BLACK } from './foe_art.js?v=4';
 
 const YEL = R('#3a2204', '#6e4408', '#a86c10', '#dc9a1e', '#ffc83c', '#fff0a0'), BLUE = R('#0c2434', '#17445e', '#24708f', '#35a0c4', '#6fdcf2', '#d6fbff');
 const CY = ['#1c8fc0', '#45e3ff', '#eaffff'].map(hx), RED = hx('#ff4d4a'), GOLD = R('#5a3606', '#94600c', '#cf9418', '#ffc62e', '#ffe27a', '#fffbd0');

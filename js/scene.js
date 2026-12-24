@@ -1,8 +1,8 @@
 // Still pictures of the battlefield for the OPERASI, INFINITE and WORLD BOSS screens: the same ground and
 // enemies as in a fight, one frame.
 import { drawArena } from './arena.js?v=3';
-import { drawFoe } from './foe_art.js?v=3';
-import { drawEvent } from './event_art.js?v=1';
+import { drawFoe } from './foe_art.js?v=4';
+import { drawEvent } from './event_art.js?v=2';
 
 const FIELD = Math.ceil(4400 / 1.78);              // same field width as rtsview, so both share the cached layers
 

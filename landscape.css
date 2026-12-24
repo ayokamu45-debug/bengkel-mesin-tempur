@@ -196,10 +196,10 @@ body.forced .card-gap { min-height: calc(var(--gh) * 26); }
   #profil-screen > :nth-child(3) { grid-column: 1; grid-row: 3; }
   #profil-screen > :nth-child(4) { grid-column: 2; grid-row: 1 / 4; align-self: stretch; }
 
-  #inf-screen { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-auto-flow: row dense; gap: 8px; align-items: start; }
-  #inf-screen > * { margin: 0 !important; min-width: 0; grid-column: 1; }
-  #inf-screen > :nth-child(5), #inf-screen > :nth-child(6) { grid-column: 2; }
-  #inf-screen > :nth-child(5) { grid-row: 1 / 4; align-self: stretch; }
+  :is(#inf-screen, #expo-screen) { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-auto-flow: row dense; gap: 8px; align-items: start; }
+  :is(#inf-screen, #expo-screen) > * { margin: 0 !important; min-width: 0; grid-column: 1; }
+  :is(#inf-screen, #expo-screen) > :nth-child(5), :is(#inf-screen, #expo-screen) > :nth-child(6) { grid-column: 2; }
+  :is(#inf-screen, #expo-screen) > :nth-child(5) { grid-row: 1 / 4; align-self: stretch; }
 
   #forum-screen { display: grid; grid-template-columns: 280px minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 8px; align-items: start; }
   #forum-screen > * { margin: 0 !important; min-width: 0; }
@@ -258,7 +258,7 @@ body.forced .card-gap { min-height: calc(var(--gh) * 26); }
   [data-screen="misi"] .op-tabs { grid-column: 1 / -1; grid-row: 1; }
   [data-screen="misi"] .ch-tabs { grid-row: 2; }
   [data-screen="misi"] .missions { grid-row: 3 / 5; }
-  [data-screen="infinite"] .page-head { display: none; }
+  :is([data-screen="infinite"], [data-screen="expo"]) .page-head { display: none; }
 
   /* WORLD BOSS: hero + my damage on the left, top damage on the right, SERANG bottom-right */
   [data-screen="boss"].screen.active { display: flex; flex-direction: column; overflow: hidden; }
@@ -983,17 +983,17 @@ button.lk-opt:hover { border-color: #4fa8ff; }
   .dock .dock-donate::before, .dock .dock-donate::after { display: none !important; }
 
   /* 2. MODE INFINITE — No-Scroll Full-Viewport 2-Column Dashboard */
-  [data-screen="infinite"].screen.active {
+  :is([data-screen="infinite"], [data-screen="expo"]).screen.active {
     display: flex !important; flex-direction: column !important; overflow: hidden !important;
   }
-  #inf-screen {
+  :is(#inf-screen, #expo-screen) {
     flex: 1 !important; min-height: 0 !important;
     display: grid !important; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr) !important;
     grid-template-rows: minmax(0, 1fr) !important;
     gap: 10px !important; align-items: stretch !important; overflow: hidden !important;
   }
-  #inf-screen > * { grid-column: auto !important; grid-row: auto !important; margin: 0 !important; }
-  #inf-screen .i2-col-r { height: 100%; }
+  :is(#inf-screen, #expo-screen) > * { grid-column: auto !important; grid-row: auto !important; margin: 0 !important; }
+  :is(#inf-screen, #expo-screen) .i2-col-r { height: 100%; }
 
   /* 3. TOKO PERANG — Clean Showcase Stage + Unclipped Right Panel */
   [data-screen="toko"].screen.active {
@@ -1241,7 +1241,7 @@ button.lk-opt:hover { border-color: #4fa8ff; }
 .equip-list li .ii { margin-right: 4px; }
 
 @media (orientation: landscape) {
-  body:is([data-screen="koleksi"], [data-screen="misi"], [data-screen="toko"], [data-screen="infinite"], [data-screen="boss"], [data-screen="event"], [data-screen="menu"], [data-screen="profil"], [data-screen="diskusi"], [data-screen="arsip"]) #shade { background: #090e15f5; }
+  body:is([data-screen="koleksi"], [data-screen="misi"], [data-screen="toko"], :is([data-screen="infinite"], [data-screen="expo"]), [data-screen="boss"], [data-screen="event"], [data-screen="menu"], [data-screen="profil"], [data-screen="diskusi"], [data-screen="arsip"]) #shade { background: #090e15f5; }
 
   /* ---- unit detail ---- */
   [data-screen="card"].screen.active { grid-template-columns: minmax(0, 1fr) minmax(0, 420px); column-gap: 16px; }
@@ -1558,9 +1558,9 @@ button.lk-opt:hover { border-color: #4fa8ff; }
   .tk-mini i[style] { width: 90%; height: 7px; background: linear-gradient(90deg, var(--c) var(--p), #05080b var(--p)); }
 
   /* ---- infinite ---- */
-  [data-screen="infinite"].screen.active, [data-screen="boss"].screen.active { display: flex; overflow: hidden; }
-  [data-screen="infinite"] .op-tabs, [data-screen="boss"] .op-tabs { flex: none; }
-  #inf-screen { flex: 1; min-height: 0; height: auto; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px; }
+  :is([data-screen="infinite"], [data-screen="expo"]).screen.active, [data-screen="boss"].screen.active { display: flex; overflow: hidden; }
+  :is([data-screen="infinite"], [data-screen="expo"]) .op-tabs, [data-screen="boss"] .op-tabs { flex: none; }
+  :is(#inf-screen, #expo-screen) { flex: 1; min-height: 0; height: auto; display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px; }
   .in-hero, .bs-hero { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 2px solid var(--line); overflow: hidden; }
   .in-hero > canvas, .bs-hero > canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
   .in-hero::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(90deg, #070b12e6 0%, #070b1299 48%, #070b1200 80%), linear-gradient(0deg, #070b12f2 8%, #070b1200 52%); }

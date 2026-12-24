@@ -1,6 +1,6 @@
 // v13: TOKO chests, forged like the machines (js/foe_art.js) and baked once per state.
-import { forgeAt, BONE } from './event_art.js?v=1';
-import { R, METAL, DARK, BRASS, INK, hx } from './foe_art.js?v=3';
+import { forgeAt, BONE } from './event_art.js?v=2';
+import { R, METAL, DARK, BRASS, INK, hx } from './foe_art.js?v=4';
 
 const VIO = R('#13062b', '#2b1159', '#4a2190', '#6d3bc4', '#9a6cec', '#d9c2ff'), GOLD = R('#3a1f04', '#74480c', '#b57a18', '#e8ae32', '#ffd968', '#fff7cf');
 const ICE = R('#04202c', '#0a4256', '#13728a', '#2ba7bd', '#6fdfe8', '#e2ffff'), OLIVE = R('#17180c', '#2f3118', '#4c4f27', '#6d7139', '#959a55', '#ccd08c');

@@ -95,7 +95,7 @@ section[data-screen="hangar"], body[data-screen="hangar"] :is(.topbar, #app) { t
 .progress i { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--cyan) 0 6px, #2aa9c4 6px 8px); }
 body.clean #app, body.clean .dock, body.clean .coach { display: none; }
 .clean-bar { position: fixed; z-index: 12; right: 12px; bottom: calc(14px + var(--safe-b)); display: flex; gap: 8px; }
-.clean-bar .icon-btn { opacity: 0.75; }
+.clean-bar .icon-btn { opacity: 0.75; transition: opacity .4s; } .clean-bar .btn { transition: opacity .4s; } .clean-bar.gone > * { opacity: 0 !important; }
 body.snapping .clean-bar { display: none; }
 .shot-flash { position: fixed; inset: 0; z-index: 30; background: #fff; pointer-events: none; animation: fxflash 0.4s steps(4) forwards; }
 
@@ -821,7 +821,7 @@ body.lab .clean-bar { display: none; }
 @keyframes ld-blink { 50% { opacity: 0.3; } }
 
 /* v1.3 MODE INFINITE screen */
-#inf-screen { display: flex; flex-direction: column; gap: 10px; }
+:is(#inf-screen, #expo-screen) { display: flex; flex-direction: column; gap: 10px; }
 .inf-hero { display: flex; align-items: center; gap: 12px; padding: 12px; background: linear-gradient(90deg, #2a1240f0, #121a22f0); border: 2px solid #c27dff; clip-path: var(--notch); }
 .inf-hero.locked { opacity: 0.6; filter: grayscale(0.6); }
 .inf-badge { flex: none; width: 48px; height: 48px; display: grid; place-items: center; font-size: 32px; font-weight: 900; color: #fff; background: #c27dff; box-shadow: inset 0 0 0 3px #7a3fb8; text-shadow: 2px 2px 0 #4b2585; }
@@ -956,7 +956,7 @@ body[data-screen="tempur"] .chat-fab { display: grid; }
 .dock .dock-donate { font-size: 10px; }
 
 /* v1.5: solid backdrop for INFINITE, DISKUSI, PROFIL (same scanlines as the loading screen) */
-body[data-screen="infinite"] #shade, body[data-screen="diskusi"] #shade, body[data-screen="profil"] #shade { background: repeating-linear-gradient(0deg, #0b1016 0 3px, #0e151d 3px 4px); }
+body:is([data-screen="infinite"], [data-screen="expo"]) #shade, body[data-screen="diskusi"] #shade, body[data-screen="profil"] #shade { background: repeating-linear-gradient(0deg, #0b1016 0 3px, #0e151d 3px 4px); }
 
 /* v1.5: avatars */
 .ava-ini { display: grid; place-items: center; font-weight: 900; color: #17120a; background: var(--yellow); }
@@ -968,7 +968,7 @@ body[data-screen="infinite"] #shade, body[data-screen="diskusi"] #shade, body[da
 .pp-big { width: 128px; height: 128px; font-size: 56px; border: 2px solid var(--line); }
 
 /* v1.5: INFINITE (game panels, pixel numbers) */
-#inf-screen { display: flex; flex-direction: column; gap: 8px; }
+:is(#inf-screen, #expo-screen) { display: flex; flex-direction: column; gap: 8px; }
 .i2-rules .tips { margin: 8px 0 0; }
 
 /* v1.5: DISKUSI (game panels) */

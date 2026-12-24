@@ -1,8 +1,8 @@
 // v13: accessories you can see on the machine. The six slots sit at fixed spots found from the body's own
 // silhouette (head top, back, flank...), so the same crown fits a mecha, a tank or an event machine.
-import { R, METAL, DARK, INK, BRASS, hx } from './foe_art.js?v=3';
-import { BONE, forgeAt } from './event_art.js?v=1';
-import { icoRows } from './item_ico.js?v=1';
+import { R, METAL, DARK, INK, BRASS, hx } from './foe_art.js?v=4';
+import { BONE, forgeAt } from './event_art.js?v=2';
+import { icoRows } from './item_ico.js?v=2';
 import { TIER } from './data.js?v=10';
 
 const mix = (a, b, k) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
@@ -23,8 +23,11 @@ const TOP = {
   flag(F, T, a) { F.limb(-2, 3, -2, -36, 2, 1.6, METAL, 0.7); for (let i = 0; i < 9; i++) { const y = -34 + Math.sin(a - i * 0.7) * 1.7; F.poly([[-1 - i * 2.8, y], [-4.6 - i * 2.8, y], [-4.6 - i * 2.8, y + 7], [-1 - i * 2.8, y + 7]], T, { b: 1, v: 0.66 - (i & 1) * 0.07 }); F.poly([[-1 - i * 2.8, y + 7], [-4.6 - i * 2.8, y + 7], [-4.6 - i * 2.8, y + 14], [-1 - i * 2.8, y + 14]], BONE, { b: 1, v: 0.7 }); } },
   horn(F, T) { for (const [y, l] of [[-4, 19], [-12, 14]]) { F.limb(-9, y, 3, y, 4, 5, METAL, 0.6); F.poly([[1, y - 2.4], [l, y - 7], [l, y + 6], [1, y + 2.4]], T, { b: 2.5, v: 0.6 }); F.limb(l, y - 6, l, y + 5, 2, 2, DARK, 0.4); } F.limb(-4, 3, -4, -12, 2.4, 2, DARK); },
   cone(F) { const O = R('#3a1402', '#7a2c06', '#c04c0c', '#f0721c', '#ffa04a', '#ffe0b0'); F.poly([[-10, 3], [-2, -25], [2, -25], [10, 3]], O, { b: 4, v: 0.56 }); F.poly([[-7.6, -5], [-5.6, -12], [5.6, -12], [7.6, -5]], BONE, { b: 2, v: 0.72 }); F.poly([[-14, 1], [14, 1], [14, 5], [-14, 5]], O, { b: 1.5, v: 0.4 }); },
+  // CELESTIAL (relik.js)
+  xcrown(F, T, a) { const y = Math.sin(a) * 0.9, L = [T[4], T[5]]; F.poly([[-15, 2], [-20, -19], [-9, -9], [-6, -23], [0, -13], [6, -23], [9, -9], [20, -19], [15, 2]], T, { b: 3, v: 0.62 }); F.poly([[-15, -2], [15, -2], [15, 3], [-15, 3]], T, { b: 1.5, v: 0.4 }); for (const x of [-9, 0, 9]) F.ball(x, 0.4, 1.9, [W, T[5]], 0.4); F.poly([[0, -40 + y], [2.6, -32 + y], [10, -30 + y], [2.6, -28 + y], [0, -20 + y], [-2.6, -28 + y], [-10, -30 + y], [-2.6, -32 + y]], L, { b: 2, v: 0.8 }); F.ball(0, -30 + y, 2.2, [W, W], 0.5); for (let i = 0; i < 3; i++) { const q = a + i * 2.09; F.ball(Math.cos(q) * 20, -28 + Math.sin(q) * 5, 1.5, [T[5], W], 0.5); } },
 };
 const BACK = {
+  xwings(F, T, a) { const s = Math.sin(a) * 0.08; for (const [n, l0, q0, d] of [[7, 58, -1.75, 0.2], [5, 36, -2.9, 0.2]]) for (let i = 0; i < n; i++) { const q = q0 - i * d + s * (1 + i * 0.2), l = l0 - i * 4.6, c = Math.cos(q), r = Math.sin(q); F.poly([[1 - r * 3.4, c * 3.4], [c * l * 0.6 - r * 4.6, r * l * 0.6 + c * 4.6], [c * l, r * l], [c * l * 0.55 + r * 2, r * l * 0.55 - c * 2], [1 + r * 2, -c * 2]], i & 1 ? T : [T[2], T[3], T[4], T[5]], { b: 2, v: 0.68 - i * 0.03 }); } F.ball(0, 0, 5.4, T, 0.6); F.ball(0, 0, 2.6, [W, T[5]], 0.4); },
   wings(F, T, a) { const s = Math.sin(a) * 0.09; for (let i = 0; i < 6; i++) { const q = -2.0 - i * 0.27 + s * (1 + i * 0.3), l = 52 - i * 5.5, c = Math.cos(q), d = Math.sin(q); F.poly([[2 - d * 3.6, c * 3.6], [c * l * 0.6 - d * 4.4, d * l * 0.6 + c * 4.4], [c * l, d * l], [c * l * 0.6 + d * 3, d * l * 0.6 - c * 3], [2 + d * 3.6, -c * 3.6]], i & 1 ? DARK : T, { b: 2.2, v: 0.62 - i * 0.03 }); } F.ball(0, 0, 5, METAL, 0.55); },
   cape(F, T, a) { const s = Math.sin(a) * 2.4; F.poly([[6, -14], [-6, -13], [-19 + s * 0.4, 14], [-29 + s, 47], [-20 + s, 42], [-14 + s, 50], [-7 + s, 43], [2 + s * 0.6, 49], [8, 16]], T, { b: 5, v: CLOTH }); for (const [x, e] of [[-4, -18], [1, -8]]) F.line(x, -6, e + s, 40, 1, T[1]); F.poly([[-9, -16], [8, -17], [8, -11], [-8, -10]], BRASS, { b: 2, v: 0.62 }); },
   jetpack(F, T, a) { for (const [x, v] of [[-2, 0.4], [-12, 0.58]]) { F.poly([[x - 5, -16], [x, -22], [x + 5, -16], [x + 5, 14], [x - 5, 14]], T, { b: 4, v }); F.poly([[x - 4, 14], [x + 4, 14], [x + 6, 20], [x - 6, 20]], DARK, { b: 1.5, v: 0.6 }); const l = 9 + Math.sin(a + x) * 4; F.poly([[x - 4, 20], [x + 4, 20], [x, 20 + l]], [hx('#ff7a1a'), HOT, W], { b: 3, v: 0.6 }); F.px(x - 3, -6, 6, 1.6, INK); } },
@@ -35,6 +38,7 @@ const BACK = {
   tire(F, T) { F.ball(-7, 2, 17, DARK, 0.42); for (let i = 0; i < 12; i++) F.px(-7 + Math.cos(i * 0.52) * 15 - 1, 2 + Math.sin(i * 0.52) * 15 - 1, 2.4, 2.4, INK); F.ball(-7, 2, 9.4, T, 0.6); F.ball(-7, 2, 3.4, METAL, 0.4); for (let i = 0; i < 5; i++) F.px(-7.6 + Math.cos(i * 1.257) * 6, 1.4 + Math.sin(i * 1.257) * 6, 1.4, 1.4, INK); },
 };
 const SIDE = {
+  xsun(F, T, a) { for (let i = 0; i < 12; i++) { const q = i * 0.5236 + a * 0.083, l = i & 1 ? 15 : 21, c = Math.cos(q), r = Math.sin(q); F.poly([[c * 9 - r * 2.8, r * 9 + c * 2.8], [c * l, r * l], [c * 9 + r * 2.8, r * 9 - c * 2.8]], i & 1 ? T : [T[3], T[4], T[5]], { b: 1.5, v: 0.64 }); } F.ball(0, 0, 11, T, 0.5); F.ball(0, 0, 7.4, [T[3], T[4], T[5]], 0.6); F.ball(0, 0, 3.6, [W, T[5]], 0.4); },
   emblem(F, T) { F.poly([[-9, -11], [0, -13], [9, -11], [8, 3], [0, 12], [-8, 3]], T, { b: 3, v: 0.56 }); F.poly([[0, -9], [2.2, -3], [7, -3], [3, 1], [5, 7], [0, 3.4], [-5, 7], [-3, 1], [-7, -3], [-2.2, -3]], BONE, { b: 1, v: 0.8 }); },
   lights(F, T, a) { const n = Math.floor((a / 6.283) * 4); F.poly([[-20, -3], [20, -3], [20, 4], [-20, 4]], DARK, { b: 1.5, v: 0.4 }); for (let i = 0; i < 7; i++) F.px(-18 + i * 5.4, -1.4, 3.6, 3.6, (i + n) % 4 ? T[4] : W); },
   spikes(F, T) { F.poly([[-18, 2], [18, 2], [17, 8], [-17, 8]], METAL, { b: 2 }); for (const [x, h] of [[-13, 13], [-4, 17], [5, 17], [14, 13]]) F.poly([[x - 4, 3], [x + 4, 3], [x + 2, 3 - h]], T, { b: 2, v: 0.62 }); },

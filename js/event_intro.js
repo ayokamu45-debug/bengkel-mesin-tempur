@@ -1,5 +1,5 @@
 // v13 EVENT BOSS title: meteors rake the sky, something big follows them down, then the words slam in.
-import { drawEvent } from './event_art.js?v=1';
+import { drawEvent } from './event_art.js?v=2';
 import { measure, drawText } from './pixfont.js';
 
 export function eventIntro(e, done) {
