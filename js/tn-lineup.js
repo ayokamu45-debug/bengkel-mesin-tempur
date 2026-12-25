@@ -1,6 +1,6 @@
 // TURNAMEN: the machine picker. The three chosen machines stand on the arena floor in their real formation;
 // the chosen place is lit up, and a tap on a machine in the garage strip puts it there.
-import { drawMecha2D, artFor } from './mecha2d.js?v=98';
+import { drawMecha2D, artFor } from './mecha2d.js?v=99';
 import { createStage } from './tn-stage.js?v=1';
 import { createFx, TONE } from './tn-fx.js?v=1';
 

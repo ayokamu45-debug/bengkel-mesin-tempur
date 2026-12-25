@@ -12,9 +12,9 @@ import { DMG, ARMOR, CARDS, ROLES } from './rules.js?v=94';
 // v2.15 mission objective texts (babak 1)
 const GOAL_TXT = { BERTAHAN: 'TAHAN GARIS', INTAI: 'BUNUH KOMANDAN', SABOTASE: 'LEDAKKAN GENERATOR' };
 const GOAL_START = { BERTAHAN: 'TAHAN GARIS 40 DETIK', INTAI: 'BURU KOMANDAN MUSUH', SABOTASE: 'LEDAKKAN GENERATOR · 45 DETIK' };
-import { portrait } from './portrait.js?v=98';
+import { portrait } from './portrait.js?v=99';
 import { foeBy } from './foes.js?v=11';
-import { GRADE_COL } from './mecha2d.js?v=98';
+import { GRADE_COL } from './mecha2d.js?v=99';
 import { lookOf } from './walk.js';
 import { hemat, frameDrawn } from './perf.js';
 

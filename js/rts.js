@@ -6,10 +6,11 @@
 // - Skill-expressive 2.5D Take Over: 4-dir movement, Manual Ballistic Aim + HEADSHOT 2.2x crits,
 //   3-hit Melee Combo + timed PARRY (reflect/stun), 2.5D Dash i-frames, Kill Streak Momentum, & Rhythm Mining
 
-import { rtsProfile, TUNE } from './combat.js?v=94';
+import { TUNE } from './combat.js?v=94';
+import { rtsProfile } from './balance.js?v=1';
 import { FOES, ARMS, CH_FOES, SYNERGY, synergyOf, typeMult } from './rules.js?v=94';
 import { foeBy, FOE_MZ } from './foes.js?v=11';
-import { SPELLS, spellK } from './spells.js?v=1';
+import { SPELLS, HIT, spellK } from './spells.js?v=2';
 
 export const WORLD_W = 4400;
 const GUN_Z = { LANDSHIP: -48, HOVERCRAFT: -58, WARSHIP: -52, CARRIER: -52 };       // height of the turret barrel, per class
@@ -604,9 +605,9 @@ function spawnAllyUnitNow(r, slotIdx) {
   const armorTech = armorHpOf(r);
   // Grade tiers (v8.2): 1 ELITE S/SS, 2 JAGOAN SSS/SSS+, 3 RAKSASA EX..GOD; each tier keeps the perks below it
   const gTier = p.gradeIdx >= 10 ? 3 : p.gradeIdx >= 8 ? 2 : p.gradeIdx >= 6 ? 1 : 0;
-  const gMul = [1, 1.10, 1.25, 1.45][gTier];
-  const hpMax = Math.round(Math.max(185, cs.hpMax * 2.2 * gMul * (isLeader ? 1.35 : 1) * armorTech));
-  const atk = Math.max(15, cs.atk * TUNE.ally * 1.05 * gMul * (isLeader ? 1.20 : 1) * (!p.isMelee && r.syn.dmg ? 1 + r.syn.dmg : 1));
+  // what the tier adds to HP and damage already sits in cs (balance.js)
+  const hpMax = Math.round(Math.max(185, cs.hpMax * 2.2 * (isLeader ? 1.35 : 1) * armorTech));
+  const atk = Math.max(15, cs.atk * TUNE.ally * 1.05 * (isLeader ? 1.20 : 1) * (!p.isMelee && r.syn.dmg ? 1 + r.syn.dmg : 1));
   const shMax = (cs.shield ? Math.round(hpMax * cs.shield.k) : 0) + (gTier >= 1 ? Math.round(hpMax * 0.2) : 0);
 
   // Spread spawned units across the 2.5D depth lane cleanly!
@@ -1467,14 +1468,14 @@ export function castSpell(r, i, x = null) {
   pushEv(r, 'ulti');
   pushBanner(r, s.name, s.col, '');
   const drop = (n, gap, wide, area, mult, kind, z) => { for (let j = 0; j < n; j++) r.drops.push({ t: j * gap, x: x + ((j + 0.5) / n - 0.5) * 2 * wide + (R() - 0.5) * 24, y: (R() - 0.5) * 50, z, area, kind, src, dmg: atk * mult * k, col: s.col }); };
-  if (s.key === 'bom') drop(5, 0.13, s.r, 85, 5, 'mortar', -330);
-  else if (s.key === 'meteor') drop(9, 0.24, s.r, 130, 8.5, 'meteor', -420);
-  else if (s.key === 'lubang') r.hazards.push({ k: 'blackhole', src, x, y: 0, z: -38, r: s.r, t: 0, dur: 2.6, tickT: 0, dps: atk * 3 * k, blastDmg: atk * 7 * k, col: s.col });
-  else if (s.key === 'satelit') r.hazards.push({ k: 'nova', src, x: x - s.r * 0.7, vx: (s.r * 1.4) / 2.8, y: 0, z: 0, r: 130, t: 0, dur: 2.8, tickT: 0, dps: atk * 9 * k, col: s.col });
+  if (s.key === 'bom') drop(5, 0.13, s.r, 85, HIT.bom, 'mortar', -330);
+  else if (s.key === 'meteor') drop(9, 0.24, s.r, 130, HIT.meteor, 'meteor', -420);
+  else if (s.key === 'lubang') r.hazards.push({ k: 'blackhole', src, x, y: 0, z: -38, r: s.r, t: 0, dur: 2.6, tickT: 0, dps: atk * HIT.lubang * 0.12 * k, blastDmg: atk * HIT.lubang * 0.69 * k, col: s.col });
+  else if (s.key === 'satelit') r.hazards.push({ k: 'nova', src, x: x - s.r * 0.7, vx: (s.r * 1.4) / 2.8, y: 0, z: 0, r: 130, t: 0, dur: 2.8, tickT: 0, dps: atk * HIT.satelit * k, col: s.col });
   else if (s.key === 'beku') {
     r.hazards.push({ k: 'frost', x, r: s.r, t: 0, dur: 2.6 * k });
     addFx(r, { k: 'shock', x, y: 0, z: -24, r: s.r, col: s.col, dur: 0.6 });
-    for (const f of r.foes) if (f.alive && Math.abs(f.x - x) < s.r) dealDamage(r, src, f, atk * 2 * k, { dmgType: 'eng', isUlt: true, sure: true, slow: 5 * k, stun: 2.6 * k, col: s.col });
+    for (const f of r.foes) if (f.alive && Math.abs(f.x - x) < s.r) dealDamage(r, src, f, atk * HIT.beku * k, { dmgType: 'eng', isUlt: true, sure: true, slow: 5 * k, stun: 2.6 * k, col: s.col });
   } else for (const a of army) {
     if (s.key === 'repair') { const h = Math.min(a.hpMax - a.hp, Math.round(a.hpMax * 0.28 * k)); a.hp += h; addFx(r, { k: 'text', x: a.x, y: a.y, z: -62, text: `+${h}`, col: s.col, big: true, dur: 0.9 }); }
     if (s.key === 'tameng') { a.barrier = Math.min(a.hpMax, a.barrier + Math.round(a.hpMax * 0.32 * k)); a.barrierMax = Math.max(a.barrierMax, a.barrier); }

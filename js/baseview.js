@@ -2,18 +2,19 @@
 // hangar interior are pre-rendered pixel art from one master palette (tools/build_base.py); this file moves the
 // camera and draws everything that lives on top: the squad, traffic, engines, lights, tags.
 
-import { drawMecha2D, WIP_DOCK, artFor, GRADE_COL } from './mecha2d.js?v=98';
+import { drawMecha2D, WIP_DOCK, artFor, GRADE_COL } from './mecha2d.js?v=99';
+import { drawAura, drawSpirit } from './pad_aura.js?v=1';
 import { drawText, measure } from './pixfont.js';
 import { drawEvent, warmEvent } from './event_art.js?v=2';
 import { frameDrawn } from './perf.js';
-import { BASE, PARTS } from './base_art_data.js?v=6';
+import { BASE, PARTS } from './base_art_data.js?v=7';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const R = Math.random;
 const C = BASE.pal; // colour ramps, dark -> light: iv bone armour, sl gun steel, rd blood red, oc hazard amber, tl field drab, cy cold light, vi rift, dk deck; districts: nv command navy, ol field olive, mr honour maroon, bz old gold
 
 const art = {};
-const load = (n) => { const im = new Image(); im.src = new URL(`../assets/base/${n}.png?v=6`, import.meta.url).href; return im; };
+const load = (n) => { const im = new Image(); im.src = new URL(`../assets/base/${n}.png?v=7`, import.meta.url).href; return im; };
 for (const n of ['deck', 'parts', 'sky', 'bay']) art[n] = load(n);
 const artReady = Promise.all(Object.values(art).map((im) => im.decode())).then(() => true, () => false);
 
@@ -46,7 +47,11 @@ const HIT_ORDER = BASE_BUILDINGS.slice().sort((a, b) => (b.v - b.u) - (a.v - a.u
 const LEAD_OK = new Set(['S', 'SS', 'SSS', 'SSS+', 'EX', 'EX+', 'GOD', 'EVENT']);
 // how much ceremony a machine gets on the stage: 0 plain ring .. 5 prismatic
 const RANK = { F: 0, E: 0, D: 0, C: 1, B: 1, A: 1, S: 2, SS: 2, SSS: 3, 'SSS+': 3, EX: 4, 'EX+': 4, GOD: 5, EVENT: 5 };
-const PRISM = ['#ff8fd0', '#ffcf5a', '#8afff0', '#9db4ff'];
+GRADE_COL.SSS = '#ff8a3a'; // the orange of its label (it was blue); set here because the tournament shares mecha2d.js
+// how tall the aura stands: as tall as the machine, a little less for the low and wide ones
+const isWide = (by) => ['LANDSHIP', 'HOVERCRAFT', 'WARSHIP', 'CARRIER', 'AIRCRAFT'].includes(by.kelas?.key);
+const ghostArt = (by) => (g, x, y, scale) => drawMecha2D(g, by, { x, y, scale, state: 'idle', aura: false, shadow: false });
+const auraH = (by, scale) => scale * (by.event ? 80 : 66);
 const PAD_COL = [C.oc[4], C.oc[4], C.oc[4], C.oc[4], C.oc[4]];
 const DECK_PADS = BASE.pads.map(([u, v, z]) => { const [x, y] = iso(u, v, z); return { u, v, z, x, y }; });
 const ENGINES = [[-31, 118, 1.35], [-31, 230, 1.8], [-31, 342, 1.35]];
@@ -475,20 +480,15 @@ export function createBaseView(canvas) {
     post(L, n) { lamp(L(0, 0, 19), blink(2.5, n), 'cy'); },
   };
 
-  // light standing behind a machine: flat translucent slabs, brightest at the foot
-  function column(x, y, w, h, col, a) {
-    bg.fillStyle = col;
-    for (let k = 0; k < 6; k++) { bg.globalAlpha = a * (1 - k / 6) ** 2; bg.fillRect(x - w, y - Math.round(((k + 1) * h) / 6), w * 2, Math.round(h / 6)); }
-    bg.globalAlpha = Math.min(1, a * 2.6);
-    for (const e of [-w, w - 1]) bg.fillRect(x + e, y - Math.round(h * 0.55), 1, Math.round(h * 0.55));
-    bg.globalAlpha = 1;
-  }
-  // round halo behind the machine, built from pixel segments that turn slowly
-  function halo(x, y, r, n, len, col, sp) {
-    for (let k = 0; k < n; k++) { const a = t * sp + (k / n) * Math.PI * 2, c = typeof col === 'string' ? col : col[(k + Math.floor(t * 3)) % col.length]; for (let q = 0; q < len; q++) D.rect(Math.round(x + Math.cos(a + q / r) * r) - 1, Math.round(y + Math.sin(a + q / r) * r) - 1, len > 4 ? 3 : 2, len > 4 ? 3 : 2, c); }
-  }
-
   // squad machine on the stage; the better its grade, the bigger the show
+  const auraOf = (u, i) => ({ H: auraH(u.by, i ? 0.95 : 1.25), wide: isWide(u.by), tilt: 0.5, t: t + i * 0.37, still });
+  // every aura goes down before the first machine, so no aura ever covers a neighbour
+  function drawPadAura(i, bob) {
+    const pd = DECK_PADS[i], x = pd.x, y = pd.y + bob, u = squad[i];
+    if (i >= unlockedSlots || !u?.by) return;
+    drawAura(bg, u.grade, x, y, auraOf(u, i));
+    if (u.grade === 'GOD') drawSpirit(bg, u.by, x, y, { scale: i ? 0.95 : 1.25, t, draw: ghostArt(u.by) });
+  }
   function drawPad(i, bob) {
     const pd = DECK_PADS[i], x = pd.x, y = pd.y + bob, u = squad[i] || null, lk = i >= unlockedSlots, r = i ? 15 : 21;
     if (lk) return;
@@ -496,23 +496,14 @@ export function createBaseView(canvas) {
     const f = (t * 0.7 + i * 0.2) % 1;
     bg.globalAlpha = 0.8 * (1 - f); ringAt([x, y], r * (0.5 + f) * 1.3, col); bg.globalAlpha = 1;
     if (hov) { ringAt([x, y], r * 1.9, C.iv[5]); ringAt([x, y], r * 1.9 - 1, C.iv[5]); }
-    if (lv >= 1 || !u) for (let k = 0; k < 8; k++) { const a = t * 0.6 * (i % 2 ? -1 : 1) + (k / 8) * Math.PI * 2; D.rect(Math.round(x + Math.cos(a) * r * 1.42), Math.round(y + Math.sin(a) * r * 0.71), 2, 1, k % 2 ? C.iv[5] : col); }
-    if (lv >= 3) column(x, y, r + 3, H0 + 14, col, 0.13 + 0.03 * Math.sin(t * 2 + i));
-    if (lv >= 5) for (let k = 0; k < 12; k++) { // rays of a GOD machine
-      const a = t * 0.25 + (k / 12) * Math.PI * 2, q = H0 * (0.5 + 0.08 * Math.sin(t * 3 + k * 2)), c = Math.cos(a), n = Math.sin(a);
-      for (let d = H0 * 0.42; d < q + (k % 2 ? 0 : 7); d += 3) D.rect(Math.round(x + c * d), Math.round(cy + n * d), 2, 2, PRISM[k % 4]);
-    }
-    if (lv >= 4) { halo(x, cy, H0 * 0.38, 4, 16, lv > 4 ? PRISM : col, 0.5); halo(x, cy, H0 * 0.33, 10, 2, C.iv[5], -0.35); }
-    if (u?.by) drawMecha2D(bg, u.by, { x, y: y + 1, scale: i ? 0.95 : 1.25, t: t + i * 0.8, state: 'idle', grade: u.grade, aura: true, minimalAura: false, shadow: true });
+    if (!u) for (let k = 0; k < 8; k++) { const a = t * 0.6 * (i % 2 ? -1 : 1) + (k / 8) * Math.PI * 2; D.rect(Math.round(x + Math.cos(a) * r * 1.42), Math.round(y + Math.sin(a) * r * 0.71), 2, 1, k % 2 ? C.iv[5] : col); }
+    if (u?.by) { drawMecha2D(bg, u.by, { x, y: y + 1, scale: i ? 0.95 : 1.25, t: t + i * 1.7, state: 'pajang', grade: u.grade, aura: false, shadow: true }); drawAura(bg, u.grade, x, y, { ...auraOf(u, i), front: true }); }
     else for (let k = 0; k < 9; k++) { const h = ((t * 14 + k * 5) % 45); D.rect(x - 14 + ((k * 13) % 29), y - Math.round(h), 1, 3, h > 32 ? C.cy[2] : col); } // empty: a call beam
-    // in front: sparks climbing off the lift, shards circling the best machines
-    if (lv >= 2) for (let k = 0; k < 3 + lv * 2; k++) { const h = (t * (12 + (k % 3) * 5) + k * 17) % H0, a = k * 2.4 + i; D.rect(Math.round(x + Math.cos(a) * r * 1.25), Math.round(y + Math.sin(a) * r * 0.5 - h), 1, h > H0 * 0.6 ? 1 : 2, h > H0 * 0.75 ? C.iv[5] : lv > 4 ? PRISM[k % 4] : col); }
-    if (lv >= 5) for (let k = 0; k < 4; k++) { const a = t * 1.1 + (k / 4) * Math.PI * 2; if (Math.sin(a) > -0.2) { const sx = Math.round(x + Math.cos(a) * r * 1.9), sy = Math.round(y - H0 * 0.4 + Math.sin(a) * r * 0.6); D.rect(sx, sy - 2, 1, 5, PRISM[k]); D.rect(sx - 1, sy - 1, 3, 3, C.iv[5]); } }
   }
 
   // ---- labels: drawn on the display canvas at a whole-pixel scale, so they stay sharp at any zoom ----
   // words are kept as finished little pictures: letter by letter they were the most expensive thing on this screen
-  const inked = new Map();
+  const inked = new Map(), plates = new Map();
   function ink(s, z, c, edge) {
     const id = `${s}|${z}|${c}|${edge ? 1 : 0}`; let p = inked.get(id); if (p) return p;
     if (inked.size > 160) inked.clear();
@@ -523,6 +514,13 @@ export function createBaseView(canvas) {
   function plateTag(sx, sy, k, lines, col, { fill = C.sl[0], lockIcon = false, star = false, alert = false, up = false, point = 'down' } = {}) {
     const icon = lockIcon || star ? 8 : 0, w = Math.max(...lines.map(([s], i) => measure(s) + (i ? 0 : icon))) + (up ? 18 : 10), h = lines.length * 9 + 3;
     ctx.setTransform(k, 0, 0, k, Math.round(clamp(sx - (w * k) / 2, 2, canvas.width - w * k - 2)), Math.round(Math.max(2, sy - (point === 'down' ? (h + 4) * k : 0))));
+    // a finished plate is kept as a picture (both states of its blinking light), it hardly ever changes
+    const id = [lines, col, fill, lockIcon, star, alert && (blink(8) ? 2 : 1), up && (blink(6) ? 2 : 1), point].join('|'); let p = plates.get(id);
+    if (!p) { if (plates.size > 160) plates.clear(); p = document.createElement('canvas'); p.width = w + 7; p.height = h + 9; const pg = p.getContext('2d'); pg.translate(1, 5); plateArt(pg, w, h, lines, col, fill, lockIcon, star, alert, up, point); plates.set(id, p); }
+    ctx.imageSmoothingEnabled = false; ctx.drawImage(p, -1, -5);
+  }
+  function plateArt(pg, w, h, lines, col, fill, lockIcon, star, alert, up, point) {
+    const S = mkPix(pg);
     S.rect(-1, 1, w + 2, h - 2, C.sl[0]); S.rect(1, -1, w - 2, h + 2, C.sl[0]);
     S.rect(0, 1, w, h - 2, col); S.rect(1, 0, w - 2, h, col); S.rect(1, 1, w - 2, h - 2, fill); S.rect(1, 1, 2, h - 2, col);
     if (point === 'down') { S.rect(w / 2 - 3, h, 6, 1, col); S.rect(w / 2 - 2, h + 1, 4, 1, col); S.rect(w / 2 - 1, h + 2, 2, 1, col); }
@@ -530,7 +528,7 @@ export function createBaseView(canvas) {
       let x = 6;
       if (!i && lockIcon) { S.rect(x + 1, 2, 3, 2, C.oc[4]); S.rect(x + 2, 3, 1, 1, fill); S.rect(x, 4, 5, 4, C.oc[4]); S.rect(x + 2, 5, 1, 2, fill); x += 8; }
       if (!i && star) { S.rect(x + 2, 2, 1, 1, col); S.rect(x + 1, 3, 3, 1, col); S.rect(x, 4, 5, 1, col); S.rect(x + 1, 5, 3, 1, col); S.rect(x + 1, 6, 1, 1, col); S.rect(x + 3, 6, 1, 1, col); x += 8; }
-      ctx.imageSmoothingEnabled = false; ctx.drawImage(ink(s, 1, c), x - 1, 1 + i * 9);
+      pg.imageSmoothingEnabled = false; pg.drawImage(ink(s, 1, c), x - 1, 1 + i * 9);
     });
     if (up) { const c = blink(6) ? C.oc[5] : C.oc[3], q = w - 9; S.rect(q + 2, 2, 1, 1, c); S.rect(q + 1, 3, 3, 1, c); S.rect(q, 4, 5, 1, c); S.rect(q + 1, 5, 3, 4, c); } // ready to rank up
     if (alert) { S.rect(w - 3, -5, 7, 9, C.iv[5]); S.rect(w - 2, -4, 5, 7, blink(8) ? C.rd[3] : C.rd[2]); S.rect(w, -3, 1, 3, C.iv[5]); S.rect(w, 1, 1, 1, C.iv[5]); }
@@ -541,7 +539,7 @@ export function createBaseView(canvas) {
     const at = (x, y) => [(ox + x * sc) * dpr, (oy + y * sc) * dpr];
     ctx.save();
     for (let i = 0; i < DECK_PADS.length; i++) {
-      const pd = DECK_PADS[i], u = squad[i], lk = i >= unlockedSlots, [x, y] = at(pd.x, pd.y + bob + (i ? 20 : 26));
+      const pd = DECK_PADS[i], u = squad[i], lk = i >= unlockedSlots, [x, y] = at(pd.x + (i === 2 ? 30 : 0), pd.y + bob + (i ? 20 : 26));
       const lead = i === 0 && (!u || LEAD_OK.has(u.grade)); // leader seat needs grade S+ (matches rts.js canLead)
       if (lk) plateTag(x, y, k, [['', C.iv[3]]], C.dk[3], { lockIcon: true, point: '' });
       else plateTag(x, y, k, [[u ? `${u.grade} ${u.lv}` : '+', C.iv[5]]], u ? GRADE_COL[u.grade] || PAD_COL[i] : PAD_COL[i], { star: lead, point: '', up: u?.up });
@@ -645,7 +643,8 @@ export function createBaseView(canvas) {
       }
       if (LIVE[id] && !lk) { const o = P(u0, v0, z0); LIVE[id](isoAt(o[0], o[1]), n); }
     }));
-    for (let i = 0; i < DECK_PADS.length; i++) add(DECK_PADS[i].v - DECK_PADS[i].u, () => drawPad(i, bob));
+    for (let i = 0; i < DECK_PADS.length; i++) add(Math.max(-471, DECK_PADS[i].v - DECK_PADS[i].u), () => drawPad(i, bob)); // the halo gate behind the throne is at -472
+    add(-471.5, () => DECK_PADS.forEach((_, i) => drawPadAura(i, bob)));
     for (const c of trucks) {
       const k = (c.ph + t * c.spd * c.dir + 10) % 1, u = 22 + k * 412;
       add(c.v - u, () => {
@@ -765,7 +764,7 @@ export function createBaseView(canvas) {
     for (const x of [door - 74, door + 62]) { const sw = Math.round(Math.sin(t * 1.4 + x) * 1); B.rect(x - 1, 21, 14, 2, C.oc[3]); B.rect(x, 23, 12, 26, bay.banner || C.rd[3]); B.rect(x, 23, 2, 26, 'rgba(255,255,255,0.25)'); B.rect(x + 3, 30, 6, 6, C.iv[5]); B.rect(x + 4, 31, 4, 4, bay.banner || C.rd[3]); B.rect(x + sw, 49, 12, 2, C.oc[4]); }
 
     // turntable: gilded steps, light ring in the machine's grade colour, soft light from above
-    const pr = clamp(Math.round(fitH * 0.42), 26, 66), ry = Math.round(pr * 0.24), gc = GRADE_COL[bay.grade] || C.cy[4];
+    const pr = Math.round((bay.wip ? 1 : 0.84) * clamp(fitH * 0.42, 26, 66)), ry = Math.round(pr * 0.24), gc = GRADE_COL[bay.grade] || C.cy[4];
     g.fillStyle = C.oc[5]; g.globalAlpha = 0.1;
     for (const k of [0.62, 1]) { g.beginPath(); g.moveTo(cx - 10 * k, 0); g.lineTo(cx + 10 * k, 0); g.lineTo(cx + pr * k, cy); g.lineTo(cx - pr * k, cy); g.fill(); }
     g.globalAlpha = 1;
@@ -775,14 +774,17 @@ export function createBaseView(canvas) {
     B.ellipse(cx, cy, Math.round(pr * 0.66), Math.round(ry * 0.66), gc); B.ellipse(cx, cy, Math.round(pr * 0.66) - 2, Math.round(ry * 0.66) - 1, C.sl[2]);
     for (let k = 0; k < 14; k++) { const a = t * 0.5 + (k / 14) * Math.PI * 2; B.rect(Math.round(cx + Math.cos(a) * pr * 0.75), Math.round(cy + Math.sin(a) * ry * 0.75), 2, 1, k % 2 ? gc : C.iv[5]); }
 
-    const mech = clamp((fitH / 64), 0.8, 1.9) * (bay.by?.event ? 0.74 : ['LANDSHIP', 'HOVERCRAFT', 'WARSHIP', 'CARRIER'].includes(bay.by?.kelas?.key) ? 0.75 : bay.by?.kelas?.key === 'AIRCRAFT' ? 0.62 : 1);
+    const mech = (bay.wip ? 1 : 0.76) * clamp((fitH / 64), 0.8, 1.9) * (bay.by?.event ? 0.74 : ['LANDSHIP', 'HOVERCRAFT', 'WARSHIP', 'CARRIER'].includes(bay.by?.kelas?.key) ? 0.75 : bay.by?.kelas?.key === 'AIRCRAFT' ? 0.62 : 1);
+    const au = bay.by && !bay.wip && bay.grade && { H: 0.76 * clamp(fitH / 64, 0.8, 1.9) * (isWide(bay.by) ? 72 : 66), wide: isWide(bay.by), tilt: 0.26, t, still };
+    if (au) { drawAura(g, bay.grade, cx, cy, au); if (bay.grade === 'GOD') drawSpirit(g, bay.by, cx, cy, { scale: mech, t, draw: ghostArt(bay.by) }); }
     if (bay.wip) bay.wip.from = [cx + bay.wip.side * 84, 44];
     if (bay.by && (!bay.wip || bay.by.kelas)) {      // RAKIT before the CLASS spin: an empty pad
       drawMecha2D(g, bay.by, {
-        x: cx, y: cy + 2, scale: mech, t, state: 'idle',
-        grade: bay.grade || 'C', aura: !bay.wip || !!bay.by.reaktor, minimalAura: false, flare: bay.flare, shadow: true, wip: bay.wip,
+        x: cx, y: cy + 2, scale: mech, t, state: bay.wip ? 'idle' : 'garasi',
+        grade: bay.grade || 'C', aura: !!bay.wip && !!bay.by.reaktor, minimalAura: false, flare: bay.flare, shadow: true, wip: bay.wip,
       });
     }
+    if (au) drawAura(g, bay.grade, cx, cy, { ...au, front: true });
     if (bay.wip) drawArms(B, cx, cy, mech);
     for (let k = 0; k < 12; k++) { const f = (t * 0.07 + k * 0.083) % 1; B.rect(Math.round(cx + Math.sin(k * 7.1 + t * 0.4) * pr), Math.round(cy - 8 - f * (cy - 12)), 1, 1, C.oc[4]); } // dust in the light
     if (bay.revealT > 0) for (let k = 0; k < 48; k++) { const a = k * 0.1309, r = 12 + (1 - bay.revealT) * 70; B.rect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r * 0.3), 2, 2, bay.revealCol); }   // ring on the floor, never over the machine
@@ -872,7 +874,7 @@ export function createBaseView(canvas) {
 
   return {
     setPhoto() { // clean screen: straight to the stage of honour, words off
-      photo = true; hovered = null; viewName = 'hangar'; cam.tx = 880; cam.ty = 178; cam.tzoom = clamp(Math.min(W / 560, H / 350) / Math.max(W / 468, H / 270), 0.4, 2.1); wake();
+      photo = true; hovered = null; viewName = 'hangar'; cam.tx = 790; cam.ty = 222; cam.tzoom = clamp(Math.min(W / 640, H / 400) / Math.max(W / 468, H / 270), 0.4, 2.1); wake();
     },
     setView(name, f) {
       photo = false;

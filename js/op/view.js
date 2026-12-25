@@ -1,12 +1,12 @@
 // OPERASI: the picture. Rooms are baked once per front; machines come from the game's own art.
-import { drawMecha2D, artFor } from '../mecha2d.js?v=98';
+import { drawMecha2D, artFor } from '../mecha2d.js?v=99';
 import { drawFoe, foeTop } from '../foe_art.js?v=4';
 import { drawEvent } from '../event_art.js?v=2';
-import { createFx, TONE } from './light.js?v=1';
-import { createAttacks } from './fx.js?v=1';
-import { createTekaView } from './teka-view.js?v=1';
-import { RW, RH, DOOR, LIFT } from './sim.js?v=1';
-import { TIERS, TIER_COL } from './rank.js?v=1';
+import { createFx, TONE } from './light.js?v=3';
+import { createAttacks } from './fx.js?v=3';
+import { createTekaView } from './teka-view.js?v=3';
+import { RW, RH, DOOR, LIFT } from './sim.js?v=3';
+import { TIERS, TIER_COL } from './rank.js?v=3';
 
 const TAU = Math.PI * 2, M = 60, TOP = 96, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // floor plates (3 shades), seam, wall face, wall top, glowing vein, second light

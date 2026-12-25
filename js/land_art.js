@@ -2,7 +2,7 @@
 // deck and the turret ring (tools/build_landship.py). Same method as mecha_art.js: one pose = one image.
 import { LAND } from './land_art_data.js';
 import { landArtOf } from './data.js?v=10';
-import { loadSheets, zoned, recolor, separate, sizeFor, shieldFx, blit, PER_SCALE } from './mecha_art.js?v=13';
+import { loadSheets, zoned, recolor, separate, sizeFor, shieldFx, blit, onShow, scan, PER_SCALE } from './mecha_art.js?v=14';
 
 const [SHEETS, ZONES] = await loadSheets('landship', 'land', LAND.sizes, 1);
 const ZONED = zoned(SHEETS, ZONES);
@@ -99,8 +99,8 @@ export function drawLandArt(ctx, by, { t, state, recoil, swing, guard, guardCol,
   const look = lookOf(by), m = ctx.getTransform(), [s, f] = sizeFor(PER_SCALE * Math.abs(m.a)), walk = state === 'walk';
   const up = Math.min(1, guard), hit = Math.max(0, guard - 1), step = walk ? Math.floor(t * 12) % 3 : -1;
   const p = compose(look, s, {
-    step, bob: walk ? (Math.floor(t * 9) % 4 === 0 ? 1 : 0) : Math.floor(t * 1.5) & 1,
-    push: Math.round(Math.max(0, swing) * 3), kick: Math.round(recoil * 4), glow: Math.floor(t * 2) & 1, show,
+    step, bob: walk ? (Math.floor(t * 9) % 4 === 0 ? 1 : 0) : onShow(state) ? (Math.sin(t * 9) * Math.sin(t * 1.3) > 0.35 ? 1 : 0) : Math.floor(t * 1.5) & 1, // on show: the engine shakes the hull in bursts
+    push: Math.round(Math.max(0, swing) * 3), kick: Math.round(recoil * 4) + (onShow(state) ? scan(t, LAND.sizes[s]) : 0), glow: Math.floor(t * 2) & 1, show,
   });
   ctx.save();
   ctx.setTransform(m.a < 0 ? -1 : 1, 0, 0, 1, Math.round(m.e), Math.round(m.f));

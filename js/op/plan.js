@@ -1,7 +1,7 @@
 // OPERASI: turns a mission, a wave or a raid into rooms and enemies. Reads the campaign list, changes nothing in it.
 import { CH_FOES, MISSIONS } from '../rules.js?v=94';
-import { FOE } from './sim.js?v=1';
-import { rankOf } from './rank.js?v=1';
+import { FOE } from './sim.js?v=3';
+import { rankOf } from './rank.js?v=3';
 // `enemy` in the campaign is the strength of a whole squad; this is how many machines the player is expected to own by then
 const crew = (i) => (i < 2 ? 1 : i < 5 ? 2 : i < 8 ? 3 : i < 11 ? 4 : 5);
 export const foePower = (m) => m.enemy / crew(m.i) * TUNE.foe;

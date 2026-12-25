@@ -16,13 +16,48 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" crossorigin href="https://fonts.googleapis.com/css2?family=Tiny5&display=swap">
-<link rel="stylesheet" href="style.css?v=93">
+<link rel="stylesheet" href="style.css?v=94">
 <link rel="stylesheet" href="flair.css?v=1">
 <link rel="stylesheet" href="landscape.css?v=121">
 <link rel="stylesheet" href="op.css?v=4">
 <link rel="stylesheet" href="clan.css?v=1">
 </head>
 <body>
+<div id="boot" role="status">
+  <style>
+    #boot { position: fixed; inset: 0; z-index: 9999; display: grid; place-content: center; justify-items: center; gap: 10px; padding: 24px; background: radial-gradient(circle at 50% 42%, #14253a, #070a10 68%); color: #e6edf2; font: 18px Tiny5, ui-monospace, Consolas, monospace; letter-spacing: .04em; text-align: center; transition: opacity .3s; }
+    #boot.out { opacity: 0; pointer-events: none; } #boot img { width: 76px; height: 76px; image-rendering: pixelated; } #boot h1 { margin: 0; font: inherit; font-size: 30px; line-height: 1; color: #ffd36b; }
+    #boot .bar { width: min(420px, 74vw); height: 18px; margin-top: 8px; padding: 3px; box-sizing: border-box; background: #05070c; box-shadow: 0 0 0 2px #3a4a5a; } #boot .bar i { display: block; height: 100%; width: 100%; transform: scaleX(0); transform-origin: left; background: linear-gradient(#ffe08a, #ffb02e 55%, #d98514); transition: transform .25s; }
+    #boot .row { display: flex; justify-content: space-between; gap: 16px; width: min(420px, 74vw); font-size: 16px; color: #a3b2bf; } #boot .row b { font-weight: 400; color: #fff; } #boot button { min-height: 46px; padding: 0 26px; font: inherit; color: #2a1604; background: #ffc64c; border: 0; cursor: pointer; } #boot [hidden] { display: none; }
+  </style>
+  <img src="icons/icon-192.png" alt=""><h1>BENGKEL MESIN TEMPUR</h1>
+  <div class="bar"><i></i></div><div class="row"><span>NYALAIN BENGKEL</span><b>0%</b></div>
+  <button hidden onclick="location.reload()">MUAT ULANG</button>
+</div>
+<script>
+// Loading screen: fetches everything the title screen needs at once and shows how far it is. The list is written by tools/build_boot.py.
+{
+  const el = document.getElementById('boot'), txt = el.querySelector('span'), num = el.querySelector('.row b'), bar = el.querySelector('i'), again = el.querySelector('button');
+  const files = /*BOOT*/'js/app.js?v=179=103 js/data.js?v=10=31 js/rules.js?v=94=16 js/combat.js?v=94=4 js/balance.js?v=1=1 js/battle.js?v=91=8 js/pixfont.js=2 js/chest_art.js?v=3=3 js/spells.js?v=2=2 js/event_intro.js?v=2=1 js/wheel.js?v=91=3 js/baseview.js?v=128=23 js/perf.js=1 js/fx.js=1 js/music.js?v=2=1 js/portrait.js?v=99=1 js/walk.js=4 js/rts.js?v=113=40 js/rtsview.js?v=126=25 js/op/play.js?v=3=9 js/op/setup.js?v=3=1 js/op/plan.js?v=3=1 js/relik.js?v=1=1 js/op/rank.js?v=3=1 js/op/icons.js?v=3=9 js/feedart.js=1 js/item_ico.js?v=2=2 js/scene.js?v=3=1 js/title.js?v=1=1 js/clan.js?v=1=2 js/flair.js?v=1=1 js/online.js?v=8=6 js/event_art.js?v=2=7 js/foe_art.js?v=4=11 js/mecha2d.js?v=99=18 js/pad_aura.js?v=1=13 js/base_art_data.js?v=7=1 js/foes.js?v=11=1 js/mecha_art.js?v=14=5 js/arena.js?v=3=15 js/drone_art.js?v=2=1 js/fieldart.js?v=12=4 js/bases.js?v=3=7 js/op/sim.js?v=3=17 js/op/view.js?v=3=13 js/op/auto.js?v=3=2 js/op/parts.js?v=3=11 js/op/teka.js?v=3=3 js/border-list.js?v=1=1 js/border.js?v=1=8 js/acc_art.js?v=7=4 js/land_art.js?v=11=2 js/hover_art.js?v=5=2 js/war_art.js?v=4=2 js/air_art.js?v=3=2 js/car_art.js?v=2=2 js/mecha_art_data.js=21 js/op/light.js?v=3=5 js/op/fx.js?v=3=10 js/op/teka-view.js?v=3=3 js/land_art_data.js=5 js/hover_art_data.js=5 js/war_art_data.js=5 js/air_art_data.js=5 js/car_art_data.js=5 js/op/drone.js?v=3=1 assets/mecha/game/mecha-20.png?v=1=182 assets/mecha/game/zone-20.png?v=1=24 assets/mecha/game/mecha-26.png?v=1=278 assets/mecha/game/zone-26.png?v=1=33 assets/mecha/game/mecha-32.png?v=1=389 assets/mecha/game/zone-32.png?v=1=44 assets/mecha/game/mecha-40.png?v=1=551 assets/mecha/game/zone-40.png?v=1=58 assets/landship/land-20.png?v=1=98 assets/landship/zone-20.png?v=1=7 assets/landship/land-26.png?v=1=156 assets/landship/zone-26.png?v=1=9 assets/landship/land-32.png?v=1=224 assets/landship/zone-32.png?v=1=12 assets/landship/land-40.png?v=1=322 assets/landship/zone-40.png?v=1=16 assets/hovercraft/hover-20.png?v=1=79 assets/hovercraft/zone-20.png?v=1=5 assets/hovercraft/hover-26.png?v=1=120 assets/hovercraft/zone-26.png?v=1=7 assets/hovercraft/hover-32.png?v=1=169 assets/hovercraft/zone-32.png?v=1=9 assets/hovercraft/hover-40.png?v=1=241 assets/hovercraft/zone-40.png?v=1=11 assets/warship/war-20.png?v=1=73 assets/warship/zone-20.png?v=1=5 assets/warship/war-26.png?v=1=112 assets/warship/zone-26.png?v=1=6 assets/warship/war-32.png?v=1=158 assets/warship/zone-32.png?v=1=8 assets/warship/war-40.png?v=1=226 assets/warship/zone-40.png?v=1=11 assets/aircraft/air-20.png?v=1=68 assets/aircraft/zone-20.png?v=1=5 assets/aircraft/air-26.png?v=1=104 assets/aircraft/zone-26.png?v=1=7 assets/aircraft/air-32.png?v=1=143 assets/aircraft/zone-32.png?v=1=9 assets/aircraft/air-40.png?v=1=203 assets/aircraft/zone-40.png?v=1=12 assets/carrier/car-20.png?v=1=82 assets/carrier/zone-20.png?v=1=5 assets/carrier/car-26.png?v=1=125 assets/carrier/zone-26.png?v=1=7 assets/carrier/car-32.png?v=1=174 assets/carrier/zone-32.png?v=1=9 assets/carrier/car-40.png?v=1=249 assets/carrier/zone-40.png?v=1=12 assets/base/deck.png?v=7=39 assets/base/parts.png?v=7=35 assets/base/sky.png?v=7=31 assets/base/bay.png?v=7=5'.split(' ').filter(Boolean).map((s) => { const i = s.lastIndexOf('='); return [s.slice(0, i), +s.slice(i + 1)]; }), all = files.reduce((a, f) => a + f[1], 0) || 1;
+  const pre = document.createElement('link').relList?.supports?.('modulepreload'); let got = 0, left = files.length, last = Date.now(), done = false, bad = false, dead = false;
+  const draw = () => {
+    const p = Math.min(1, got / all) * 0.96; bar.style.transform = `scaleX(${p})`; num.textContent = `${Math.floor(p * 100)}%`; if (bad) return;
+    txt.textContent = !left ? 'NYIAPIN BENGKEL' : `NGAMBIL DATA ${(got / 1024).toFixed(1)} / ${(all / 1024).toFixed(1)} MB`;
+  };
+  const fail = () => { if (done) return; bad = true; txt.textContent = 'INTERNETNYA LEMOT ATAU PUTUS'; again.hidden = false; };
+  for (const [url, kb] of files) {
+    const js = url.startsWith('js/'), one = () => { got += kb; left--; last = Date.now(); if (bad && !dead) { bad = false; again.hidden = true; } draw(); }, no = () => { left--; draw(); };
+    if (!js) { const im = new Image(); im.onload = one; im.onerror = no; im.src = url; (window.bmtPics ||= []).push(im); }
+    else if (pre) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.onload = one; l.onerror = no; l.href = url; document.head.append(l); }
+    else fetch(url).then((r) => r.blob()).then(one, no);
+  }
+  draw();
+  const watch = setInterval(() => { if (Date.now() - last > 20000) fail(); }, 1000);
+  const crash = (e) => { if (e.target?.src?.includes('/js/app.js')) { dead = true; fail(); } }; addEventListener('error', crash, true);
+  // app.js calls this once the title screen stands
+  window.bmtReady = () => { if (done) return; done = true; clearInterval(watch); removeEventListener('error', crash, true); window.bmtPics = null; bar.style.transform = 'none'; num.textContent = '100%'; setTimeout(() => el.classList.add('out'), 120); setTimeout(() => el.remove(), 500); };
+}
+</script>
 <canvas id="scene" aria-hidden="true"></canvas>
 <div id="shade" aria-hidden="true"></div>
 
@@ -267,7 +302,7 @@
   </div>
 </div>
 
-<script type="module" src="js/app.js?v=178"></script>
+<script type="module" src="js/app.js?v=179"></script>
 <script type="module" src="js/pwa.js?v=1"></script>
 </body>
 </html>

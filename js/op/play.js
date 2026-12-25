@@ -1,14 +1,14 @@
 // OPERASI: the screen of one run. Builds the HUD inside `host`, reads keys, mouse and touch, plays the sounds and runs the loop.
 // The rules live in sim.js, the picture in view.js. Everything about rewards stays in app.js.
-import { createRun } from './sim.js?v=1';
-import { createView, warm } from './view.js?v=2';
-import { createAuto } from './auto.js?v=1';
-import { CHIP } from './parts.js?v=1';
-import { TEKA } from './teka.js?v=1';
-import { drawIcon } from './icons.js?v=1';
-import { TIERS, TIER_COL } from './rank.js?v=1';
-import { portrait } from '../portrait.js?v=98';
-import { spellIcon } from '../spells.js?v=1';
+import { createRun } from './sim.js?v=3';
+import { createView, warm } from './view.js?v=3';
+import { createAuto } from './auto.js?v=3';
+import { CHIP } from './parts.js?v=3';
+import { TEKA } from './teka.js?v=3';
+import { drawIcon } from './icons.js?v=3';
+import { TIERS, TIER_COL } from './rank.js?v=3';
+import { portrait } from '../portrait.js?v=99';
+import { spellIcon } from '../spells.js?v=2';
 
 // ---- sound: small synth
 let ac, out, noise, loud = () => true; const near = {};
@@ -131,7 +131,7 @@ export function createPlay(host, team, run, ui) {
   if ($('[data-more]')) listen($('[data-more]'), 'pointerdown', (e) => { e.preventDefault(); hud.classList.toggle('more'); }); // phones keep the three spells behind one button
   root.querySelectorAll('[data-act]').forEach((b) => { const a = b.dataset.act; listen(b, 'pointerdown', (e) => { e.preventDefault(); audio(); b.classList.add('down'); if (a === 'fire') touchFire = true; else once[a] = true; if (a.startsWith('sp')) hud.classList.remove('more'); }); for (const t of ['pointerup', 'pointercancel', 'pointerleave']) listen(b, t, () => { b.classList.remove('down'); if (a === 'fire') touchFire = false; }); });
   const sys = () => { $('[data-sys=auto]').classList.toggle('on', auto); $('[data-sys=speed]').textContent = `${speed}X`; };
-  root.querySelectorAll('[data-sys]').forEach((b) => { b.onclick = () => { const k = b.dataset.sys; if (k === 'quit') return ui.onQuit(); if (k === 'auto') ui.onAuto(auto = !auto); else ui.onSpeed(speed = 3 - speed); shown.tip = null; sys(); b.blur(); }; }); sys();
+  root.querySelectorAll('[data-sys]').forEach((b) => { b.onclick = () => { const k = b.dataset.sys; if (k === 'quit') return ui.onQuit(); if (k === 'auto') { if (ui.onAuto(!auto) !== false) auto = !auto; } else ui.onSpeed(speed = 3 - speed); shown.tip = null; sys(); b.blur(); }; }); sys();
   function input() {
     const k = (...a) => a.some((q) => keys.has(q)) ? 1 : 0; I.x = stick?.dx ?? k('d', 'arrowright') - k('a', 'arrowleft'); I.y = stick?.dy ?? k('s', 'arrowdown') - k('w', 'arrowup'); I.fire = hold || touchFire || !!k('j', 'enter'); I.aim = mouse && mouseT > 0 && !(auto && !hold) ? V.aimAt(...mouse) : null;
     const take = (a) => { const v = !!once[a]; once[a] = false; return v; }; I.dash = take('dash'); I.ult = take('ult'); const which = (p, n) => { let r = null; for (let i = n; i >= 0; i--) if (take(p + i)) r = i; return r; }; I.sk = which('sk', 3); I.sp = which('sp', 2); I.swap = which('tm', 4);

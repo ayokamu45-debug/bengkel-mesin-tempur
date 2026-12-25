@@ -1,6 +1,6 @@
 // OPERASI: AUTO. Plays like an average player: keeps its distance, dodges some bullets, uses skills when they are ready and walks to the next room.
-import { RW, RH } from './sim.js?v=1';
-import { solids } from './teka.js?v=1';
+import { RW, RH } from './sim.js?v=3';
+import { solids } from './teka.js?v=3';
 // next step on the way to (x, y) around pillars, crates and barrels: a small flood over cells of 20 px
 const C = 20, NX = RW / C, NY = RH / C;
 function way(r, P, x, y) {

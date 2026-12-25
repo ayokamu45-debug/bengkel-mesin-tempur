@@ -1,5 +1,5 @@
 // OPERASI: how the puzzle rooms look. floor() = under everybody, items() = things that stand up (sorted with the machines), light() = on top.
-import { G, X, Y, switchesLeft } from './teka.js?v=1';
+import { G, X, Y, switchesLeft } from './teka.js?v=3';
 const TAU = Math.PI * 2, HINT = 35; // seconds before the room starts to help
 export function createTekaView({ pg, F, box, tag }) {
   let T = 0; const near = (q, o) => q.near === o;

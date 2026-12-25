@@ -185,6 +185,33 @@ export function shieldFx(g, x, y, c, h, col, up, hit) {
   g.restore();
 }
 
+// On show (state 'pajang': home and garage, never in a fight) every part moves on its own beat: the body breathes, the head
+// follows a moment later, the arms swing after it, and it shifts its weight. Every pose is painted once and kept, so with
+// five machines at home it is one short loop (few poses); alone in the garage (state 'garasi') it also looks around.
+export function restPose(t, k, full) {
+  const A = k > 0.29 ? 2 : 1, w = t * 1.9, up = (lag, a) => Math.round((0.5 + 0.5 * Math.sin(w - lag)) * a), lean = Math.round(Math.sin(full ? t * 0.7 : w / 2) * A * 0.75), look = full && t % 7.3 > 5.6 ? 1 : 0;
+  return { body: [lean, up(0, A), 0], head: [lean + look, up(0.5, A), 0], weapon: [lean, up(1, A + 1), 0], side: [lean, up(0.8, A + 1), 0] };
+}
+// How far a machine on show has moved from its resting place, in screen pixels: what it wears moves along.
+export function restShift(cls, t, want, full) {
+  const [s, f] = sizeFor(want), k = ART.sizes[s];
+  if (cls === 'MECHA') { const [x, y] = restPose(t, k, full).body; return [x * f, y * f]; }
+  if (cls === 'HOVERCRAFT' || cls === 'AIRCRAFT') return [driftX(t, k) * f, -Math.round((0.5 + 0.5 * Math.sin(t * 2.4)) * 10 * k) * f];
+  return cls === 'WARSHIP' || cls === 'CARRIER' ? [0, Math.round(Math.sin(t * 2) * 3 * k) * f] : [0, 0];
+}
+export const driftX = (t, k) => Math.round(Math.sin(t * 0.8) * 7 * k);       // flyers never hang quite still
+export const scan = (t, k) => Math.round(Math.sin(t * 0.9) * Math.sin(t * 0.37) * 9 * k); // a turret searching left and right
+
+// A pose seen for the first time costs a phone some milliseconds: at most eight new ones a second, until then the last one stays.
+const lastRest = new WeakMap(); let painted = 0;
+function restArt(look, s, r) {
+  const key = `r${r.body},${r.head},${r.weapon},${r.side}`, now = performance.now(), had = lastRest.get(look);
+  if (had?.s === s && now - painted < 125 && !poses.has(`${look.key}/${s}/${key}/`)) return had.p;
+  if (!poses.has(`${look.key}/${s}/${key}/`)) painted = now;
+  const p = compose(look, s, { ...REST, ...r }, key);
+  lastRest.set(look, { s, p }); return p;
+}
+export const onShow = (state) => state === 'pajang' || state === 'garasi';
 const flashCv = typeof document === 'undefined' ? null : document.createElement('canvas');
 // Paint a finished pose at whole-number zoom, whitened while the unit is hit.
 export function blit(ctx, p, f, hitFlash) {
@@ -209,7 +236,8 @@ export function drawMechaArt(ctx, by, { t, state, recoil, swing, guard, guardCol
   const legL = [[1, 0], [0, 0], [2, 0], [0, 2]][step] || [0, 0], legR = [[2, 0], [0, 2], [1, 0], [0, 0]][step] || [0, 0];
   const a = swing * 0.85, near = SWINGS.reduce((b, v, i) => (Math.abs(v - a) < Math.abs(SWINGS[b] - a) ? i : b), 0);
   const kick = Math.round(recoil * 3), push = Math.round(up * 2 - hit * 2), arm = up > 0.7 ? 4 : up > 0.25 ? 3 : walk ? [1, 0, 2, 0][step] : 0;
-  const p = compose(look, s, {
+  const rest = onShow(state) && !up && !recoil && !swing && !show ? restPose(t, ART.sizes[s], state === 'garasi') : null;
+  const p = rest ? restArt(look, s, rest) : compose(look, s, {
     legR: [0, -legR[1], legR[0]], legL: [0, -legL[1], legL[0]], weapon: [-kick, bob, near], body: [0, bob, 0], head: [0, bob, 0], side: [push, bob, arm],
   }, `${step},${bob},${near},${kick},${push},${arm}`, show);
   ctx.save();

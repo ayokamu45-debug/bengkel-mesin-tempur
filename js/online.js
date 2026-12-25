@@ -19,8 +19,8 @@ const CKEY = 'bmt.clan';
 const cc = () => (localStorage.getItem(CKEY) === '1' ? ',clan,juara' : '');
 // ---- photos ----
 // A photo weighs far more than the text around it, so lists come without photos: each one is fetched once, kept on this device
-// and looked at again after a day. FACES holds id -> { a: photo or null, t: when }.
-const FKEY = 'bmt.faces', FACE_MS = 864e5, FACE_MAX = 120;
+// and looked at again after three days. FACES holds id -> { a: photo or null, t: when }.
+const FKEY = 'bmt.faces', FACE_MS = 3 * 864e5, FACE_MAX = 120;
 let faces = {};
 try { faces = JSON.parse(localStorage.getItem(FKEY)) || {}; } catch { faces = {}; }
 const keepFaces = () => {
@@ -52,6 +52,7 @@ const GKEY = 'bmt.google';
 export const googleReady = () => localStorage.getItem(GKEY) === '1';
 export async function googleCheck() {
   if (!onlineReady()) return false;
+  if (googleReady()) return true;
   try {
     const r = await fetch(`${ONLINE.url}/auth/v1/settings`, { headers: { apikey: ONLINE.key }, signal: AbortSignal.timeout?.(6000) });
     if (r.ok) localStorage.setItem(GKEY, (await r.json())?.external?.google ? '1' : '0');
@@ -92,6 +93,11 @@ export async function cloudGet() { const rows = await req(`/rest/v1/saves?user_i
 export async function cloudAt() { const rows = await req(`/rest/v1/saves?user_id=eq.${uid()}&select=at:data->at`); return Number(rows[0]?.at) || 0; }
 export async function cloudPut(data, last = false) {
   await req('/rest/v1/saves?on_conflict=user_id', { method: 'POST', body: { user_id: uid(), data }, headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, keepalive: last });
+}
+// Writes only over the save this page knows (`seen` is its time): false when another device wrote meanwhile. One call instead of looking first.
+export async function cloudSwap(data, seen, last = false) {
+  const rows = await req(`/rest/v1/saves?user_id=eq.${uid()}&data->>at=eq.${seen}&select=at:data->at`, { method: 'PATCH', body: { data }, headers: { Prefer: 'return=representation' }, keepalive: last });
+  return rows.length > 0;
 }
 // ---- the weekly champion's video: weeks won but not answered yet, and the answer ----
 export async function videoWeeks() {
@@ -188,16 +194,27 @@ export async function claimRewards() {
   return req('/rest/v1/rpc/claim_rewards', { method: 'POST', body: {} });
 }
 // REDEEM CODE (v2.8, supabase/redeem.sql): the reward JSON, or throws with the server's message
+// The key stays the same until an answer came: a code whose answer got lost can be sent again and gives its reward after all.
+const RKEY = 'bmt.redeem';
 export async function redeemCode(code) {
-  return req('/rest/v1/rpc/redeem_code', { method: 'POST', body: { p_code: code } });
+  let k = null; try { k = JSON.parse(localStorage.getItem(RKEY)); } catch { /* made below */ }
+  if (k?.code !== code) { k = { code, key: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}` }; localStorage.setItem(RKEY, JSON.stringify(k)); }
+  try {
+    const r = await req('/rest/v1/rpc/redeem_code', { method: 'POST', body: { p_code: code, p_key: k.key } })
+      .catch((e) => { if (e.code !== 'PGRST202') throw e; return req('/rest/v1/rpc/redeem_code', { method: 'POST', body: { p_code: code } }); }); // jualan.sql not run yet: the older function
+    localStorage.removeItem(RKEY); return r;
+  } catch (e) { if (e.code === 'P0001') localStorage.removeItem(RKEY); throw e; }
 }
+// what codes opened for this account: { auto_until }
+export const redeemPerks = () => req('/rest/v1/rpc/redeem_perks', { method: 'POST', body: {} });
 // ---- WORLD BOSS (v2.0, supabase/worldboss.sql): one shared HP pool per week ----
 // { week, max, dmg, mine, top: [{ user_id, name, avatar, dmg }] }
+const bossSaw = async (s) => { await withFaces(s.top); return s; };
 export async function bossState() {
-  return req('/rest/v1/rpc/boss_state', { method: 'POST', body: {}, auth: !!sess?.access_token });
+  return bossSaw(await req('/rest/v1/rpc/boss_state', { method: 'POST', body: {}, auth: !!sess?.access_token }));
 }
 export async function bossHit(dmg, power) {
-  return req('/rest/v1/rpc/boss_hit', { method: 'POST', body: { p_dmg: Math.round(dmg), p_power: Math.max(1, Math.round(power)) } });
+  return bossSaw(await req('/rest/v1/rpc/boss_hit', { method: 'POST', body: { p_dmg: Math.round(dmg), p_power: Math.max(1, Math.round(power)) } }));
 }
 // TOP 10 bonus of finished weeks not claimed yet: [{ week, rank }]
 export async function bossClaim() {

@@ -1,23 +1,26 @@
 // SPELL (v14): powers the player fires by hand during a battle. Won from their own chest in TOKO; a spare copy goes
 // into the level. This file holds the list and the draw; js/rts.js decides what they do on the field.
 // aim: the player picks a spot (true) or it works on the whole army (false). cd in battle seconds, r = half width.
+// damage = ATK of the squad (average of its machines, so tier, level and parts all count) x HIT x the spell's own level
+export const HIT = { bom: 4, lubang: 20, satelit: 14, meteor: 11, beku: 2 };
+const pc = (x) => `${Math.round(x * 100)}% ATK`;
 const S = (key, name, tier, cd, aim, r, col, text, art) => ({ key, name, tier, cd, aim, r, col, text, art });
 export const SPELLS = Object.fromEntries([
-  S('bom', 'BOM UDARA', 'BIASA', 16, true, 170, '#ffb14a', (k) => `5 bom jatuh berjejer, tiap bom ${Math.round(500 * k)}% serangan`,
+  S('bom', 'BOM UDARA', 'BIASA', 16, true, 170, '#ffb14a', (k) => `5 bom jatuh berjejer, tiap bom ${pc(HIT.bom * k)}`,
     ['....####....', '...######...', '..########..', '..########..', '..########..', '..########..', '...######...', '....####....', '.....##.....', '...######...', '..##.##.##..', '..#..##..#..']),
   S('repair', 'PERBAIKAN KILAT', 'BIASA', 24, false, 0, '#5bff9b', (k) => `Semua mesin pulih ${Math.round(28 * k)}% HP`,
     ['....####....', '....####....', '....####....', '....####....', '############', '############', '############', '############', '....####....', '....####....', '....####....', '....####....']),
   S('tameng', 'TAMENG PLASMA', 'LANGKA', 26, false, 0, '#45e3ff', (k) => `Semua mesin dapet perisai ${Math.round(32 * k)}% HP`,
     ['.....##.....', '..########..', '.##########.', '.##......##.', '.##.####.##.', '.##.####.##.', '.##.####.##.', '..##.##.##..', '..##.##.##..', '...##..##...', '....####....', '.....##.....']),
-  S('beku', 'BEKU TOTAL', 'LANGKA', 24, true, 240, '#9fefff', (k) => `Musuh di area beku ${(2.6 * k).toFixed(1)} detik, habis itu jalannya lambat`,
+  S('beku', 'BEKU TOTAL', 'LANGKA', 24, true, 240, '#9fefff', (k) => `Musuh di area beku ${(2.6 * k).toFixed(1)} detik terus jalannya lambat, kena ${pc(HIT.beku * k)}`,
     ['.....##.....', '.#...##...#.', '..#.####.#..', '...#.##.#...', '....####....', '############', '############', '....####....', '...#.##.#...', '..#.####.#..', '.#...##...#.', '.....##.....']),
-  S('lubang', 'LUBANG HITAM', 'EPIK', 32, true, 250, '#c27dff', (k) => `Musuh kesedot ke tengah terus meledak, total ${Math.round(1500 * k)}% serangan`,
+  S('lubang', 'LUBANG HITAM', 'EPIK', 32, true, 250, '#c27dff', (k) => `Musuh kesedot ke tengah terus meledak, total ${pc(HIT.lubang * k)}`,
     ['...######...', '..#......#..', '.#..####..#.', '#..######..#', '#.###..###.#', '#.##....##.#', '#.##....##.#', '#.###..###.#', '#..######..#', '.#..####..#.', '..#......#..', '...######...']),
   S('amuk', 'AMUK MASSAL', 'EPIK', 30, false, 0, '#ff5a3a', (k) => `Damage semua mesin +28% selama ${(8 * k).toFixed(0)} detik, ULTI keisi 35`,
     ['.....#......', '....##......', '....###..#..', '...####.##..', '..#####.###.', '.##########.', '.###.######.', '###..###.###', '###...##.###', '.##......##.', '.###....###.', '...######...']),
-  S('satelit', 'MERIAM SATELIT', 'LEGENDA', 40, true, 260, '#ff7b29', (k) => `Sinar raksasa nyapu area, ${Math.round(900 * k)}% serangan tiap detik`,
+  S('satelit', 'MERIAM SATELIT', 'LEGENDA', 40, true, 260, '#ff7b29', (k) => `Sinar raksasa nyapu area, ${pc(HIT.satelit * k)} tiap detik`,
     ['##...##...##', '###.####.###', '############', '###.####.###', '##...##...##', '.....##.....', '....####....', '....####....', '....####....', '...######...', '.##########.', '############']),
-  S('meteor', 'HUJAN METEOR', 'MITOS', 50, true, 300, '#ff4d2a', (k) => `9 meteor raksasa, tiap meteor ${Math.round(850 * k)}% serangan`,
+  S('meteor', 'HUJAN METEOR', 'MITOS', 50, true, 300, '#ff4d2a', (k) => `9 meteor raksasa, tiap meteor ${pc(HIT.meteor * k)}`,
     ['##..........', '.##.#.......', '..##.##.....', '.#.######...', '..########..', '...########.', '..####..####', '...##....###', '...##....###', '...####.###.', '....######..', '.....####...']),
 ].map((s) => [s.key, s]));
 

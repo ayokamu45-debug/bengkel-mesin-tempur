@@ -12,11 +12,11 @@ import {
   CARDS, takeCard, callOrbit, orbitCost,
   setStance, castSpell, spellSpot, takeOver, cycleControlled, exitTakeOver, getControlled,
   setManualInput, triggerManualDash, triggerManualAction, triggerManualUlt, setAutoLock,
-} from './rts.js?v=112';
-import { SPELLS, spellIcon } from './spells.js?v=1';
-import { drawMecha2D, artFor, GRADE_COL } from './mecha2d.js?v=98';
-import { guardOf } from './mecha_art.js?v=13';
-import { portrait } from './portrait.js?v=98';
+} from './rts.js?v=113';
+import { SPELLS, spellIcon } from './spells.js?v=2';
+import { drawMecha2D, artFor, GRADE_COL } from './mecha2d.js?v=99';
+import { guardOf } from './mecha_art.js?v=14';
+import { portrait } from './portrait.js?v=99';
 import { lookOf } from './walk.js';
 import { drawText, measure } from './pixfont.js';
 import { frameDrawn } from './perf.js';
@@ -265,15 +265,14 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
 
   // ---- SPELL: tap the button, then tap the spot. A second tap on the button picks the busiest spot by itself.
   const spBtns = [...root.querySelectorAll('[data-sp]')];
-  let armed = null, aimAt = null; // which spell waits for a spot, and where the finger is
+  let armed = null, aimAt = null, looked = false; // which spell waits for a spot, and where the finger is
   const fireSpell = (i, x) => { armed = aimAt = null; if (castSpell(r, i, x)) sfx.skill?.(); else sfx.click?.(); };
   function tapSpell(i) {
     const q = r.spells[i];
     if (!q || r.over) return;
     if (q.cd > 0) { sfx.click?.(); return; }
     if (armed === i || !SPELLS[q.key].aim) return fireSpell(i, null);
-    armed = i; aimAt = null; sfx.click?.();
-    if (!r.ctrlId && r.foes.some((f) => f.alive)) targetCamX = clamp(spellSpot(r, SPELLS[q.key].r) - worldViewW() * 0.55, 0, maxCamX()); // look at the enemy first
+    armed = i; aimAt = null; looked = false; sfx.click?.(); // the camera stays where the player has it
   }
   spBtns.forEach((b, i) => { b.addEventListener('click', () => tapSpell(i)); });
   const orbBtn = $('[data-orbit]');
@@ -310,7 +309,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
     $('[data-zoom]').textContent = targetZoom < 0.88 ? 'SUPER' : targetZoom > 1.14 ? 'DEKAT' : 'LUAS';
   }, { passive: false });
 
-  $('[data-auto]').addEventListener('click', () => { r.auto = !r.auto; onAuto?.(r.auto); sfx.click?.(); });
+  $('[data-auto]').addEventListener('click', () => { sfx.click?.(); if (onAuto?.(!r.auto) !== false) r.auto = !r.auto; });
   $('[data-spd]').addEventListener('click', () => {
     spd = spd >= 2 ? 1 : 2;
     $('[data-spd]').textContent = `${spd}x`;
@@ -460,7 +459,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   cv.addEventListener('pointerdown', (e) => {
     if (r.over) return;
-    if (armed != null) { aimAt = spellX(e); spellPid = e.pointerId; cv.setPointerCapture?.(e.pointerId); return; }
+    if (armed != null) { spellPid = e.pointerId; drag = { id: e.pointerId, x0: e.clientX, lx: e.clientX, y0: e.clientY, moved: 0 }; cv.setPointerCapture?.(e.pointerId); return; } // tap = fire there, drag = move the camera
     const ctrl = getControlled(r);
     if (ctrl) {
       updateAimFromClient(e.clientX, e.clientY);
@@ -478,8 +477,8 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
     cv.setPointerCapture?.(e.pointerId);
   });
   cv.addEventListener('pointermove', (e) => {
-    if (armed != null) { aimAt = spellX(e); return; }
-    if (r.ctrlId) {
+    if (armed != null && spellPid !== e.pointerId) { if (e.pointerType === 'mouse') aimAt = spellX(e); return; }
+    if (r.ctrlId && armed == null) {
       updateAimFromClient(e.clientX, e.clientY);
       return;
     }
@@ -487,10 +486,11 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
     const dx = e.clientX - drag.lx;
     drag.lx = e.clientX;
     drag.moved += Math.abs(dx) + Math.abs(e.clientY - drag.y0) * 0.2;
+    if (armed != null) looked = true;
     targetCamX = clamp(targetCamX - dx * (worldViewW() / W), 0, maxCamX());
   });
   const endPointer = (e) => {
-    if (spellPid === e.pointerId) { spellPid = null; if (armed != null && e.type === 'pointerup') fireSpell(armed, spellX(e)); return; }
+    if (spellPid === e.pointerId) { const tap = drag && drag.moved < 12; spellPid = drag = null; if (tap && armed != null && e.type === 'pointerup') fireSpell(armed, spellX(e)); return; }
     if (e.button === 2 && r.ctrlId) { setManualInput(r, { block: false }); return; }
     if (aimPointerDown) {
       aimPointerDown = false;
@@ -1362,7 +1362,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
     }
 
     const ctrl = getControlled(r);
-    if (ctrl) {
+    if (ctrl && !(armed != null && looked)) { // dragged away to find a spot for a spell: the camera waits there
       // Look ahead slightly in facing direction during Take Over so incoming enemies are clearly visible!
       const lookAhead = ctrl.dir * 130;
       targetCamX = clamp(ctrl.x + lookAhead - worldViewW() * 0.48, 0, maxCamX());
@@ -1409,7 +1409,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
       pg.save(); pg.fillStyle = s.col; pg.strokeStyle = s.col; pg.globalAlpha = 0.2; pg.beginPath(); pg.ellipse(x, gy, half, 46 * depthScale(), 0, 0, Math.PI * 2); pg.fill();
       pg.globalAlpha = 1; pg.lineWidth = 2; pg.setLineDash([10, 6]); pg.lineDashOffset = -performance.now() / 40; pg.stroke(); pg.setLineDash([]);
       pg.fillRect(Math.round(x) - 1, Math.round(gy) - 9, 2, 18); pg.fillRect(Math.round(x) - 9, Math.round(gy) - 1, 18, 2);
-      const tip = aimAt == null ? 'TAP TEMPATNYA' : 'LEPAS BUAT TEMBAK'; drawText(pg, tip, Math.round(x - measure(tip) / 2), Math.round(gy - 96), 1, '#ffffff'); pg.restore();
+      const tip = 'TAP TEMPATNYA · GESER BUAT LIHAT'; const tw = measure(tip) * 2, tx = Math.round((VW - tw) / 2), ty = Math.round(gy - 112); pg.fillStyle = 'rgba(5,7,12,0.82)'; pg.fillRect(tx - 10, ty - 7, tw + 20, 28); drawText(pg, tip, tx, ty, 2, '#ffffff'); pg.restore();
     }
     drawBiomeWeather();
 

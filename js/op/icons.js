@@ -1,4 +1,4 @@
-import { ALTS } from './parts.js?v=1';
+import { ALTS } from './parts.js?v=3';
 // OPERASI: skill pictures, drawn on 48 x 48 pixels. Every picture shows what the skill does, not just the part.
 // Keys: arm-*, left-*, turret-*, modul-*, ult-<class>, chip-*, dash. SHAPE = weapons from the side, rows of [x, y, w, h, ink].
 const SHAPE = {

@@ -1,9 +1,9 @@
 // OPERASI: the rules, no drawing (runs in node too). One machine of the squad is in the field, the others wait and can be swapped in at any time.
 // Rooms are seen from above at a tilt. Attacks and skills come only from the machine's own gacha parts (parts.js), spells from the player's deck.
 // Positions are floor positions in px; everything that happens for the eye or ear goes into S.ev.
-import { ARM, LEFT, TURRET, MODUL, CHIP, ROLE, partOf } from './parts.js?v=1';
-import { makeTeka, stepTeka, solids } from './teka.js?v=1';
-import { rankOf, rankPower } from './rank.js?v=1';
+import { ARM, LEFT, TURRET, MODUL, CHIP, ROLE, partOf } from './parts.js?v=3';
+import { makeTeka, stepTeka, solids } from './teka.js?v=3';
+import { rankOf, rankPower, TIERS } from './rank.js?v=3';
 export const RW = 880, RH = 500, DOOR = 52, LIFT = 24; // room size, half a door, height bullets fly above the floor
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const turn = (a, b, k) => a + clamp(Math.atan2(Math.sin(b - a), Math.cos(b - a)), -k, k);
@@ -107,7 +107,7 @@ export function createRun(team, o, rnd = Math.random) {
 
   // ---- enemies arrive. k: their tier and level decide hp and damage, nothing else does
   function addFoe(r, k, x, y, t, p = o.power) {
-    const T = FOE[k], base = rankOf(p * (T.up ? 1.12 : 1), T.up && rnd() < 0.5 ? 1 : 0), rank = { g: base.g, lv: Math.max(1, base.lv + (T.boss ? 0 : Math.round(rr(-2, 2)))) }, pw = rankPower(rank) / 100, hp = T.hp * pw * TOUGH.hp;
+    const T = FOE[k], up = T.up && rnd() < 0.5 ? 1 : 0, own = p * (T.up ? 1.12 : 1) * (up ? 1.12 : 1), base = rankOf(own), dl = T.boss ? 0 : Math.round(rr(-2, 2)), rank = { g: Math.min(TIERS.length - 1, base.g + up), lv: Math.max(1, base.lv + dl) }, pw = own * rankPower({ g: base.g, lv: rank.lv }) / rankPower(base) / 100, hp = T.hp * pw * TOUGH.hp;
     const f = { ...T, dmg: T.dmg * TOUGH.dmg * (0.92 + 0.08 * S.team.length), k, x, y, rank, pw, hp, max: hp, spawn: t, st: 'walk', t: rnd() * 5, cd: rr(0.8, 2), dir: x > P.x ? -1 : 1, flash: 0, recoil: 0, swing: 0, kx: 0, ky: 0, side: rnd() < 0.5 ? -1 : 1, act: null, stun: 0, slow: 0, hot: 0, bleed: 0, dot: 0, mark: 0, call: 6 };
     r.foes.push(f); return f;
   }

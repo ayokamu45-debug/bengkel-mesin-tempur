@@ -2,7 +2,7 @@
 // the turret ring (tools/build_warship.py). Same method as land_art.js, but the ship rocks on its own strip of water.
 import { WAR } from './war_art_data.js';
 import { warArtOf } from './data.js?v=10';
-import { loadSheets, zoned, recolor, separate, sizeFor, shieldFx, blit, PER_SCALE } from './mecha_art.js?v=13';
+import { loadSheets, zoned, recolor, separate, sizeFor, shieldFx, blit, onShow, scan, PER_SCALE } from './mecha_art.js?v=14';
 
 const [SHEETS, ZONES] = await loadSheets('warship', 'war', WAR.sizes, 1);
 const ZONED = zoned(SHEETS, ZONES);
@@ -101,7 +101,7 @@ export function warFit(by, w, h) {
 export function drawWarArt(ctx, by, { t, state, recoil, swing, guard, guardCol, hitFlash, show }) {
   const look = lookOf(by), m = ctx.getTransform(), [s, f] = sizeFor(PER_SCALE * Math.abs(m.a)), k = WAR.sizes[s], walk = state === 'walk';
   const up = Math.min(1, guard), hit = Math.max(0, guard - 1);
-  const p = compose(look, s, { push: Math.round(Math.max(0, swing) * 3), kick: Math.round(recoil * 4), glow: Math.floor(t * 2) & 1, show });
+  const p = compose(look, s, { push: Math.round(Math.max(0, swing) * 3), kick: Math.round(recoil * 4) + (onShow(state) ? scan(t, k) : 0), glow: Math.floor(t * 2) & 1, show });
   ctx.save();
   ctx.setTransform(m.a < 0 ? -1 : 1, 0, 0, 1, Math.round(m.e), Math.round(m.f));
   ctx.imageSmoothingEnabled = false;

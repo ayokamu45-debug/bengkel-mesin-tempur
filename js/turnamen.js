@@ -2,14 +2,14 @@
 // a frame over the game; `host` (js/app.js, openArena) is its only way to the save and to the server.
 // The server decides every result: it plays the fight again from my choices (supabase/functions/turnamen).
 import { RANKS, summarize } from './data.js?v=10';
-import { GRADE_COL } from './mecha2d.js?v=98';
+import { GRADE_COL } from './mecha2d.js?v=99';
 import { ROLES, synergyOf } from './rules.js?v=94';
-import { portrait } from './portrait.js?v=98';
+import { portrait } from './portrait.js?v=99';
 import { createMusic } from './music.js?v=2';
 import { combatStats } from './combat.js?v=94';
 import { newDuel, synText, gradeBonus } from './tn-duel.js?v=2';
-import { createLineup, PLACE } from './tn-lineup.js?v=2';
-import { createDuelView, icon } from './tn-duelview.js?v=3';
+import { createLineup, PLACE } from './tn-lineup.js?v=3';
+import { createDuelView, icon } from './tn-duelview.js?v=4';
 import { BORDERS } from './border-list.js?v=1';
 import { borderEl } from './border.js?v=1';
 import { badgeEl, borderNow, faceOf } from './flair.js?v=1';

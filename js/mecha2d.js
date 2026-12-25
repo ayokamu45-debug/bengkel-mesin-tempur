@@ -8,14 +8,14 @@
 //   Twin-Block Hydraulic Left Arm, and Massive Quad-Barrel Glowing Rotary Cannon (+ modular weapons!)
 // - Dynamic paint/reactor/trim re-paletting + offscreen sprite caching for crisp 60fps performance
 
-import { artReady, drawMechaArt, mechaTop, mechaFit } from './mecha_art.js?v=13';
+import { artReady, drawMechaArt, mechaTop, mechaFit, restShift, onShow, PER_SCALE } from './mecha_art.js?v=14';
 import { EVENT_ART } from './event_art.js?v=2';
 import { drawAcc, visibleAcc } from './acc_art.js?v=7';
-import { landReady, drawLandArt, landTop, landFit } from './land_art.js?v=10';
-import { hoverReady, drawHoverArt, hoverTop, hoverFit } from './hover_art.js?v=4';
-import { warReady, drawWarArt, warTop, warFit } from './war_art.js?v=3';
-import { airReady, drawAirArt, airTop, airFit } from './air_art.js?v=2';
-import { carReady, drawCarArt, carTop, carFit } from './car_art.js?v=1';
+import { landReady, drawLandArt, landTop, landFit } from './land_art.js?v=11';
+import { hoverReady, drawHoverArt, hoverTop, hoverFit } from './hover_art.js?v=5';
+import { warReady, drawWarArt, warTop, warFit } from './war_art.js?v=4';
+import { airReady, drawAirArt, airTop, airFit } from './air_art.js?v=3';
+import { carReady, drawCarArt, carTop, carFit } from './car_art.js?v=2';
 
 // Classes drawn from the new sprites: { draw, top (height in px), fit (portrait) }; undefined = older pixel matrices.
 const ART_OF = { ...(artReady && { MECHA: { draw: drawMechaArt, top: mechaTop, fit: mechaFit } }), ...(landReady && { LANDSHIP: { draw: drawLandArt, top: landTop, fit: landFit } }), ...(hoverReady && { HOVERCRAFT: { draw: drawHoverArt, top: hoverTop, fit: hoverFit } }), ...(warReady && { WARSHIP: { draw: drawWarArt, top: warTop, fit: warFit } }), ...(airReady && { AIRCRAFT: { draw: drawAirArt, top: airTop, fit: airFit } }), ...(carReady && { CARRIER: { draw: drawCarArt, top: carTop, fit: carFit } }) };
@@ -1085,9 +1085,9 @@ function spotsOf(by, p, scale) {
   if (spots.size > 200) spots.clear();
   spots.set(key, S); return S;
 }
-function accLayer(ctx, by, p, scale, t, layer) {
-  const m = ctx.getTransform(), S = spotsOf(by, p, Math.abs(m.a));
-  ctx.save(); ctx.setTransform(m.a < 0 ? -1 : 1, 0, 0, 1, Math.round(m.e), Math.round(m.f)); ctx.imageSmoothingEnabled = false; ctx.shadowBlur = 0;
+function accLayer(ctx, by, p, scale, t, layer, state) {
+  const m = ctx.getTransform(), S = spotsOf(by, p, Math.abs(m.a)), [sx, sy] = onShow(state) && artFor(by) ? restShift(by.kelas?.key, t, PER_SCALE * Math.abs(m.a), state === 'garasi') : [0, 0];
+  ctx.save(); ctx.setTransform(m.a < 0 ? -1 : 1, 0, 0, 1, Math.round(m.e) + sx, Math.round(m.f) + sy); ctx.imageSmoothingEnabled = false; ctx.shadowBlur = 0;
   drawAcc(ctx, by, S, layer, t);
   ctx.restore();
 }
@@ -1128,9 +1128,9 @@ export function drawMecha2D(ctx, by, {
   if (wip) drawWip(ctx, by, p, Math.round(x), Math.round(y), scale, t, wip);
   else {
     const wear = !foe && visibleAcc(by);
-    if (wear) accLayer(ctx, by, p, scale, t, 'back');
+    if (wear) accLayer(ctx, by, p, scale, t, 'back', state);
     drawBody(ctx, by, p, { t, state, recoil, swing, guard, guardCol, hitFlash });
-    if (wear) accLayer(ctx, by, p, scale, t, 'front');
+    if (wear) accLayer(ctx, by, p, scale, t, 'front', state);
   }
   if (art && by.atas) stampGrid(ctx, MAT_ACC_BEACON, -4, -art.top(by, scale) / scale - 4, p.map);
 
