@@ -4506,16 +4506,18 @@ async function topupSheet(mau = null) {
   const bayar = async (b) => {
     const teks = `${r.kode} ${b.jenis}`, rp = rpOf;
     box.innerHTML = '<p class="note">NYIAPIN PEMBAYARAN...</p>';
-    const nom = Number(await arenaRpc('topup_pesan', { p_jenis: b.jenis, p_harga: b.rp }).catch(() => 0)) || b.rp; // an amount of one's own; without it the code alone has to do
+    const nom = Number(await arenaRpc('topup_pesan', { p_jenis: b.jenis, p_harga: b.rp }).catch(() => 0)) || b.rp, unik = nom !== b.rp; // an amount of one's own; without it the code alone has to do
+    // Saweria cannot be filled in from a link and the phone keeps one copied text: the amount alone is enough for the server, the message is the spare
     if (!box.isConnected) return;
-    box.innerHTML = `<div class="tu-bayar"><button class="tu-kode" data-salin><small>PESAN</small><b>${teks}</b><em>SALIN</em></button><button class="tu-kode tu-nom" data-salin-rp><small>NOMINAL</small><b>${rp(nom)}</b><em>SALIN</em></button>
-      <ol><li>Pencet BAYAR, pesannya kesalin sendiri.</li><li>Di Saweria, tempel di kolom <b>PESAN</b> dan isi nominal <b>PERSIS ${rp(nom)}</b>.</li><li>Abis bayar, balik ke sini. Isinya masuk sendiri.</li></ol>
+    box.innerHTML = `<div class="tu-bayar"><button class="tu-kode tu-nom" data-salin-rp><small>NOMINAL</small><b>${rp(nom)}</b><em>SALIN</em></button><button class="tu-kode" data-salin><small>PESAN</small><b>${teks}</b><em>SALIN</em></button>
+      ${unik ? `<ol><li>Pencet BAYAR. <b>Nominalnya kesalin sendiri.</b></li><li>Di Saweria, <b>tahan kolom NOMINAL</b> terus pilih TEMPEL.</li><li>Di kolom <b>PESAN</b>, ketik <b>${teks}</b>. Nama dan email isi sendiri.</li><li>Abis bayar, balik ke sini. Isinya masuk sendiri.</li></ol>`
+        : `<ol><li>Pencet BAYAR. <b>Pesannya kesalin sendiri.</b></li><li>Di Saweria, isi nominal <b>${rp(nom)}</b>.</li><li><b>Tahan kolom PESAN</b> terus pilih TEMPEL.</li><li>Abis bayar, balik ke sini. Isinya masuk sendiri.</li></ol>`}
       <div class="actions"><a class="btn" href="${SAWERIA}" target="_blank" rel="noopener" data-bayar>BAYAR DI SAWERIA</a><button class="btn btn-ghost" data-cek>CEK</button><button class="btn btn-ghost" data-balik>GANTI</button></div>
-      <p class="note" data-msg>Pesan dan angka belakang nominalnya itu tanda pembayaran ini punya lu. Jangan diubah atau dibuletin.</p></div>`;
-    const salin = async (x = teks) => { try { await navigator.clipboard.writeText(x); toast(`${x} KESALIN`); } catch { toast(`NGGAK BISA NYALIN · CATAT: ${x}`); } };
-    box.querySelector('[data-salin]').onclick = () => { sfx.click(); salin(); };
-    box.querySelector('[data-salin-rp]').onclick = () => { sfx.click(); salin(String(nom)); };
-    box.querySelector('[data-bayar]').onclick = () => { sfx.click(); salin(); localStorage.setItem(TOPUP_AT, Date.now()); };
+      <p class="note" data-msg>${unik ? 'Nominalnya jangan dibuletin: angka belakangnya itu tanda pembayaran ini punya lu.' : 'Pesannya jangan diubah: itu tanda pembayaran ini punya lu.'}</p></div>`;
+    const salin = async (x, ke) => { try { await navigator.clipboard.writeText(x); toast(`${x} KESALIN · TEMPEL DI KOLOM ${ke}`); } catch { toast(`NGGAK BISA NYALIN · CATAT: ${x}`); } };
+    box.querySelector('[data-salin]').onclick = () => { sfx.click(); salin(teks, 'PESAN'); };
+    box.querySelector('[data-salin-rp]').onclick = () => { sfx.click(); salin(String(nom), 'NOMINAL'); };
+    box.querySelector('[data-bayar]').onclick = () => { sfx.click(); if (unik) salin(String(nom), 'NOMINAL'); else salin(teks, 'PESAN'); localStorage.setItem(TOPUP_AT, Date.now()); };
     box.querySelector('[data-cek]').onclick = () => { sfx.click(); cek(); };
     box.querySelector('[data-balik]').onclick = () => { sfx.click(); daftar(); };
   };
