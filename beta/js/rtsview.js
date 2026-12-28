@@ -1117,7 +1117,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
           pg.save(); pg.globalAlpha = Math.min(1, k * 1.6);
           ball(0.86, '#1a0f14'); ball(0.78, k < 0.35 ? '#4a3a3a' : f.col || '#e64224'); if (k > 0.25) ball(0.56, '#ffb03a'); if (k > 0.45) ball(0.32, '#fff6cc');
           for (let j = 0; j < 10; j++) { const a = j * 0.63 + f.x, q = rad * (1.35 - k * 0.7); pg.fillStyle = j & 1 ? '#ffd34a' : f.col || '#ff7a2a'; pg.fillRect(Math.round(x + Math.cos(a) * q), Math.round(y + Math.sin(a) * q * 0.8), 4, 4); }
-          pg.restore(); continue;
+          pg.restore(); pg.restore(); continue;
         }
         const puffs = [[0, 0, 1], [-0.55, -0.32, 0.68], [0.55, -0.25, 0.65], [-0.38, 0.42, 0.58], [0.42, 0.38, 0.62]];
         // 1. Dark ink & smoke outer puffs

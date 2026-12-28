@@ -35,7 +35,7 @@ import { portrait } from './portrait.js?v=101';
 import { layers } from './walk.js';
 import { createRTS, canLead, LEADER_MIN_GRADE } from './rts.js?v=115';
 import { createAdu } from './adu.js?v=3';
-import { createRTSView } from './rtsview.js?v=128';
+import { createRTSView } from './rtsview.js?v=129';
 import { createPlay } from './op/play.js?v=5';
 import { machineOf, boons, spellsOf, skillsOf } from './op/setup.js?v=5';
 import { floorOf, floorRun, foeRank, foePower, startsOf, EXPO } from './op/plan.js?v=5';
