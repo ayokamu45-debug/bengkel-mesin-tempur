@@ -2,7 +2,7 @@
 // The three queues of both clans fight one against one; a duel is one number: +n the left machine wins with n HP left, -n the right one.
 // Shown one duel at a time on the big stage of panggung.js, with the aura of the owner's garage: this is where people show off their machine.
 import { CLANS, art } from './clan.js?v=1';
-import { createPanggung, actor, kindOf, colOf } from './panggung.js?v=2';
+import { createPanggung, actor, kindOf, colOf } from './panggung.js?v=3';
 
 export const LANES = ['BERAT', 'SEDANG', 'RINGAN'], ROUND = ['SEMIFINAL 1', 'SEMIFINAL 2', 'REBUTAN JUARA 3', 'FINAL'];
 const ORDER = [2, 1, 0], HOLES = [[-52, -60], [44, -78], [0, -120]]; // the strongest lane closes the match

@@ -1,13 +1,13 @@
 // The big stage of the clan war, used by SERBU MARKAS (adu.js) and PERANG BESAR (perang.js): machines half a screen tall with the
 // aura of their garage, a front line where two auras press against each other, and clan bases that keep holes in the shape of an aura.
 // Only pictures and a clock here, no rules. An aura is always asked for in ONE size (AH) and scaled: pad_aura.js keeps nine sets.
-import { drawMecha2D, GRADE_COL } from './mecha2d.js?v=100';
+import { drawMecha2D, GRADE_COL } from './mecha2d.js?v=101';
 import { drawAura, drawSpirit } from './pad_aura.js?v=3';
-import { keyOf, ghostOf, isLow } from './pamer.js?v=2';
+import { keyOf, ghostOf, isLow } from './pamer.js?v=3';
 import { createFx, TONE } from './tn-fx.js?v=1';
 import { drawClanBase } from './clan_base.js?v=1';
 import { drawText, measure } from './pixfont.js';
-import { rtsProfile } from './balance.js?v=2';
+import { rtsProfile } from './balance.js?v=3';
 import { hemat } from './perf.js?v=2';
 
 export const SC = 1.87, AH = 126;

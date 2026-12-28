@@ -4,13 +4,13 @@ import { LAND } from './land_art_data.js';
 import { HOVER } from './hover_art_data.js';
 import { WAR } from './war_art_data.js';
 import { AIR } from './air_art_data.js';
-import { loadSheets } from './mecha_art.js?v=15';
-import { landFresh } from './land_art.js?v=12';
-import { hoverFresh } from './hover_art.js?v=6';
-import { warFresh } from './war_art.js?v=5';
-import { airFresh } from './air_art.js?v=4';
-import { freshArt } from './mecha2d.js?v=100';
-import { artId } from './parts_pixel.js?v=1';
+import { loadSheets } from './mecha_art.js?v=16';
+import { landFresh } from './land_art.js?v=13';
+import { hoverFresh } from './hover_art.js?v=7';
+import { warFresh } from './war_art.js?v=6';
+import { airFresh } from './air_art.js?v=5';
+import { freshArt } from './mecha2d.js?v=101';
+import { artId } from './parts_pixel.js?v=2';
 import { PIX } from './kelas_pix_data.js?v=1';
 
 // Each part gets two small pictures of its own, drawing and paint zones, cut from the sheets the first time it is drawn.

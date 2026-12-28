@@ -2,7 +2,7 @@
 // (tools/build_ships.py), the sky and the hangar interior (tools/build_base.py) are pre-rendered pixel art from one master palette;
 // this file moves the camera and draws everything that lives on top: the squad, traffic, engines, lights, tags.
 
-import { drawMecha2D, WIP_DOCK, artFor, GRADE_COL } from './mecha2d.js?v=100';
+import { drawMecha2D, WIP_DOCK, artFor, GRADE_COL } from './mecha2d.js?v=101';
 import { gradeTag } from './grade.js?v=1';
 import { drawAura, drawSpirit } from './pad_aura.js?v=3';
 import { drawText, measure } from './pixfont.js';

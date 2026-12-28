@@ -753,7 +753,8 @@ body[data-screen="koleksi"] #shade { background: linear-gradient(180deg, #0a0f15
 .full-opts { display: grid; gap: 8px; margin-top: 8px; }
 .full-opts .btn small { display: block; font-size: 11px; opacity: 0.8; letter-spacing: 0.06em; }
 /* v0.8b: toasts sit above the bottom bar, never over a screen title */
-.toast { top: auto; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); font-size: 13px; }
+.toast { top: auto; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); font-size: 13px; pointer-events: none; }
+body:has(#sheet:not([hidden])) .toast { bottom: 8px; } /* not over the buttons of a sheet */
 
 /* ---- v0.9 ---- */
 /* route map fills the whole stage (resolution follows its size) */

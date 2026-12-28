@@ -1,9 +1,9 @@
 // The pixel parts of MECHA (tools/build_mecha_pixel.py), added to the drawing of mecha_art.js. The tournament page never loads this: a machine enters the
 // arena with standIn() parts (parts_pixel.js).
 import { ART } from './mecha_art_data.js';
-import { loadSheets } from './mecha_art.js?v=15';
+import { loadSheets } from './mecha_art.js?v=16';
 import { PIX } from './mecha_pix_data.js?v=1';
-import { artId } from './parts_pixel.js?v=1';
+import { artId } from './parts_pixel.js?v=2';
 
 const [SHEETS, ZONES] = await loadSheets('mecha/pixel', 'pix', ART.sizes, 1);
 if (SHEETS.length && SHEETS.every(Boolean)) {

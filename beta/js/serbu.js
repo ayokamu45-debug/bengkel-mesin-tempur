@@ -1,7 +1,7 @@
 // SERBU MARKAS: the weekend siege of the clan war (rules in supabase/serbu.sql). Helpers around the fight of js/rts.js.
 import { myId } from './online.js?v=10';
 import { WHEELS, wheelCount, poolOf, hash, EVENTS } from './data.js?v=11';
-import { rtsProfile } from './balance.js?v=2';
+import { rtsProfile } from './balance.js?v=3';
 
 export const RAIDS = 3, LAND_PCT = 3, JAGA_COIN = 100, JAGA_MAX = 20; // JAGA: coins for an attack the own guard survives, paid at most so often a week
 const num = (v, a, b) => Math.min(b, Math.max(a, Math.floor(Number(v)) || a));

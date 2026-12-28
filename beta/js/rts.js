@@ -7,7 +7,7 @@
 //   3-hit Melee Combo + timed PARRY (reflect/stun), 2.5D Dash i-frames, Kill Streak Momentum, & Rhythm Mining
 
 import { TUNE } from './combat.js?v=95';
-import { rtsProfile } from './balance.js?v=2';
+import { rtsProfile } from './balance.js?v=3';
 import { FOES, ARMS, CH_FOES, SYNERGY, synergyOf, typeMult } from './rules.js?v=95';
 import { foeBy, FOE_MZ } from './foes.js?v=12';
 import { SPELLS, HIT, SIEGE, spellK } from './spells.js?v=3';

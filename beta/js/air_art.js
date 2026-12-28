@@ -2,7 +2,7 @@
 // the weapon ring (tools/build_aircraft.py). Same method as hover_art.js; the engine covers the plate, the gun hangs below.
 import { AIR } from './air_art_data.js';
 import { airArtOf } from './data.js?v=11';
-import { loadSheets, zoned, recolor, separate, sizeFor, shieldFx, blit, onShow, scan, driftX, PER_SCALE } from './mecha_art.js?v=15';
+import { loadSheets, zoned, recolor, separate, sizeFor, shieldFx, blit, onShow, scan, driftX, PER_SCALE } from './mecha_art.js?v=16';
 
 const [SHEETS, ZONES] = await loadSheets('aircraft', 'air', AIR.sizes, 1);
 const ZONED = zoned(SHEETS, ZONES);

@@ -2,7 +2,7 @@
 // the turret ring (tools/build_hovercraft.py). Same method as land_art.js, but the machine floats.
 import { HOVER } from './hover_art_data.js';
 import { hoverArtOf } from './data.js?v=11';
-import { loadSheets, zoned, recolor, separate, sizeFor, shieldFx, blit, onShow, scan, driftX, PER_SCALE } from './mecha_art.js?v=15';
+import { loadSheets, zoned, recolor, separate, sizeFor, shieldFx, blit, onShow, scan, driftX, PER_SCALE } from './mecha_art.js?v=16';
 
 const [SHEETS, ZONES] = await loadSheets('hovercraft', 'hover', HOVER.sizes, 1);
 const ZONED = zoned(SHEETS, ZONES);

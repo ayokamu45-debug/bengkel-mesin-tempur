@@ -1,8 +1,8 @@
 // KAPAL SELAM drawing: silo, propeller and hull (with its periscope tower) are pre-cut pixel sprites joined at the stern and the
 // deck ring (tools/build_submarine.py). Same method as war_art.js; it lies half under water and leaves bubbles.
 import { SUB } from './sub_art_data.js?v=1';
-import { addClassArt } from './mecha2d.js?v=100';
-import { loadSheets, zoned, recolor, separate, sizeFor, shieldFx, blit, onShow, scan, PER_SCALE } from './mecha_art.js?v=15';
+import { addClassArt } from './mecha2d.js?v=101';
+import { loadSheets, zoned, recolor, separate, sizeFor, shieldFx, blit, onShow, scan, PER_SCALE } from './mecha_art.js?v=16';
 
 const [SHEETS, ZONES] = await loadSheets('submarine', 'sub', SUB.sizes, 1);
 const ZONED = zoned(SHEETS, ZONES);

@@ -1,7 +1,7 @@
 // Balance of the game itself: rarity odds, and what a machine's TIER (grade) and level are worth.
 // TURNAMEN runs in its own page on data.js / rules.js / combat.js, the same files its server uses, and never loads this one.
 import './submarine.js?v=1'; // the seventh class: has to be in the wheels before their odds are set
-import './parts_pixel.js?v=1'; // the new tiers, grades and MECHA parts
+import './parts_pixel.js?v=2'; // the new tiers, grades and MECHA parts
 import { TIERS, TIER, WHEELS, poolOf, summarize as baseSummary } from './data.js?v=11';
 import { GRADE_X, gradeK } from './grade.js?v=1';
 import { LUCKY } from './rules.js?v=95';

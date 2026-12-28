@@ -2,7 +2,7 @@
 // the turret ring (tools/build_warship.py). Same method as land_art.js, but the ship rocks on its own strip of water.
 import { WAR } from './war_art_data.js';
 import { warArtOf } from './data.js?v=11';
-import { loadSheets, zoned, recolor, separate, sizeFor, shieldFx, blit, onShow, scan, PER_SCALE } from './mecha_art.js?v=15';
+import { loadSheets, zoned, recolor, separate, sizeFor, shieldFx, blit, onShow, scan, PER_SCALE } from './mecha_art.js?v=16';
 
 const [SHEETS, ZONES] = await loadSheets('warship', 'war', WAR.sizes, 1);
 const ZONED = zoned(SHEETS, ZONES);

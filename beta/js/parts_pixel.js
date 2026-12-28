@@ -75,7 +75,7 @@ for (const it of added) {
     for (const m of marks) if (A[m]) A[m][it.art] = A[m][twin];
   }
 }
-const later = () => { if (document.body?.dataset.screen && document.getElementById('login')?.hidden !== false && !document.getElementById('boot')) import('./kelas_pix.js?v=1').catch(() => {}); else setTimeout(later, 1000); };
+const later = () => { if (document.body?.dataset.screen && document.getElementById('login')?.hidden !== false && !document.getElementById('boot')) import('./kelas_pix.js?v=2').catch(() => {}); else setTimeout(later, 1000); };
 if (typeof document !== 'undefined') setTimeout(later, 1000);
 
 // ---- wheels: a pool can hold far more parts than fit on a wheel. Each build puts at most MAX of a tier on it, picked by the build's own number, and

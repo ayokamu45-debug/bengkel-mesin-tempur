@@ -13,42 +13,42 @@ import {
   ARMS, FAM, waterCols, CARD_TIERS, CARD_ODDS, SWEEP_STARS, SWEEP_MAX, INF, infWave, infPower, infReward, weekId, INF_STEP, INF_GEM_EVERY, INF_GEM, infMilestone, LB_REWARDS, lbPrize,
 } from './rules.js?v=95';
 import { OD_MAX } from './combat.js?v=95';
-import { summarize, combatStats, rtsProfile, gradeK } from './balance.js?v=2';
+import { summarize, combatStats, rtsProfile, gradeK } from './balance.js?v=3';
 import { radio, closing } from './cerita.js?v=1';
 import { MORE, lineOf } from './musuh.js?v=1';
 import { setPixelText } from './pixfont.js';
 import { drawChest } from './chest_art.js?v=5';
 import { SPELLS, HIT, SIEGE, SPELL_CHEST, SPELL_SLOTS, SPELL_MAX, spellK, spellNeed, spellIcon, drawSpells } from './spells.js?v=3';
 import { eventIntro } from './event_intro.js?v=3';
-import './sub_art.js?v=1';
-import './mecha_pix.js?v=1';
-import { playShow } from './pamer.js?v=2';
+import './sub_art.js?v=2';
+import './mecha_pix.js?v=2';
+import { playShow } from './pamer.js?v=3';
 import { auraOn, setAura } from './pad_aura.js?v=3';
 import { gradeTag } from './grade.js?v=1';
-import { STAR, EMAS_PRICE, EMAS_WEEK, rollStar, standIn, wheelItems } from './parts_pixel.js?v=1';
+import { STAR, EMAS_PRICE, EMAS_WEEK, rollStar, standIn, wheelItems } from './parts_pixel.js?v=2';
 import { createWheel } from './wheel.js?v=92';
-import { createBaseView as createHangar } from './baseview.js?v=131';
+import { createBaseView as createHangar } from './baseview.js?v=132';
 import { hemat, hematMode, setHematMode, onHemat } from './perf.js?v=2';
 import { createFx } from './fx.js';
 import { createMusic } from './music.js?v=2';
-import { portrait } from './portrait.js?v=100';
+import { portrait } from './portrait.js?v=101';
 import { layers } from './walk.js';
-import { createRTS, canLead, LEADER_MIN_GRADE } from './rts.js?v=114';
-import { createAdu } from './adu.js?v=2';
-import { createRTSView } from './rtsview.js?v=127';
-import { createPlay } from './op/play.js?v=4';
-import { machineOf, boons, spellsOf, skillsOf } from './op/setup.js?v=4';
-import { floorOf, floorRun, foeRank, foePower, startsOf, EXPO } from './op/plan.js?v=4';
+import { createRTS, canLead, LEADER_MIN_GRADE } from './rts.js?v=115';
+import { createAdu } from './adu.js?v=3';
+import { createRTSView } from './rtsview.js?v=128';
+import { createPlay } from './op/play.js?v=5';
+import { machineOf, boons, spellsOf, skillsOf } from './op/setup.js?v=5';
+import { floorOf, floorRun, foeRank, foePower, startsOf, EXPO } from './op/plan.js?v=5';
 import { RELIK, isRelik } from './relik.js?v=2';
-import { TIERS as FOE_TIERS, TIER_COL as FOE_COL } from './op/rank.js?v=4';
+import { TIERS as FOE_TIERS, TIER_COL as FOE_COL } from './op/rank.js?v=5';
 import { drawIcon as opIcon } from './op/icons.js?v=4';
 import { feedIcon } from './feedart.js';
 import { icoRows, hasIco } from './item_ico.js?v=2';
 import { drawScene } from './scene.js?v=4';
 import { TITLES, titleHtml } from './title.js?v=1';
 import { drawClanBase } from './clan_base.js?v=1';
-import { RAIDS, LAND_PCT, JAGA_COIN, JAGA_MAX, guardOf, guardsFrom, cleanUnit, robotPicks, keepRaid, lostRaid } from './serbu.js?v=2';
-import { playWar, tally, ROUND } from './perang.js?v=2';
+import { RAIDS, LAND_PCT, JAGA_COIN, JAGA_MAX, guardOf, guardsFrom, cleanUnit, robotPicks, keepRaid, lostRaid } from './serbu.js?v=3';
+import { playWar, tally, ROUND } from './perang.js?v=3';
 import { CLANS, KEYS as CLAN_KEYS, LANDS, PRIZE as CLAN_PRIZE, NEED as CLAN_NEED, DAY_MAX, art as clanArt, warWeek, bonusOf, isJuara, clanMark, wreath, loadMap, landAt, leader, paintMap } from './clan.js?v=1';
 import { badgeEl, borderNow } from './flair.js?v=2';
 import { borderOf } from './border-list.js?v=1';
@@ -311,6 +311,9 @@ const IC = { coin: '<i class="ic coin"></i>', gem: '<i class="ic gem"></i>', bol
 const FACE = ['....yyyy....', '..yyyyyyyy..', '.yyyyyyyyyy.', '.dddddddddd.', '.dccddddccd.', '.dccssssccd.', '.ssssssssss.', '.ssmmmmmmss.', '.ssmssssmss.', '..ssssssss..', '...ssssss...', '....oooo....'];
 
 const px = (el, text, opts) => setPixelText(el, text, opts);
+// The battlefield has no tiles any more, some texts still say so. data.js and rules.js are shared with the tournament server until 6 Jan 2027, so the words are changed here
+const tp = (t) => t.replace('Cuma di petak air. Jangkauan +1 petak', 'Meriamnya nembak lebih jauh').replace(' Bisa melintas petak air.', '').replace('Jangkauan +1 petak', 'Jangkauan lebih jauh').replace('Kawan dalam 2 petak', 'Kawan di dekatnya');
+CLASSES.HOVERCRAFT.desc = 'Piringan atau cincin gravitasi yang melayang. Paling gesit, susah kena.'; CLASSES.WARSHIP.desc = 'Kapal perang berlambung baja. Meriamnya menjangkau jauh.'; CLASSES.CARRIER.desc = 'Kapal induk. Hanggarnya terus meluncurkan drone tempur.';
 // v2.10 forced landscape: a phone stuck in portrait (iPhone rotation lock; Safari has no orientation lock API)
 // can turn the whole game 90deg. Then body is rotated, the orientation media queries are rewritten and
 // pointer coordinates are mapped back into game space before any other listener sees them.
@@ -1554,7 +1557,7 @@ function enterReveal(fresh, quick) {
 function revealExtra(it, s) {
   if (it.slot === 'kelas') return `<div class="rv-info"><span>${CLASSES[it.key].desc}</span></div>`;
   if (it.slot === 'role') { const R = ROLES[it.key]; return `<div class="rv-info" style="--c:${R.col}"><span><em>${R.active}</em> ${R.act}</span></div>`; }
-  if (it.slot === 'rangka' && s.passive) return `<div class="rv-info"><span><em>${s.passive.name}</em> ${s.passive.text}</span></div>`;
+  if (it.slot === 'rangka' && s.passive) return `<div class="rv-info"><span><em>${s.passive.name}</em> ${tp(s.passive.text)}</span></div>`;
   return '';
 }
 
@@ -1679,7 +1682,7 @@ function finishUnit() {
   if (state.units.length === 1 && !old) {
     setTimeout(() => dialog([
       `Mantap, Komandan! <b>${s.name}</b> lulus uji dengan <b>Grade ${s.grade}</b>.`,
-      `Class <b>${s.cls}</b> punya trait <b>${s.passive.name}</b>: ${s.passive.text}`,
+      `Class <b>${s.cls}</b> punya trait <b>${s.passive.name}</b>: ${tp(s.passive.text)}`,
     ], updateCoach), 900);
   }
 }
@@ -1733,8 +1736,8 @@ function cardSkills(u, s) {
   const cs = combatStats(u), R = ROLES[cs.role];
   const li = (tag, name, text, col) => `<li style="--c:${col}"><small>${tag}</small><b>${name}</b><span>${text}</span></li>`;
   const op = skillsOf(machineOf(u, s)).map(([k, t, name, text], i) => `<div style="--c:${i > 4 ? '#ffd34a' : i ? '#45e3ff' : '#ff9a4a'}"><canvas data-op="${k}"></canvas><small>${t}</small><b>${name}</b><p>${text}</p></div>`).join('');
-  return `<p class="cd-note"><b>DI EXPEDITION</b> · kepakai pas lu nyetir mesin ini.</p><div class="cd-op">${op}</div><p class="cd-note"><b>DI KAMPANYE, INFINITE, BOSS & TURNAMEN</b></p><ul class="cd-skills">${li(`${cs.role} · AKTIF`, R.active, `${R.act} Jeda ${R.cd} dtk.`, R.col)}${li(`${cs.role} · PASIF`, R.passive, R.pas, R.col)}
-    ${li(s.kelas, s.passive.name, s.passive.text, (CLASSES[s.kelas] || CLASSES.MECHA).col)}
+  return `<p class="cd-note"><b>DI EXPEDITION</b> · kepakai pas lu nyetir mesin ini.</p><div class="cd-op">${op}</div><p class="cd-note"><b>DI KAMPANYE, INFINITE, BOSS & TURNAMEN</b></p><ul class="cd-skills">${li(`${cs.role} · AKTIF`, R.active, `${R.act} Jeda ${R.cd} dtk.`, R.col)}${li(`${cs.role} · PASIF`, R.passive, tp(R.pas), R.col)}
+    ${li(s.kelas, s.passive.name, tp(s.passive.text), (CLASSES[s.kelas] || CLASSES.MECHA).col)}
     ${cs.shield ? li('PERISAI', 'TANGKIS DEPAN', `Tahan 70% damage dari depan, kapasitas ${Math.round(cs.hpMax * cs.shield.k)}.`, '#45e3ff') : ''}
     ${[cs.basic, ...cs.skills].map((k) => li(k.basic ? 'SERANGAN DASAR' : `SKILL · ${skillCost(k)} ENERGI`, k.name, k.desc, TC(k.tier))).join('')}</ul>`;
 }
@@ -2069,7 +2072,7 @@ function synergyHtml(roles) {
   return Object.keys(n).sort((a, z) => n[z] - n[a]).map((r) => {
     const on = syn.find((s) => s.key === r);
     const pips = Array.from({ length: Math.max(2, Math.min(3, n[r])) }, (_, i) => `<i class="${i < n[r] ? 'on' : ''}"></i>`).join('');
-    return `<div class="syn ${on ? 'on' : ''}" style="--c:${ROLES[r].col}"><span class="syn-pips">${pips}</span><b>${r}</b><small>${on ? on.text : `+1 lagi: ${SYNERGY[r].text(2)}`}</small></div>`;
+    return `<div class="syn ${on ? 'on' : ''}" style="--c:${ROLES[r].col}"><span class="syn-pips">${pips}</span><b>${r}</b><small>${tp(on ? on.text : `+1 lagi: ${SYNERGY[r].text(2)}`)}</small></div>`;
   }).join('');
 }
 
@@ -2454,7 +2457,7 @@ function itemInfo(item, alv = 1) {
   if (item.acc) extra = `<div class="passive acc"><small>AKSESORIS · ${ACC_SLOTS.find((x) => x.key === item.slot).hint}</small><b>${item.name}${alv > 1 ? ` · LV ${alv}` : ''}</b><span>${accText(item, alv)}.${alv < ACC_MAX_LV ? ' Gabung 2 yang sama (level sama) = naik level.' : ' LEVEL MAKS.'}</span></div>`;
   if (item.slot === 'kiri' || item.slot === 'kanan') { const W = ARMS[item.kind] || ARMS.junk; extra = `<div class="passive"><small>${FAM[W.fam]} · JANGKAUAN ${W.range}</small><b>${W.name} / ${W.skn}</b><span>${W.desc}. Jadi serangan dasar kalau dipasang di lengan utama, versi skill (energi) di lengan lain.</span></div>`; }
   else if (SKILL_SLOTS.includes(item.slot)) { const sk = skillOf(item); extra = `<div class="passive"><small>SKILL</small><b>${sk.name}</b><span>${sk.desc} · butuh ${skillCost(sk)} energi</span></div>`; }
-  if (item.slot === 'rangka' || item.slot === 'lambung' || item.slot === 'kepala') { const p = passiveOf({ kelas: { key: item.cls }, rangka: item.slot === 'rangka' ? item : null }); extra = `<div class="passive"><small>KHUSUS CLASS ${item.cls}${item.sub ? ` · ${item.sub}` : ''}</small><b>${p.name}</b><span>${item.slot === 'rangka' ? p.text : item.slot === 'kepala' ? 'Kepala untuk class ini saja.' : 'Hull untuk class ini saja.'}</span></div>`; }
+  if (item.slot === 'rangka' || item.slot === 'lambung' || item.slot === 'kepala') { const p = passiveOf({ kelas: { key: item.cls }, rangka: item.slot === 'rangka' ? item : null }); extra = `<div class="passive"><small>KHUSUS CLASS ${item.cls}${item.sub ? ` · ${item.sub}` : ''}</small><b>${p.name}</b><span>${item.slot === 'rangka' ? tp(p.text) : item.slot === 'kepala' ? 'Kepala untuk class ini saja.' : 'Hull untuk class ini saja.'}</span></div>`; }
   if (item.slot === 'pilot') { const p = pilotPassive(item); extra = `<div class="passive"><small>PASIF PILOT</small><b>${p.name}</b><span>${p.text}</span></div>`; }
   const op = TIER[item.tier]?.op ? Math.round(TIER[item.tier].op * (item.acc ? item.opk : item.share || 1) * 100) : 0;
   const opTag = op ? `<span class="op-tag" style="--c:${TC(item.tier)}">${TIER[item.tier].label}: HP & SERANGAN +${op}%</span>` : '';

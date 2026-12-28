@@ -1,6 +1,6 @@
 // A machine on show, in the clan screens too: the real aura of its grade behind and in front of it (pad_aura.js), the spirit of a GOD,
 // and the machine itself. The same picture as on the home pads. Cheap: an aura is two finished pictures; keep to a few sizes, they are stored per size.
-import { drawMecha2D, artFor } from './mecha2d.js?v=100';
+import { drawMecha2D, artFor } from './mecha2d.js?v=101';
 import { drawAura, drawSpirit } from './pad_aura.js?v=3';
 import { hemat } from './perf.js?v=2';
 

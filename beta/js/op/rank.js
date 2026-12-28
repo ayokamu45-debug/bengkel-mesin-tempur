@@ -2,7 +2,7 @@
 // so an enemy "B LV 12" really fights like a B machine of level 12.
 export const TIERS = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'SSS+', 'EX', 'EX+', 'GOD'];
 export const TIER_COL = ['#8b95a8', '#a3b2bf', '#6fdc7e', '#4fc3ff', '#5a8bff', '#c27dff', '#ffd34a', '#ff9f3a', '#ff6b4a', '#ff4d6a', '#ff5ad0', '#8df6ff', '#fff2b0'];
-import { GRADE_X } from '../balance.js?v=2';
+import { GRADE_X } from '../balance.js?v=3';
 const BASE = [80, 114, 150, 200, 276, 362, 494, 665, 997, 1443, 2394, 3783, 6400];
 export const rankPower = ({ g, lv }) => { const [x, up] = GRADE_X[TIERS[g]]; return BASE[g] * x * (1 + up * (lv - 1)); };
 const LOW = rankPower({ g: 0, lv: 1 }), TOP = rankPower({ g: BASE.length - 1, lv: 50 });

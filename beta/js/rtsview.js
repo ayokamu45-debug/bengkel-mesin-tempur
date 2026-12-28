@@ -12,12 +12,12 @@ import {
   CARDS, takeCard, callOrbit, orbitCost,
   setStance, castSpell, spellSpot, takeOver, cycleControlled, exitTakeOver, getControlled,
   setManualInput, triggerManualDash, triggerManualAction, triggerManualUlt, setAutoLock,
-} from './rts.js?v=114';
+} from './rts.js?v=115';
 import { SPELLS, spellIcon } from './spells.js?v=3';
-import { drawMecha2D, artFor, GRADE_COL } from './mecha2d.js?v=100';
+import { drawMecha2D, artFor, GRADE_COL } from './mecha2d.js?v=101';
 import { gradeTag } from './grade.js?v=1';
-import { guardOf } from './mecha_art.js?v=15';
-import { portrait } from './portrait.js?v=100';
+import { guardOf } from './mecha_art.js?v=16';
+import { portrait } from './portrait.js?v=101';
 import { lookOf } from './walk.js';
 import { GLYPH_H, drawText as drawLetters, measure } from './pixfont.js';
 // words as finished pictures: letter by letter they were half of everything painted in a battle

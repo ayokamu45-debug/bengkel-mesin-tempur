@@ -8,14 +8,14 @@
 //   Twin-Block Hydraulic Left Arm, and Massive Quad-Barrel Glowing Rotary Cannon (+ modular weapons!)
 // - Dynamic paint/reactor/trim re-paletting + offscreen sprite caching for crisp 60fps performance
 
-import { artReady, drawMechaArt, mechaTop, mechaFit, restShift, onShow, PER_SCALE } from './mecha_art.js?v=15';
+import { artReady, drawMechaArt, mechaTop, mechaFit, restShift, onShow, PER_SCALE } from './mecha_art.js?v=16';
 import { EVENT_ART } from './event_art.js?v=3';
 import { drawAcc, visibleAcc } from './acc_art.js?v=8';
-import { landReady, drawLandArt, landTop, landFit } from './land_art.js?v=12';
-import { hoverReady, drawHoverArt, hoverTop, hoverFit } from './hover_art.js?v=6';
-import { warReady, drawWarArt, warTop, warFit } from './war_art.js?v=5';
-import { airReady, drawAirArt, airTop, airFit } from './air_art.js?v=4';
-import { carReady, drawCarArt, carTop, carFit } from './car_art.js?v=3';
+import { landReady, drawLandArt, landTop, landFit } from './land_art.js?v=13';
+import { hoverReady, drawHoverArt, hoverTop, hoverFit } from './hover_art.js?v=7';
+import { warReady, drawWarArt, warTop, warFit } from './war_art.js?v=6';
+import { airReady, drawAirArt, airTop, airFit } from './air_art.js?v=5';
+import { carReady, drawCarArt, carTop, carFit } from './car_art.js?v=4';
 
 // Classes drawn from the new sprites: { draw, top (height in px), fit (portrait) }; undefined = older pixel matrices.
 const ART_OF = { ...(artReady && { MECHA: { draw: drawMechaArt, top: mechaTop, fit: mechaFit } }), ...(landReady && { LANDSHIP: { draw: drawLandArt, top: landTop, fit: landFit } }), ...(hoverReady && { HOVERCRAFT: { draw: drawHoverArt, top: hoverTop, fit: hoverFit } }), ...(warReady && { WARSHIP: { draw: drawWarArt, top: warTop, fit: warFit } }), ...(airReady && { AIRCRAFT: { draw: drawAirArt, top: airTop, fit: airFit } }), ...(carReady && { CARRIER: { draw: drawCarArt, top: carTop, fit: carFit } }) };

@@ -9,7 +9,7 @@ const load = (dir, name, sizes, v) => Promise.all(sizes.map((k) => new Promise((
   const im = new Image();
   im.onload = () => ok(im);
   im.onerror = () => ok(null);
-  im.src = new URL(`../assets/${dir}/${name}-${Math.round(k * 100)}.png?v=${v}`, import.meta.url).href;
+  im.src = new URL(`../assets/${dir}/${name}-${Math.round(k * 100)}.webp?v=${v}`, import.meta.url).href;
 })));
 export const loadSheets = async (dir, name, sizes, v) => (typeof Image === 'undefined' ? [[], []] : Promise.all([load(dir, name, sizes, v), load(dir, 'zone', sizes, v)]));
 const [SHEETS, ZONES] = await loadSheets('mecha/game', 'mecha', ART.sizes, 1);
