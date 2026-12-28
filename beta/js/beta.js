@@ -1,6 +1,6 @@
 // BETA: only the test version loads this file (tools/bikin_beta.py puts it in). A personal code at the door, a copy of the save from
 // before the first start, and LAPOR BUG: a text about the phone, the speed and the last errors for the tester to send on. Nothing is sent by itself.
-const KODE = ['1e42a05d20534e94278d1a83', '8a489b9bbb91059ab29db2ca', '222138a58dfa5b694e8f0b2d', '1492b29f50a239ecca17e30a', 'e5b80e6fc9c6ade3214b5ecb', '7012b93c97b90ab77af01e88', 'ea2ddb4330746950047670e5'], SAVE = 'bmt.game.v8', OLD = 'bmt.game.cadangan', IN = 'bmt.beta';
+const KODE = ['ea2ddb4330746950047670e5'], SAVE = 'bmt.game.v8', OLD = 'bmt.game.cadangan', IN = 'bmt.beta';
 const errs = [], fps = [], el = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
 const note = (e) => { const t = String(e?.stack || e?.message || e).replace(/https?:\/\/[^/\s]+/g, '').slice(0, 260); if (errs.at(-1)?.t === t) errs.at(-1).n++; else { errs.push({ t, n: 1, at: new Date().toTimeString().slice(0, 5) }); if (errs.length > 5) errs.shift(); } };
 addEventListener('error', (e) => { if (e.error || e.message) note(e.error || e.message); }); addEventListener('unhandledrejection', (e) => note(e.reason));
