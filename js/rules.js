@@ -1,6 +1,6 @@
 // Economy, chests, pilots, skills, chapters and missions (v0.4).
 // Every number that affects the economy lives here so it can be balanced in one place.
-import { CLASS_KEYS, TIER, TIERS, WHEELS, ITEM, hash, ACC_SLOTS, ACC_ITEMS } from './data.js?v=10';
+import { CLASS_KEYS, TIER, TIERS, WHEELS, ITEM, hash, ACC_SLOTS, ACC_ITEMS } from './data.js?v=11';
 
 // ---- currencies & energy -------------------------------------------------------------
 export const START = { coin: 300, diamond: 150 }; // v2.8: diamonds easier to get (was 60)
@@ -468,6 +468,7 @@ export const CLASS_RT = {
   HOVERCRAFT: { hp: 1.02, r: 0.42 },
   AIRCRAFT: { hp: 0.68, r: 0.4 },
   WARSHIP: { hp: 1.02, r: 0.45 },
+  SUBMARINE: { hp: 1.05, r: 0.45 },
   CARRIER: { hp: 0.96, r: 0.46, drone: 0.18 },
 };
 // Water columns of a mission board: always 2 columns (canal / strait / river), left or right

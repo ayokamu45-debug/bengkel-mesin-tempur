@@ -3,7 +3,7 @@ import {
   poolOf, wheelCount, headFor, CLASSES, WHEEL_INDEX, ACC_SLOTS, ACC_FX, ACC, accText,
   MISSION_TYPES, SLOT_UNLOCK, MAX_LV, expToNext, NAME_A, NAME_B, cleanName,
   RANKS, RANK_BONUS, lvCap, rankOfLv, spTotal, spUsed, ACC_MAX_LV, EVENTS, EVENT_KEYS, FRAG_NEED, eventPicks,
-} from './data.js?v=10';
+} from './data.js?v=11';
 import {
   START, ENERGY_MAX, ENERGY_CAP, ENERGY_BUY, energyMaxOf, energyMsOf, REFILL, DAILY_WIN_DIAMOND, DAILY_WIN_COUNT, REROLL_COST, BUILD_COST, LUCKY, INV_MAX, CAP, SCRAP,
   CHESTS, DROPS, ACC_KEYS, openChest, PART_SLOTS, pilotPassive, pilotLook, skillOf, SKILL_SLOTS,
@@ -11,36 +11,52 @@ import {
   rollWeighted, STAR_FAST, ACTS, ROUTE, routePicks, actFight, PRIZE, roleOf, BOARD, ROLES, SYNERGY, synergyOf, CARDS, drawCards, skillCost,
   TRAIN, trainRate, trainCost, trainBays, FEED, feedOfCh, feedDrop,
   ARMS, FAM, waterCols, CARD_TIERS, CARD_ODDS, SWEEP_STARS, SWEEP_MAX, INF, infWave, infPower, infReward, weekId, INF_STEP, INF_GEM_EVERY, INF_GEM, infMilestone, LB_REWARDS, lbPrize,
-} from './rules.js?v=94';
-import { OD_MAX } from './combat.js?v=94';
-import { summarize, combatStats, rtsProfile } from './balance.js?v=1';
-import { drawIllustration, lookOf } from './battle.js?v=91';
+} from './rules.js?v=95';
+import { OD_MAX } from './combat.js?v=95';
+import { summarize, combatStats, rtsProfile, gradeK } from './balance.js?v=3';
+import { radio, closing } from './cerita.js?v=1';
+import { MORE, lineOf } from './musuh.js?v=1';
 import { setPixelText } from './pixfont.js';
-import { drawChest } from './chest_art.js?v=3';
-import { SPELLS, HIT, SPELL_CHEST, SPELL_SLOTS, SPELL_MAX, spellK, spellNeed, spellIcon, drawSpells } from './spells.js?v=2';
-import { eventIntro } from './event_intro.js?v=2';
-import { createWheel } from './wheel.js?v=91';
-import { createBaseView as createHangar } from './baseview.js?v=128';
-import { hemat, hematMode, setHematMode, onHemat } from './perf.js';
+import { drawChest } from './chest_art.js?v=5';
+import { SPELLS, HIT, SIEGE, SPELL_CHEST, SPELL_SLOTS, SPELL_MAX, spellK, spellNeed, spellIcon, drawSpells } from './spells.js?v=3';
+import { eventIntro } from './event_intro.js?v=3';
+import './sub_art.js?v=2';
+import './mecha_pix.js?v=2';
+import { playShow } from './pamer.js?v=3';
+import { auraOn, setAura } from './pad_aura.js?v=3';
+import { gradeTag } from './grade.js?v=1';
+import { STAR, EMAS_PRICE, EMAS_WEEK, rollStar, standIn, wheelItems } from './parts_pixel.js?v=2';
+import { createWheel } from './wheel.js?v=92';
+import { createBaseView as createHangar } from './baseview.js?v=132';
+import { hemat, hematMode, setHematMode, onHemat } from './perf.js?v=2';
 import { createFx } from './fx.js';
 import { createMusic } from './music.js?v=2';
-import { portrait } from './portrait.js?v=99';
+import { portrait } from './portrait.js?v=101';
 import { layers } from './walk.js';
-import { createRTS, canLead, LEADER_MIN_GRADE } from './rts.js?v=113';
-import { createRTSView } from './rtsview.js?v=126';
-import { createPlay } from './op/play.js?v=3';
-import { machineOf, boons, spellsOf, skillsOf } from './op/setup.js?v=3';
-import { floorOf, floorRun, foeRank, foePower, startsOf, EXPO } from './op/plan.js?v=3';
-import { RELIK, isRelik } from './relik.js?v=1';
-import { TIERS as FOE_TIERS, TIER_COL as FOE_COL } from './op/rank.js?v=3';
-import { drawIcon as opIcon } from './op/icons.js?v=3';
+import { createRTS, canLead, LEADER_MIN_GRADE } from './rts.js?v=115';
+import { createAdu } from './adu.js?v=3';
+import { createRTSView } from './rtsview.js?v=129';
+import { createPlay } from './op/play.js?v=5';
+import { machineOf, boons, spellsOf, skillsOf } from './op/setup.js?v=5';
+import { floorOf, floorRun, foeRank, foePower, startsOf, EXPO } from './op/plan.js?v=5';
+import { RELIK, isRelik } from './relik.js?v=2';
+import { TIERS as FOE_TIERS, TIER_COL as FOE_COL } from './op/rank.js?v=5';
+import { drawIcon as opIcon } from './op/icons.js?v=4';
 import { feedIcon } from './feedart.js';
 import { icoRows, hasIco } from './item_ico.js?v=2';
-import { drawScene } from './scene.js?v=3';
+import { drawScene } from './scene.js?v=4';
 import { TITLES, titleHtml } from './title.js?v=1';
+import { drawClanBase } from './clan_base.js?v=1';
+import { RAIDS, LAND_PCT, JAGA_COIN, JAGA_MAX, guardOf, guardsFrom, cleanUnit, robotPicks, keepRaid, lostRaid } from './serbu.js?v=3';
+import { playWar, tally, ROUND } from './perang.js?v=3';
 import { CLANS, KEYS as CLAN_KEYS, LANDS, PRIZE as CLAN_PRIZE, NEED as CLAN_NEED, DAY_MAX, art as clanArt, warWeek, bonusOf, isJuara, clanMark, wreath, loadMap, landAt, leader, paintMap } from './clan.js?v=1';
-import { badgeEl, borderNow } from './flair.js?v=1';
-import { clanState, clanJoin, clanAim, clanClaim, clanHit, clanChatFetch, clanSay, clanReport, chatUnread, bossState, bossHit, bossClaim, cloudSwap, redeemPerks, onlineReady, myProfile, setName, NAME_RE, submitScore, leaderboard, myId, cachedProfile, setAvatar, claimRewards, account, googleReady, googleCheck, googleStart, signOut, takeRedirect, cloudGet, cloudPut, arenaRpc, arenaCall, keepFlair, cloudAt, videoWeeks, videoSend, redeemCode, forumList, forumThread, forumAsk, forumAnswer, forumReport, chatFetch, chatSend, chatReport, cleanText } from './online.js?v=8';
+import { badgeEl, borderNow } from './flair.js?v=2';
+import { borderOf } from './border-list.js?v=1';
+import { QUESTS, STEPS, LOGIN } from './quest.js?v=1';
+import { kiriman, warmKiriman, LETTERS } from './kiriman.js?v=1';
+import { XP, lvOf, lvAt, lvTag } from './level.js?v=1';
+import { KAPAL, KAPAL_MAX, ROMAWI, gajiLeader, lama, sisa } from './ship.js?v=1';
+import { sendLv, serbuState, serbuGuard, serbuStart, serbuEnd, pasukanState, perangState, clanState, clanJoin, clanAim, clanClaim, clanHit, clanChatFetch, clanSay, clanReport, chatUnread, withFaces, weekRank, bossState, bossHit, bossClaim, cloudSwap, onlineReady, myProfile, setName, NAME_RE, submitScore, leaderboard, myId, cachedProfile, setAvatar, claimRewards, account, googleReady, googleCheck, googleStart, signOut, takeRedirect, cloudGet, cloudPut, arenaRpc, arenaCall, keepFlair, cloudAt, videoWeeks, videoSend, redeemCode, forumList, forumThread, forumAsk, forumAnswer, forumReport, chatFetch, chatSend, chatReport, cleanText } from './online.js?v=10';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -52,8 +68,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // v8: accessories, route wheel, 3D battles. Fresh start again (v7 save kept, not loaded).
 const KEY = 'bmt.game.v8';
 const SLOTS = SLOT_UNLOCK.length;
-// v1.3: the garage holds up to 15 machines; any 5 of them (unlocked slots) fight as the squad
-const UNIT_MAX = 15;
+// v1.3: any 5 machines of the garage (unlocked slots) fight as the squad; how many it holds comes with the class of the ship (js/ship.js)
+const unitMax = () => KAPAL[state.ship.lv].garasi;
 const benchUnits = () => state.units.filter((u) => !state.slots.includes(u.id));
 const blank = () => ({
   units: [], slots: Array(SLOTS).fill(null), unlocked: 1, showcase: null, draft: null,
@@ -65,13 +81,21 @@ const blank = () => ({
   avatar: null,
   train: { lv: 1, bays: [], at: Date.now(), carry: 0 }, feed: {},
   spells: { own: { bom: 1, repair: 1 }, n: {}, deck: ['bom', 'repair'] }, // v14: level and spare copies per spell, and the three taken into battle
+  cat: {}, // paint cans from PETI WARNA { id: n }: one can repaints one machine
+  quest: 0, login: { day: '', n: 0 }, // story quests claimed, days of the login round
+  guardId: null, // the machine that stands guard for the clan
+  jagaPaid: null, // { wk, n }: how many attacks it survived have been paid
   clan: null, // { wk, bonus: lands that pay their bonus this war week }
+  ship: { lv: 1, at: Date.now(), carry: 0, up: 0 }, // KELAS KAPAL: class, last salary of the leader, when the running upgrade is done (0 = none)
   tickets: {}, // v2.8: redeem-code build tickets { GOD: n, 'EX+': n, S: n }
+  topup: [], // TOP UP: numbers of the payments that are already in this save
 });
 let state = blank();
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));
   if (saved && Array.isArray(saved.units)) state = { ...blank(), ...saved, seen: { ...blank().seen, ...saved.seen } };
+  if (saved && Array.isArray(saved.units) && !saved.ship) state.ship.lv = 5; // from before the classes: that ship is class V
+  state.ship.lv = Math.min(KAPAL_MAX, Math.max(1, Math.floor(state.ship.lv) || 1));
   // v2.10: players who already won a mission skip the new guided tutorial
   if (saved && saved.seen?.tut === undefined && Object.values(saved.stars || {}).some((n) => n > 0)) state.seen.tut = true;
 } catch { /* fresh start */ }
@@ -92,9 +116,9 @@ let stale = false;
 const SAVED = 'bmt.savedAt', OWNER = 'bmt.owner';
 const bootAt = Number(localStorage.getItem(SAVED)) || 0; // before anything on this page saves: an old device must not look newer than the account
 let cloudT = 0, cloudSeen = 0, cloudOn = false, pushedAt = 0;         // cloudOn: signed in with Google and this save belongs to that account
-// The server is free up to 5 GB a month, so the account's copy is sent every 10 minutes (leaving the page sends it at once),
-// and every 30 while nobody touches the screen.
-const CLOUD_MS = 10 * 60000;
+// The server is free up to 5 GB a month, so the account's copy is sent every 20 minutes (leaving the page sends it at once),
+// and every hour while nobody touches the screen.
+const CLOUD_MS = 20 * 60000;
 let touched = Date.now();
 for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { touched = Date.now(); }, { capture: true, passive: true });
 const away = () => Date.now() - touched > 5 * 60000;
@@ -134,8 +158,10 @@ async function cloudNewer() {
   setTimeout(() => location.reload(), 1500);
   return true;
 }
+let hidAt = 0;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { if (cloudT) pushCloud(true); } else if (cloudOn && !stale) cloudNewer().catch(() => {});
+  if (!document.hidden && Date.now() - hidAt > 60000) askClock(); // the count stands still on a sleeping phone
+  if (document.hidden) { hidAt = Date.now(); if (cloudT) pushCloud(true); } else if (cloudOn && !stale && Date.now() - hidAt > 5 * 60000) cloudNewer().catch(() => {}); // a short look at another app asks nothing
 });
 function goStale() {
   if (stale) return;
@@ -155,7 +181,7 @@ addEventListener('storage', (e) => { if (e.key === KEY) goStale(); });
 const newUid = () => `p${(++state.invSeq).toString(36)}`;
 const rand = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 
-const GRADE_COLOR = { EVENT: '#ff5cf0', GOD: '#f1ecff', 'EX+': '#8afff0', EX: '#2ff5d8', 'SSS+': '#ff4d6a', SSS: '#ff8a3a', SS: '#ffcf5a', S: '#ff8fd0', A: '#45c8ff', B: '#5bff9b', C: '#e6edf2', D: '#c9b38a', E: '#e0926a', F: '#ff8a8a' };
+const GRADE_COLOR = { SOVEREIGN: '#ffc24a', EVENT: '#ff5cf0', GOD: '#f1ecff', 'EX+': '#8afff0', EX: '#2ff5d8', 'SSS+': '#ff4d6a', SSS: '#ff8a3a', SS: '#ffcf5a', S: '#ff8fd0', A: '#45c8ff', B: '#5bff9b', C: '#e6edf2', D: '#c9b38a', E: '#e0926a', F: '#ff8a8a' };
 const TC = (tier) => TIER[tier].color;
 const pad = (n, w = 2) => String(n).padStart(w, '0');
 const pct = (p) => (p * 100 < 1 ? (p * 100).toFixed(2) : (p * 100).toFixed(1)) + '%';
@@ -285,6 +311,9 @@ const IC = { coin: '<i class="ic coin"></i>', gem: '<i class="ic gem"></i>', bol
 const FACE = ['....yyyy....', '..yyyyyyyy..', '.yyyyyyyyyy.', '.dddddddddd.', '.dccddddccd.', '.dccssssccd.', '.ssssssssss.', '.ssmmmmmmss.', '.ssmssssmss.', '..ssssssss..', '...ssssss...', '....oooo....'];
 
 const px = (el, text, opts) => setPixelText(el, text, opts);
+// The battlefield has no tiles any more, some texts still say so. data.js and rules.js are shared with the tournament server until 6 Jan 2027, so the words are changed here
+const tp = (t) => t.replace('Cuma di petak air. Jangkauan +1 petak', 'Meriamnya nembak lebih jauh').replace(' Bisa melintas petak air.', '').replace('Jangkauan +1 petak', 'Jangkauan lebih jauh').replace('Kawan dalam 2 petak', 'Kawan di dekatnya');
+CLASSES.HOVERCRAFT.desc = 'Piringan atau cincin gravitasi yang melayang. Paling gesit, susah kena.'; CLASSES.WARSHIP.desc = 'Kapal perang berlambung baja. Meriamnya menjangkau jauh.'; CLASSES.CARRIER.desc = 'Kapal induk. Hanggarnya terus meluncurkan drone tempur.';
 // v2.10 forced landscape: a phone stuck in portrait (iPhone rotation lock; Safari has no orientation lock API)
 // can turn the whole game 90deg. Then body is rotated, the orientation media queries are rewritten and
 // pointer coordinates are mapped back into game space before any other listener sees them.
@@ -393,7 +422,7 @@ applyForced();
 
 // ---------------------------------------------------------------- 2D Markas (Floating Warship) + fx
 let hangar = null;
-try { hangar = createHangar($('#scene')); } catch (e) { console.warn('2D base off:', e); }
+try { hangar = createHangar($('#scene'), state.ship.lv); } catch (e) { console.warn('2D base off:', e); }
 const fx = createFx();
 // backdrop of the MARKAS, remembered on this device: deep space or the sky of earth
 const latar = () => { try { return localStorage.getItem('bmt.latar') === 'bumi' ? 'bumi' : 'angkasa'; } catch { return 'angkasa'; } };
@@ -475,14 +504,15 @@ function syncMarkasSquad() {
     const u = unitById(id);
     if (!u) return null;
     const s = sumU(u);
-    return { id: u.id, by: s.by, grade: s.grade, name: s.name, lv: u.lv, up: canRank(u) };
+    return { id: u.id, by: s.by, grade: s.grade, name: s.name, lv: u.lv, up: canRank(u), koin: gajiLeader(state.ship.lv, s.grade) };
   });
-  hangar.setEvent(eventNow());
+  hangar.setEvent(eventNow()); hangar.setShip(state.ship.lv);
   hangar.setSquad(deck, state.unlocked, {
     ops: opsClaimable(),
     boss: bossTickets() > 0,
     gacha: !!state.draft || state.units.length === 0,
-  }, baseLocks());
+    kapal: shipReady(),
+  }, baseLocks(), KAPAL[state.ship.lv].garasi > 15 ? benchUnits().map((u) => { const s = sumU(u); return { id: u.id, by: s.by, grade: s.grade, key: `${u.picks.join()}|${s.by.cat?.id ?? ''}` }; }) : []);
 }
 
 hangar?.onAction?.((act) => {
@@ -498,18 +528,7 @@ hangar?.onAction?.((act) => {
     body.querySelector('[data-go-req]')?.addEventListener('click', () => { sfx.click(); closeSheet(); go(lk.go); });
     return;
   }
-  if (act.type === 'comms') {
-    const body = openSheet('MENARA KOMANDO', `<p>Pusat kendali armada KRI-X05. Pilih akses cepat:</p>
-      <div class="menu-panel">
-        <button class="row-btn" data-cgo="profil">PROFIL KOMANDAN</button>
-        <button class="row-btn" data-clb>LEADERBOARD MINGGUAN</button>
-        <button class="row-btn" data-cgo="diskusi">KOMUNITAS · CHAT & FORUM</button>
-        <button class="row-btn" data-cgo="arsip">ARSIP EPISODE SERIES</button>
-      </div>`);
-    body.querySelectorAll('[data-cgo]').forEach((el) => el.addEventListener('click', () => { sfx.click(); closeSheet(); go(el.dataset.cgo); }));
-    body.querySelector('[data-clb]')?.addEventListener('click', () => { sfx.click(); closeSheet(); lbSheet(); });
-    return;
-  }
+  if (act.type === 'comms') return shipSheet();
   if (act.type === 'armory') {
     const body = openSheet('POS PERTAHANAN MARKAS', `<p>Fasilitas ini sudah terbuka dan siap dihubungkan ke <b>Mode Perang RTS (Stick War)</b> berikutnya:</p>
       <ul class="pick-list">
@@ -562,14 +581,14 @@ function aimCamera() {
 // screens drawn on a solid backdrop (no hangar behind them)
 const SOLID = new Set(['infinite', 'expo', 'clan', 'diskusi', 'profil', 'boss', 'event']);
 // v2.12: screens that dim the hangar to ~80% dark: draw it until the camera settles, then hold the frame
-const DIM = new Set(['misi', 'toko', 'menu', 'arsip']);
+const DIM = new Set(['misi', 'toko', 'menu', 'arsip', 'koleksi']);
 // OPERASI on the nav covers every combat mode: campaign, infinite and the world boss
 const OPS = new Set(['misi', 'expo', 'infinite', 'boss', 'event']);
 // top-left commander chip (opens PROFIL)
 function renderProf() {
   const p = onlineReady() ? cachedProfile() : null;
   const name = p?.name || 'KOMANDAN';
-  $('#t-prof').innerHTML = `${avaHtml(name, myAvatar(), 'pc-ava')}<span><b>${clanMark(p)}${escH(name.toUpperCase())}</b><small>POWER ${squadPower()}</small></span>`;
+  $('#t-prof').innerHTML = `${avaHtml(name, myAvatar(), 'pc-ava')}<span><b>${clanMark(p)}${escH(name.toUpperCase())}</b><small>${lvTag(myLv())} POWER ${squadPower()}</small></span>`;
 }
 // KEMBALI: sheet first, then one level up. Side screens (menu, profile, community) return to where they were opened.
 const SIDE = new Set(['menu', 'profil', 'diskusi']);
@@ -639,10 +658,10 @@ function go(name, arg) {
   if (name === 'toko') { renderShop(); showHomeUnit(); }
   if (name === 'infinite') renderInfScreen();
   if (name === 'expo') renderExpo();
-  if (name === 'boss') { renderBoss(); if (Date.now() - bossAt > 60000 || !bossCache?.top.length) refreshBoss(); }
+  if (name === 'boss') { renderBoss(); if (Date.now() - bossAt > 60000 || !bossCache?.top.length) refreshBoss(); else if (bossCache.top.some((r) => r.avatar === undefined)) withFaces(bossCache.top).then(() => { if (screen === 'boss') renderBoss(); }); }
   if (name === 'event') renderEvent();
-  if (name === 'hangar' && Date.now() - bossAt > 30 * 60000) refreshBoss();
-  if (name === 'clan') renderClan();
+  if (name === 'hangar' && Date.now() - bossAt > 3 * 3600e3) refreshBoss();
+  if (name === 'clan') renderClan(clanStale());
   if (name === 'diskusi') renderCommunity();
   if (name === 'profil') renderProfil();
   if (name === 'menu') renderMenu();
@@ -699,9 +718,9 @@ document.addEventListener('click', (e) => {
     input.addEventListener('input', () => { input.value = input.value.toUpperCase(); yes.disabled = input.value.trim() !== 'BUANG'; });
     body.querySelector('[data-no]').addEventListener('click', () => { sfx.click(); closeSheet(); });
     yes.addEventListener('click', () => {
-      const sold = removeUnits(ids);
+      removeUnits(ids);
       garPick = null; sfx.click(); closeSheet(); renderSquad();
-      toast(`${ids.length} MESIN DIBUANG${sold ? ` · GUDANG PENUH, AKSESORIS DIJUAL +${sold} KOIN` : ''}`);
+      toast(`${ids.length} MESIN DIBUANG`);
     });
     setTimeout(() => input.focus(), 60);
     return;
@@ -767,7 +786,12 @@ window.addEventListener('resize', () => {
 
 // ---------------------------------------------------------------- shared bits
 // Top bar: energy (with refill timer), diamonds, coins. Ticks every second.
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+// The day comes from the clock of the web server, so moving the phone's date gives nothing. One tiny question to our own site, none to Supabase.
+let clock = null, clockQ = null;
+const askClock = () => (clockQ = fetch('manifest.webmanifest', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout?.(4000) }).then((r) => { const at = Date.parse(r.headers.get('date')); if (at) clock = { at, p: performance.now() }; }).catch(() => {}));
+const nowDate = () => new Date(clock ? clock.at + performance.now() - clock.p : Date.now());
+askClock();
+const today = () => { const d = nowDate(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 function tickDaily() {
   const t = today();
   if (t > state.daily.day) state.daily = { day: t, wins: 0, refills: 0 }; // a clock moved back never resets
@@ -790,8 +814,15 @@ function opsToday() {
 }
 const opDone = (o) => (opsToday().n[o.k] || 0) >= o.need;
 const opsClaimable = () => OPS_LIST.some((o) => opDone(o) && !opsToday().got[o.k]) || (OPS_LIST.every(opDone) && !opsToday().bonus);
-function opTick(k, n = 1) { const O = opsToday(); O.n[k] = (O.n[k] || 0) + n; }
-function opsSheet() {
+function opTick(k, n = 1) { const O = opsToday(); O.n[k] = (O.n[k] || 0) + n; addXp(k, n); }
+// ---- LEVEL PEMAIN (js/level.js). A save from before levels starts with what it already did.
+const myXp = () => (state.xp ??= clearedCount() * 60 + state.expo.best * 20 + state.inf.bestWave * 10 + state.units.reduce((a, u) => a + u.lv * 10, 0));
+const myLv = () => lvOf(myXp());
+function addXp(k, n = 1) {
+  const old = myLv(); state.xp += XP[k] * n;
+  if (myLv() > old) { toast(`LEVEL PEMAIN NAIK: LV ${myLv()}`); renderProf(); sendLv(myLv()); }
+}
+function opsSheet(onClose = null) {
   const O = opsToday(), all = OPS_LIST.every(opDone);
   const body = openSheet('OPS HARIAN', `<ul class="ops">${OPS_LIST.map((o) => {
     const n = Math.min(o.need, O.n[o.k] || 0), done = n >= o.need, got = O.got[o.k];
@@ -800,17 +831,79 @@ function opsSheet() {
   }).join('')}
     <li class="ops-bonus ${all ? 'done' : ''}"><div><b>BONUS SEMUA BERES</b><small>Selesaikan kelima ops hari ini.</small></div>
       ${O.bonus ? '<button class="u-act ghost" disabled>DIAMBIL</button>' : `<button class="u-act ${all ? 'glow' : 'ghost'}" data-op-claim="bonus" ${all ? '' : 'disabled'}>BONUS<small>${IC.gem}${OPS_BONUS}</small></button>`}</li></ul>
-    <p class="note">Reset tiap hari jam 00:00.</p>`, () => { if (screen === 'hangar') renderHangar(); });
+    <p class="note">Reset tiap hari jam 00:00.</p>`, onClose || (() => { if (screen === 'hangar') renderHangar(); }));
   body.querySelectorAll('[data-op-claim]').forEach((b) => b.addEventListener('click', () => {
     const k = b.dataset.opClaim, o = OPS_LIST.find((x) => x.k === k);
     if (k === 'bonus') { if (O.bonus || !OPS_LIST.every(opDone)) return; O.bonus = true; state.diamond += OPS_BONUS; }
     else { if (!o || O.got[k] || !opDone(o)) return; O.got[k] = true; state.diamond += o.gem; }
     save(); renderTop(); sfx.done(); toast(`+${k === 'bonus' ? OPS_BONUS : o.gem} DIAMOND`);
-    opsSheet();
+    sheetClose = null; opsSheet(onClose);
   }));
-  body.querySelectorAll('[data-op-go]').forEach((b) => b.addEventListener('click', () => { sfx.click(); closeSheet(); go(b.dataset.opGo); }));
+  body.querySelectorAll('[data-op-go]').forEach((b) => b.addEventListener('click', () => { sfx.click(); sheetClose = null; closeSheet(); go(b.dataset.opGo); if (onClose) setTimeout(checkPrizes, 300); }));
 }
 document.addEventListener('click', (e) => { if (e.target.closest('[data-ops]')) { sfx.click(); opsSheet(); } });
+
+// ---- QUEST and LOGIN HARIAN (js/quest.js): everything is counted from the save, so nothing extra is kept or sent
+const questNow = () => {
+  const S = state.units.map(sumU), clear = (id) => (state.stars[id] > 0 ? 1 : 0);
+  return { units: S.length, wins: clearedCount(), lv: Math.max(0, ...state.units.map((u) => u.lv)), rank: Math.max(0, ...state.units.map((u) => u.rank || 0)), acc: Math.max(0, ...S.map((s) => s.accs.length)), classes: new Set(S.map((s) => s.kelas)).size,
+    grade: Math.max(0, ...S.map((s) => (s.grade === 'EVENT' ? G_ORD.indexOf('EX+') : G_ORD.indexOf(s.grade)))), floor: state.expo.best, relik: (state.expo.relik || []).length, wave: state.inf.bestWave, spells: Object.keys(state.spells.own).length, clan: cachedProfile()?.clan ? 1 : 0, power: squadPower(), cleared: clear };
+};
+const questStep = () => STEPS[state.quest] || null;
+const questReady = () => { const s = questStep(); return !!s && s.now(questNow()) >= s.need; };
+const loginReady = () => !!clock && today() > (state.login?.day || ''); // a clock moved back never gives a second one; without internet the day is not known
+const prizeLine = (p) => [p.coin && `${p.coin} KOIN`, p.diamond && `${p.diamond} DIAMOND`, p.energy && `${p.energy} PETIR`, p.item && 'AKSESORIS BAGUS', p.paint && 'KALENG CAT', p.spin && `TIKET ${p.spin[0] === 'EX' ? 'SUPER LUCKY' : p.spin[0]}`].filter(Boolean).join(' + ');
+// quiet: the window shows the prize itself. Returns what it was, in words
+function givePrize(p, quiet = false) {
+  let extra = '';
+  state.coin += p.coin || 0; state.diamond += p.diamond || 0; if (p.energy) { tickEnergy(); state.energy += p.energy; }
+  if (p.item) { const id = openChest(DROPS.good, 1, 0).ids[0]; if (state.inv.length < INV_MAX) { state.inv.push({ uid: newUid(), id }); extra = ITEM[id].name; } else { state.coin += SCRAP[ITEM[id].tier]; extra = `${SCRAP[ITEM[id].tier]} KOIN (GUDANG PENUH)`; } }
+  if (p.paint) { const id = openChest(PAINT_CHEST, 1, 0).ids[0]; state.cat[id] = (state.cat[id] || 0) + 1; extra = `CAT ${ITEM[id].name}`; }
+  if (p.spin) state.tickets = { ...state.tickets, [p.spin[0]]: (state.tickets?.[p.spin[0]] || 0) + p.spin[1] };
+  const got = extra && !p.coin && !p.diamond ? extra.toUpperCase() : prizeLine(p);
+  save(true); renderTop(); if (!quiet) { sfx.done(); toast(`DAPAT ${got}`); }
+  return got;
+}
+const SAY_COL = { NARA: '#45e3ff', 'PAK DARMA': '#ffb35c', SINYAL: '#8dffb0', MENARA: '#c79bff', GERHANA: '#ff6b7f' };
+const say = (s) => `<div class="qs-say" style="--c:${SAY_COL[s.who]}"><b>${s.who}</b><p>${s.text}</p></div>`;
+function questSheet(tab = 'quest', onClose = null) {
+  const s = questStep(), n = s && Math.min(s.need, s.now(questNow())), ok = s && n >= s.need, canDay = loginReady(), closed = onClose || (() => { if (screen === 'hangar') renderHangar(); });
+  const ch = s ? QUESTS[s.ch] : null, old = STEPS.slice(0, state.quest);
+  const quest = s ? `<div class="qs-ch"><span>BAB ${s.ch + 1} · ${ch.name}</span><small>${s.k + 1}/${ch.list.length}</small></div><div class="qs-dots">${ch.list.map((_, k) => `<i class="${k < s.k ? 'ok' : k === s.k ? 'on' : ''}"></i>`).join('')}</div>${say(s)}
+      <div class="qs-task"><div><b>${s.task}</b><small>HADIAH: ${prizeLine(s.prize)}</small></div>${ok ? '<button class="btn" data-q-get>AMBIL</button>' : `<button class="btn btn-ghost" data-q-go="${s.go}">KERJAIN</button>`}<span class="ops-bar"><i style="width:${(n / s.need) * 100}%"></i></span></div>`
+    : '<div class="qs-ch"><span>CERITA TAMAT</span></div><p class="note">Semua bab beres. Makasih udah nganterin mereka pulang, Komandan.</p>';
+  const body = openSheet(tab === 'login' ? 'LOGIN HARIAN' : 'QUEST', `<nav class="qs-tabs"><button data-qt="quest" class="${tab === 'quest' ? 'on' : ''}">CERITA${ok ? ' <em>!</em>' : ''}</button><button data-qt="login" class="${tab === 'login' ? 'on' : ''}">LOGIN HARIAN${canDay ? ' <em>!</em>' : ''}</button><button data-qt="ops">OPS HARIAN${opsClaimable() ? ' <em>!</em>' : ''}</button></nav>
+    ${tab === 'login' ? '<div class="lgn"></div>' : `${quest}${old.length ? `<details class="qs-old"><summary>BACA ULANG CERITA (${old.length})</summary>${old.map((o) => `<p><b>${o.who}</b> · ${o.text}</p>`).join('')}</details>` : ''}`}`, closed);
+  for (const b of body.querySelectorAll('[data-qt]')) b.onclick = () => { sfx.click(); if (b.dataset.qt === 'ops') { sheetClose = null; opsSheet(onClose); } else { sheetClose = null; questSheet(b.dataset.qt, onClose); } };
+  body.querySelector('[data-q-go]')?.addEventListener('click', () => { sfx.click(); sheetClose = null; closeSheet(); go(s.go); if (onClose) setTimeout(checkPrizes, 300); });
+  body.querySelector('[data-q-get]')?.addEventListener('click', () => { if (questStep() !== s || !questReady()) return; state.quest++; givePrize(s.prize); sheetClose = null; questSheet('quest', onClose); });
+  if (tab === 'login') loginBox(body.querySelector('.lgn'));
+}
+// LOGIN HARIAN: today's pod, the seven days of this week, and after opening the letter that came with it
+const prizeIco = (p) => (p.spin ? `<em>${p.spin[0] === 'EX' ? 'SUPER LUCKY' : `TIKET ${p.spin[0]}`}</em>` : p.item ? '<b class="lgn-i">★</b>' : p.paint ? '<b class="lgn-i lgn-c"></b>' : p.coin ? IC.coin : p.energy ? IC.bolt : IC.gem);
+function loginBox(box) {
+  const off = !clock, can = off || loginReady(), n = state.login.n, day = (can ? n : Math.max(0, n - 1)) % LOGIN.length, wk = Math.floor(day / 7), p = LOGIN[day], lit = can ? day : day + 1;
+  const letter = () => `<div class="lgn-say"><small>SURAT DARI ${LETTERS[day][0]}</small><p>"${LETTERS[day][1]}"</p></div>`;
+  const chips = () => `<div class="lgn-days">${LOGIN.slice(wk * 7, wk * 7 + 7).map((q, i) => `<div class="${i < day % 7 ? 'got' : i === day % 7 ? 'now' : ''} ${q.spin ? 'big' : ''}"><small>${wk * 7 + i + 1}</small>${prizeIco(q)}<b>${q.spin ? `${IC.gem}${q.diamond}` : q.coin || q.diamond || q.energy || (q.paint ? 'CAT' : 'ITEM')}</b></div>`).join('')}</div>`;
+  const foot = () => `<button class="btn lgn-go" data-ok>MANTAP</button><small class="lgn-next">BESOK: ${prizeLine(LOGIN[state.login.n % LOGIN.length])}<br>BOLOS NGGAK NGULANG</small>`;
+  box.innerHTML = `<canvas class="px"></canvas><div class="lgn-hd"><b>KIRIMAN BENGKEL 01</b><small>JENDELA NYALA <u>${lit}</u>/28</small></div><div class="lgn-low">${can ? chips() : letter()}</div><div class="lgn-act">${off ? '<button class="btn lgn-go" data-lg7>COBA LAGI</button><small class="lgn-next">BUTUH INTERNET BUAT<br>BUKA KIRIMAN</small>' : can ? '<button class="btn lgn-go" data-lg7>BUKA KIRIMAN</button><small class="lgn-next">28 JENDELA NYALA =<br><u>TIKET SUPER LUCKY</u></small>' : foot()}</div>${can ? '<button class="lgn-pod" data-lg7 aria-label="Buka kiriman"></button>' : ''}<div class="lgn-get" hidden></div>`;
+  const pod = kiriman(box.querySelector('canvas'), { lit, gold: !!p.spin, open: !can, thud: () => beep(70, 0.22, { type: 'triangle', vol: 0.09, slide: -30 }), light: () => [660, 880, 1320].forEach((f, i) => beep(f, 0.12, { type: 'sine', at: i * 0.07, vol: 0.05 })) });
+  const end = () => { box.querySelector('[data-ok]').onclick = () => { sfx.click(); closeSheet(); }; };
+  if (!can) return end();
+  const go1 = async () => {
+    if (off) { await askClock(); if (box.isConnected) { if (clock) loginBox(box); else toast('BELUM ADA INTERNET'); } return; }
+    if (!loginReady()) return;
+    state.login = { day: today(), n: n + 1 }; const got = givePrize(p, true); // saved before anything is shown
+    box.querySelector('.lgn-pod').remove(); box.querySelector('.lgn-act').innerHTML = ''; box.classList.add('opening'); beep(150, 0.3, { vol: 0.03, slide: 60 });
+    const lamp = pod.open(); await sleep(480); if (!box.isConnected) return;
+    const el = box.querySelector('.lgn-get'); el.innerHTML = `<span>${prizeIco(p)}<b>${p.item || p.paint ? got : `+${prizeLine(p).replace(' + ', '<br>+')}`}</b></span>`; el.hidden = false; sfx.done();
+    await lamp; if (!box.isConnected) return;
+    box.querySelector('.lgn-hd u').textContent = lit + 1; box.querySelector('.lgn-low').innerHTML = letter(); box.querySelector('.lgn-act').innerHTML = foot(); end();
+    if (lit + 1 === LOGIN.length) box.querySelector('.lgn-hd b').textContent = 'BENGKEL 01 HIDUP LAGI';
+  };
+  box.querySelectorAll('[data-lg7]').forEach((b) => { b.onclick = go1; });
+}
+$('#h-quest').addEventListener('click', () => { sfx.click(); questSheet(loginReady() ? 'login' : 'quest'); });
 
 // ---- RAKIT pity (v2.0): every wheel spin counts; the PITY_MAX-th spin without MITOS+ is MITOS+
 // (on wheels that have one). Carried over between builds.
@@ -882,8 +975,9 @@ function squadBadge() {
   b.textContent = buy ? 'BUKA' : 'ISI';
   btn.title = buy ? `SLOT ${state.unlocked + 1} BISA DIBUKA (${req.cost} KOIN)` : fill ? 'ADA SLOT SKUAD KOSONG' : '';
 }
-setInterval(() => { const e0 = state.energy; renderTop(); if (state.energy !== e0) saveHere(); }, 1000);
+setInterval(() => { const e0 = state.energy; renderTop(); if (state.energy !== e0) saveHere(); if (screen === 'hangar') pemulaTick(); }, 1000);
 $('#t-energy').addEventListener('click', () => { sfx.click(); energySheet(); });
+$('#h-topup').addEventListener('click', () => { sfx.click(); topupSheet(); });
 $('#t-diamond').addEventListener('click', () => { sfx.click(); diamondSheet(); });
 $('#t-coin').addEventListener('click', () => { sfx.click(); if (screen !== 'tempur') go('toko'); });
 
@@ -927,7 +1021,7 @@ function diamondSheet() {
       <div><span>MENANG MISI PERTAMA KALI</span><b>${IC.gem} 10-30</b></div>
       <div><span>KUMPULKAN BINTANG TIAP BAB (5/10/15)</span><b>${IC.gem} ${STAR_GOALS.map((g) => g.diamond).join('/')}</b></div>
       <div><span>${DAILY_WIN_COUNT} KEMENANGAN PERTAMA TIAP HARI</span><b>${IC.gem} ${DAILY_WIN_DIAMOND} · ${Math.max(0, DAILY_WIN_COUNT - state.daily.wins)} LAGI</b></div>
-    </div>`);
+    </div><div class="actions"><button class="btn" data-topup>TOP UP DIAMOND</button></div>`).querySelector('[data-topup]').onclick = () => { sfx.click(); topupSheet(); };
 }
 function expBar(u) {
   const need = expToNext(u.lv);
@@ -947,13 +1041,13 @@ function addExp(u, gain) {
 }
 
 // ---------------------------------------------------------------- v2.4 LATIHAN (training + feed)
-// Bays hold unit ids (index = bay). EXP accrues per second, also offline up to TRAIN.offlineH.
+// Bays hold unit ids (index = bay). EXP accrues per second, also offline, as long as the class of the ship allows.
 const TR = state.train;
 TR.lv = Math.min(TRAIN.maxLv, Math.max(1, TR.lv || 1));
 TR.bays = Array.isArray(TR.bays) ? TR.bays : [];
 // returns whole EXP given to each bay unit since the last tick
 function trainTick(now = Date.now()) {
-  const dt = Math.max(0, Math.min(now - (TR.at || now), TRAIN.offlineH * 3600e3)) / 1000;
+  const dt = Math.max(0, Math.min(now - (TR.at || now), KAPAL[state.ship.lv].jam * 3600e3)) / 1000;
   TR.at = now;
   TR.bays = TR.bays.map((id, i) => (i < trainBays(TR.lv) && unitById(id) ? id : null));
   const us = TR.bays.map(unitById).filter(Boolean);
@@ -968,11 +1062,59 @@ const trainOffline = trainTick();
 if (trainOffline >= 5) setTimeout(() => toast(`LATIHAN OFFLINE · +${trainOffline} EXP PER MESIN`), 1800);
 let trainSavedAt = 0;
 setInterval(() => {
-  const g = trainTick();
-  if (!g) return;
+  const g = trainTick(), k = shipTick();
+  if (!g && !k) return;
   if (performance.now() - trainSavedAt > 5000) { trainSavedAt = performance.now(); saveHere(); }
-  if (screen === 'koleksi' && kTab === 'latihan') trainLive(g);
+  if (g && screen === 'koleksi' && kTab === 'latihan') trainLive(g);
 }, 1000);
+// ---------------------------------------------------------------- KELAS KAPAL (js/ship.js)
+// The machine on the throne (slot 1) earns coins by itself, also while the game is closed; the ship itself is upgraded behind the command tower.
+const SH = state.ship;
+const leadPay = () => { const u = unitById(state.slots[0]); return u ? gajiLeader(SH.lv, sumU(u).grade) : 0; };
+const shipNext = () => (SH.lv < KAPAL_MAX ? KAPAL[SH.lv + 1] : null);
+const shipReady = () => { const N = shipNext(); return !!N && !SH.up && clearedCount() >= N.misi && state.coin >= N.harga; };
+let shipFirst = true, shipBadge = false, shipNew = 0;
+function shipTick(now = Date.now()) {
+  const dt = Math.max(0, Math.min(now - (SH.at || now), KAPAL[SH.lv].jam * 3600e3)) / 1000, g = (leadPay() * dt) / 3600 + (SH.carry || 0), whole = Math.floor(g);
+  SH.at = now; SH.carry = g - whole;
+  if (whole) { state.coin += whole; renderTop(); if (shipFirst && whole >= 5) setTimeout(() => toast(`LEADER NGASILIN +${whole} KOIN`), trainOffline >= 5 ? 3600 : 800); }
+  shipFirst = false;
+  if (SH.up && now >= SH.up) { SH.up = 0; SH.lv = Math.min(KAPAL_MAX, SH.lv + 1); shipNew = SH.lv; save(true); syncMarkasSquad(); }
+  if (shipNew && screen === 'hangar' && $('#sheet').hidden && $('#dialog').hidden && !$('#login:not([hidden])')) { const n = shipNew; shipNew = 0; shipDone(n); }
+  if (screen === 'hangar' && shipBadge !== shipReady()) { shipBadge = !shipBadge; syncMarkasSquad(); }
+  const c = $('#sheet [data-kp-left]'); if (c) { if (SH.up) { c.textContent = sisa(SH.up - now); $('#sheet .kp-bar i').style.width = `${shipPct(now)}%`; } else shipSheet(); }
+  return whole;
+}
+const shipPct = (now = Date.now()) => Math.min(100, Math.max(0, 100 - ((SH.up - now) / (shipNext().menit * 600)))).toFixed(1);
+const shipPic = (n) => `assets/base/kapal${n}k.png?v=1`;
+function shipDone(n) {
+  const N = KAPAL[n], O = KAPAL[n - 1]; sfx.done();
+  openSheet(`KAPAL NAIK KE KELAS ${ROMAWI[n]}!`, `<div class="kp-up"><img alt="" src="${shipPic(n)}"><p><b>${N.baru}</b></p>
+    <div class="kp-need" style="justify-content:center"><span class="ok">GARASI ${O.garasi} → ${N.garasi}</span><span class="ok">KOIN LEADER ${O.koin} → ${N.koin}/JAM</span>${N.jam > O.jam ? `<span class="ok">OFFLINE ${O.jam} → ${N.jam} JAM</span>` : ''}</div></div>
+    <div class="actions"><button class="btn" data-ok>MANTAP</button></div>`).querySelector('[data-ok]').addEventListener('click', () => { sfx.click(); closeSheet(); });
+}
+function shipSheet(see = shipNext() ? SH.lv + 1 : SH.lv) {
+  const A = KAPAL[SH.lv], N = shipNext(), B = KAPAL[see], up = see > SH.lv, lead = unitById(state.slots[0]), g = lead && sumU(lead).grade, won = clearedCount();
+  const row = (name, a, b, unit, note) => `<div class="kp-row"><span>${name}</span><b>${up && b !== a ? `${a} → <i>${b}</i>` : a}${unit}</b><small>${note}</small></div>`;
+  const body = openSheet(`KAPAL KRI-X${pad(SH.lv, 2)} · KELAS ${ROMAWI[SH.lv]}`, `<div class="kp">
+      <div><div class="kp-pic"><img alt="" src="${shipPic(see)}"><b>KELAS ${ROMAWI[see]}${up ? '' : ' · SEKARANG'}</b><small>${B.baru || 'Kapal pertama lu, masih penuh tambalan'}</small></div>
+      ${N ? `<div class="kp-tab"><button data-kp-see="${SH.lv}" class="${up ? '' : 'on'}">SEKARANG</button><button data-kp-see="${SH.lv + 1}" class="${up ? 'on' : ''}">KELAS ${ROMAWI[SH.lv + 1]}</button></div>` : ''}</div>
+      <div>${row('GARASI', A.garasi, B.garasi, ' MESIN', `Sekarang isi ${state.units.length} mesin`)}
+        ${row('KOIN DARI LEADER', gajiLeader(SH.lv, g), gajiLeader(see, g), '/JAM', lead ? `${escH(lead.name)} (${gradeTag(g)}) di takhta. Grade makin tinggi, koin makin banyak` : 'Takhta masih kosong. Isi slot 1 skuad biar ada koinnya')}
+        ${row('JALAN PAS GAME DITUTUP', A.jam, B.jam, ' JAM', 'Batas koin leader dan latihan SIMULATOR')}
+        ${!N ? '<p class="note">Kapal lu udah kelas paling tinggi.</p>' : SH.up ? `<div class="kp-bar"><i style="width:${shipPct()}%"></i></div><p class="note">Lagi dibangun ke KELAS ${ROMAWI[SH.lv + 1]} · sisa <b data-kp-left>${sisa(SH.up - Date.now())}</b>. Tetap jalan walau game ditutup.</p>`
+          : `<div class="kp-need"><span class="${won >= N.misi ? 'ok' : ''}">MENANG ${N.misi} MISI (${Math.min(won, N.misi)}/${N.misi})</span><span class="${state.coin >= N.harga ? 'ok' : ''}">${N.harga} KOIN</span><span class="ok">${lama(N.menit)}</span></div>
+            <button class="btn kp-go" data-kp-up ${shipReady() ? '' : 'disabled'}>NAIK KE KELAS ${ROMAWI[SH.lv + 1]}<small>${IC.coin}${N.harga}</small></button>`}</div>
+    </div>
+    <div class="kp-links"><button data-cgo="profil">PROFIL</button><button data-clb>LEADERBOARD</button><button data-cgo="diskusi">KOMUNITAS</button><button data-cgo="arsip">ARSIP EPISODE</button></div>`);
+  body.querySelectorAll('[data-kp-see]').forEach((b) => b.addEventListener('click', () => { sfx.click(); shipSheet(Number(b.dataset.kpSee)); }));
+  body.querySelector('[data-kp-up]')?.addEventListener('click', () => {
+    if (!shipReady()) return;
+    state.coin -= N.harga; SH.up = Date.now() + N.menit * 60e3; save(true); sfx.coin(); renderTop(); syncMarkasSquad(); shipSheet();
+  });
+  body.querySelectorAll('[data-cgo]').forEach((el) => el.addEventListener('click', () => { sfx.click(); closeSheet(); go(el.dataset.cgo); }));
+  body.querySelector('[data-clb]').addEventListener('click', () => { sfx.click(); closeSheet(); lbSheet(); });
+}
 // EXP still needed to hit the rank's level cap
 function expToCap(u) {
   const cap = lvCap(u.rank);
@@ -1007,10 +1149,12 @@ function renderHangar() {
     plate = `<div class="h-plate empty"><p class="sc-note">Bay 02 masih kosong. Putar <b>${RODA} roda</b> buat merakit mesin pertamamu.</p></div>`;
   }
   p.innerHTML = `${plate}${homeEvents()}${homeCta(u, d)}`;
+  $('#h-topup').hidden = !state.units.length; pemulaPop();
+  $('#h-quest i').hidden = !(questReady() || loginReady() || opsClaimable());
   if (u) {
     const s = sumU(u);
     px(p.querySelector('[data-t]'), s.name, { scale: 3, maxWidth: 160 });
-    px(p.querySelector('[data-g]'), s.grade, { scale: 3, color: GRADE_COLOR[s.grade] });
+    px(p.querySelector('[data-g]'), gradeTag(s.grade), { scale: 3, color: GRADE_COLOR[s.grade] });
   }
   showHomeUnit();
 }
@@ -1077,11 +1221,13 @@ function openSheet(title, html, onClose = null) {
   $('#sheet').hidden = false;
   sheetClose = onClose;
   sheetLocked = false;
+  if (hemat() && screen === 'hangar') hangar?.still(true); // MODE HP KENTANG: nothing moves behind an open window
   return $('#sheet-body');
 }
 function closeSheet() {
   if ($('#sheet').hidden) return;
   $('#sheet').hidden = true;
+  if (hemat()) hangar?.still(DIM.has(screen));
   const f = sheetClose;
   sheetClose = null;
   f?.();
@@ -1131,24 +1277,27 @@ function nameSheet({ title, intro, value, ok }, onOk) {
 // Rakit (dock): continue the draft, else build into the first empty unlocked slot.
 function requestBuild() {
   if (!state.seen.coach) { state.seen.coach = true; save(); updateCoach(); }
-  if (state.units.length >= UNIT_MAX) return fullSheet();
+  if (state.units.length >= unitMax()) return fullSheet();
   const free = state.slots.findIndex((id, i) => i < state.unlocked && !id);
   // v2.8: a normal build costs BUILD_COST coins (the very first machine stays free); SUPER LUCKY keeps its own price
   const nb = state.units.length ? BUILD_COST : 0, bc = (lucky) => (lucky ? 0 : nb);
   buildChoice((lucky, pay, ticket) => nameSheet({
-    title: `${ticket ? `TIKET ${ticket} · ` : ''}${free >= 0 ? `RAKIT MESIN · SLOT ${free + 1}` : `RAKIT MESIN · GARASI ${state.units.length + 1}/${UNIT_MAX}`}`,
+    title: `${ticket ? `TIKET ${ticket} · ` : ''}${free >= 0 ? `RAKIT MESIN · SLOT ${free + 1}` : `RAKIT MESIN · GARASI ${state.units.length + 1}/${unitMax()}`}`,
     intro: 'Kasih nama mesin tempurmu (maks 30 karakter). Habis ini putar roda part satu per satu.',
     value: '',
-    ok: ticket ? `PAKAI TIKET ${ticket} & RAKIT` : lucky || nb ? `BAYAR ${costText(buildCost(lucky, pay, bc(lucky)))} & RAKIT` : 'MULAI RAKIT',
-  }, (name) => { if (ticket ? useTicket(ticket) : payBuild(lucky, pay, bc(lucky))) startDraft(name, free, null, lucky, ticket); }), { base: nb, luckyBase: 0 });
+    ok: ticket ? `PAKAI TIKET ${ticket} & RAKIT` : lucky || nb || pay === 'emas' ? `BAYAR ${costText(buildCost(lucky, pay, bc(lucky)))} & RAKIT` : 'MULAI RAKIT',
+  }, (name) => { if (ticket ? useTicket(ticket) : payBuild(lucky, pay, bc(lucky))) startDraft(name, free, null, lucky, ticket, pay === 'emas'); }), { base: nb, luckyBase: 0 });
 }
 // What a build costs: `base` coins (0 new build, REROLL_COST reroll) plus the SUPER LUCKY price if chosen.
-const buildCost = (lucky, pay, base) => ({ coin: base + (lucky && pay === 'coin' ? LUCKY.coin : 0), diamond: lucky && pay === 'diamond' ? LUCKY.diamond : 0 });
+// TIKET EMAS: a build without BIASA parts that can be bought, a few times a week
+const emasLeft = () => EMAS_WEEK - (state.emas?.week === weekId(nowDate()) ? state.emas.n : 0);
+const buildCost = (lucky, pay, base) => (pay === 'emas' ? { coin: 0, diamond: EMAS_PRICE } : { coin: base + (lucky && pay === 'coin' ? LUCKY.coin : 0), diamond: lucky && pay === 'diamond' ? LUCKY.diamond : 0 });
 const costText = (c) => [c.diamond && `${c.diamond} DIAMOND`, c.coin && `${c.coin} KOIN`].filter(Boolean).join(' + ') || 'GRATIS';
 const canPay = (c) => state.coin >= c.coin && state.diamond >= c.diamond;
 function payBuild(lucky, pay, base) {
   const c = buildCost(lucky, pay, base);
   if (!canPay(c)) { toast(state.diamond < c.diamond ? 'DIAMOND KURANG' : 'KOIN KURANG'); return false; }
+  if (pay === 'emas') { if (emasLeft() < 1) { toast('JATAH TIKET EMAS MINGGU INI HABIS'); return false; } state.emas = { week: weekId(nowDate()), n: EMAS_WEEK - emasLeft() + 1 }; }
   state.coin -= c.coin; state.diamond -= c.diamond;
   renderTop();
   return true;
@@ -1158,25 +1307,26 @@ function buildChoice(onPick, { reroll = false, base = 0, luckyBase = base } = {}
   const P = TIERS.filter((t) => LUCKY.pct[t.key] != null && TIER[t.key].rank >= TIER.EPIK.rank);
   const odds = P.map((t) => `<li style="--c:${t.color}"><span class="tier-chip" style="--tier-bg:${t.color};--tier-ink:#0b1016">${t.label}</span><s>${t.pct}%</s><b>${LUCKY.pct[t.key]}%</b></li>`).join('');
   const word = reroll ? 'REROLL' : 'RAKIT';
-  const cD = buildCost(true, 'diamond', luckyBase), cC = buildCost(true, 'coin', luckyBase), cF = buildCost(false, null, base);
+  const cD = buildCost(true, 'diamond', luckyBase), cC = buildCost(true, 'coin', luckyBase), cF = buildCost(false, null, base), cE = buildCost(false, 'emas', 0), left = emasLeft();
   const price = (c) => [c.diamond && `${IC.gem} ${c.diamond}`, c.coin && `${IC.coin} ${c.coin}`].filter(Boolean).join(' + ');
   const body = openSheet(reroll ? 'REROLL MESIN' : 'RAKIT MESIN BARU', `<div class="lk-pick">
       <button class="lk-opt" data-lk="free" ${canPay(cF) ? '' : 'disabled'}><small>${word} BIASA</small><b>${base ? price(cF) : 'GRATIS'}</b><span>Peluang normal di tiap roda part.</span></button>
       <div class="lk-opt lk-gold"><small>★ SUPER LUCKY ${word}</small><b>HOKI-HOKIAN</b><span>Semua roda part pakai peluang lucky. Tetap untung-untungan!</span>
         <ul class="lk-odds">${odds}</ul>
         <div class="lk-pay"><button class="u-act" data-lk="diamond" ${canPay(cD) ? '' : 'disabled'}>${price(cD)}</button><button class="u-act" data-lk="coin" ${canPay(cC) ? '' : 'disabled'}>${price(cC)}</button></div></div>
+      <button class="lk-opt lk-ticket" data-lk="emas" style="--c:${STAR.TIKET.col}" ${canPay(cE) && left > 0 ? '' : 'disabled'}><small>★ TIKET EMAS · SISA ${left}/${EMAS_WEEK} MINGGU INI</small><b>${price(cE)}</b><span>${STAR.TIKET.say}</span></button>
       ${TICKETS.filter((g) => state.tickets?.[g] > 0).map((g) => `<button class="lk-opt lk-ticket" data-ticket="${g}" style="--c:${GRADE_COLOR[g]}"><small>TIKET ${g === 'EX' ? 'SUPER LUCKY' : g} · PUNYA ${state.tickets[g]}</small><b>${UPWARD[g] ? `MINIMAL ${g}` : `PASTI ${g}`}</b><span>Roda tetap diputar, tapi hasil akhirnya dijamin grade ${g}${UPWARD[g] ? ' ke atas' : ''}. Gratis, pakai 1 tiket.</span></button>`).join('')}
     </div>`);
-  body.querySelectorAll('[data-lk]').forEach((b) => b.addEventListener('click', () => { sfx.click(); closeSheet(); const k = b.dataset.lk; onPick(k !== 'free', k); }));
+  body.querySelectorAll('[data-lk]').forEach((b) => b.addEventListener('click', () => { sfx.click(); closeSheet(); const k = b.dataset.lk; onPick(k === 'diamond' || k === 'coin', k); }));
   body.querySelectorAll('[data-ticket]').forEach((b) => b.addEventListener('click', () => { sfx.click(); closeSheet(); onPick(false, null, b.dataset.ticket); }));
 }
 
 // ---- v2.8 build tickets (from REDEEM CODE): the build's grade is guaranteed to land in the band
 const TICKETS = ['GOD', 'EX+', 'EX', 'SSS', 'SS', 'S']; // EX (tournament prize) and below = that grade or better
 const UPWARD = { EX: true, SSS: true, SS: true, S: true };
-const TICKET_BAND = { GOD: [540, Infinity], 'EX+': [440, 540], EX: [360, Infinity], SSS: [250, Infinity], SS: [208, Infinity], S: [179, Infinity] }; // part-stat total, see GRADES in data.js
+const TICKET_BAND = { GOD: [540, 640], 'EX+': [440, 540], EX: [360, Infinity], SSS: [250, Infinity], SS: [208, Infinity], S: [179, Infinity] }; // part-stat total, see GRADES in data.js
 // tier weights while drawing a ticket build (the band check below has the final say)
-const TICKET_W = { GOD: { UNBOUND: 30, UNREAL: 45, MITOS: 20, LEGENDA: 5 }, 'EX+': { UNBOUND: 3, UNREAL: 30, MITOS: 42, LEGENDA: 25 }, EX: { UNBOUND: 2, UNREAL: 14, MITOS: 33, LEGENDA: 34, EPIK: 17 }, SSS: { UNBOUND: 0.8, UNREAL: 5, MITOS: 15, LEGENDA: 28, EPIK: 30, LANGKA: 21 }, SS: { UNBOUND: 0.6, UNREAL: 3, MITOS: 8, LEGENDA: 18, EPIK: 27, LANGKA: 27, BIASA: 16 }, S: { UNBOUND: 0.4, UNREAL: 1.7, MITOS: 5, LEGENDA: 13, EPIK: 23, LANGKA: 29, BIASA: 28 } };
+const TICKET_W = { GOD: { UNBOUND: 30, UNREAL: 45, OMEGA: 15, MITOS: 20, LEGENDA: 5 }, 'EX+': { UNBOUND: 3, UNREAL: 30, OMEGA: 30, MITOS: 42, LEGENDA: 25 }, EX: { UNBOUND: 2, UNREAL: 14, OMEGA: 12, MITOS: 33, LEGENDA: 34, EPIK: 17 }, SSS: { UNBOUND: 0.8, UNREAL: 5, MITOS: 15, LEGENDA: 28, EPIK: 30, LANGKA: 21 }, SS: { UNBOUND: 0.6, UNREAL: 3, MITOS: 8, LEGENDA: 18, EPIK: 27, LANGKA: 27, BIASA: 16 }, S: { UNBOUND: 0.4, UNREAL: 1.7, MITOS: 5, LEGENDA: 13, EPIK: 23, LANGKA: 29, BIASA: 28 } };
 function useTicket(g) {
   if (!(state.tickets?.[g] > 0)) { toast(`TIKET ${g} HABIS`); return false; }
   state.tickets[g]--;
@@ -1190,7 +1340,7 @@ function ticketRoll(stage, items) {
   const cur = d.picks.reduce((a, id) => a + partSum(ITEM[id]), 0);
   const rest = (cls) => {
     let mn = 0, mx = 0;
-    for (let j = stage + 1; j < wheelCount(cls); j++) { const s = poolOf(WHEELS[j], cls).map(partSum); mn += Math.min(...s); mx += Math.max(...s); }
+    for (let j = stage + 1; j < wheelCount(cls); j++) { const s = wheelOf(j, cls).map(partSum); mn += Math.min(...s); mx += Math.max(...s); }
     return [mn, mx];
   };
   const fixed = stage === WHEEL_INDEX.kelas ? null : rest(draftClass());
@@ -1207,15 +1357,18 @@ function ticketRoll(stage, items) {
   return k;
 }
 
-function startDraft(name, slot, reroll, lucky = false, ticket = null) {
-  state.draft = { picks: [], ack: 0, no: Math.max(0, ...state.units.map((u) => u.no)) + 1, name, slot, reroll, lucky, ticket };
+function startDraft(name, slot, reroll, lucky = false, ticket = null, emas = false) {
+  const hoki = !state.units.length && !state.seen.hoki && !ticket; if (hoki) state.seen.hoki = true;
+  state.draft = { hoki, picks: [], ack: 0, no: Math.max(0, ...state.units.map((u) => u.no)) + 1, name, slot, reroll, lucky, ticket, star: ticket ? null : emas ? 'TIKET' : rollStar(lucky) };
   save();
   go('gacha');
+  const S = STAR[state.draft.star];
+  if (S) { sfx.land(7); fx.rarity(7, S.col, `${S.label}!`, null, S.say.toUpperCase()); }
 }
 
 // Garage full (15 machines): never just refuse, offer a reroll of any machine.
 function fullSheet() {
-  const body = openSheet('GARASI PENUH', `<p>Garasi udah isi <b>${UNIT_MAX}/${UNIT_MAX}</b> mesin. Reroll salah satu buat ngerakit ulang:</p>
+  const body = openSheet('GARASI PENUH', `<p>Garasi udah isi <b>${state.units.length}/${unitMax()}</b> mesin.${state.ship.lv < KAPAL_MAX ? ' Naikin KELAS KAPAL biar muat lebih banyak, atau reroll' : ' Reroll'} salah satu buat ngerakit ulang:</p>
     <div class="full-opts">
       ${state.units.filter((u) => !u.ev).map((u) => `<button class="btn ghost" data-full-reroll="${u.id}">REROLL ${u.name}<small>${REROLL_COST} KOIN · LV ${u.lv}${state.slots.includes(u.id) ? ' · DI SKUAD' : ''}</small></button>`).join('')}
     </div>`);
@@ -1229,7 +1382,7 @@ function askReroll(u) {
     intro: `<b style="color:#ff8a8a">${u.name}</b> (LV ${u.lv}) akan dibongkar dan dirakit ulang dari nol: part yang terpasang, pilot, level dan EXP hilang. Isi gudang aman. Mesin lama tetap dipakai sampai rakitan baru selesai.`,
     value: u.name,
     ok: ticket ? `PAKAI TIKET ${ticket} & REROLL` : `BAYAR ${costText(buildCost(lucky, pay, REROLL_COST))} & REROLL`,
-  }, (name) => { if (ticket ? useTicket(ticket) : payBuild(lucky, pay, REROLL_COST)) startDraft(name, slotOf(u.id), u.id, lucky, ticket); }), { reroll: true, base: REROLL_COST });
+  }, (name) => { if (ticket ? useTicket(ticket) : payBuild(lucky, pay, REROLL_COST)) startDraft(name, slotOf(u.id), u.id, lucky, ticket, pay === 'emas'); }), { reroll: true, base: REROLL_COST });
 }
 
 // ---------------------------------------------------------------- gacha
@@ -1263,7 +1416,7 @@ function head(prefix, s, kicker) {
   $(`#${prefix}-class`).textContent = s.cls;
   $(`#${prefix}-pwr`).textContent = `POWER ${s.power}`;
 }
-const draftKicker = (d) => `${d.ticket ? `★ TIKET ${d.ticket} · ` : ''}${d.lucky ? '★ SUPER LUCKY · ' : ''}${d.reroll ? 'REROLL' : `RAKITAN #${pad(d.no, 3)}`} · ${d.slot >= 0 ? `SLOT ${d.slot + 1}` : 'GARASI'}`;
+const draftKicker = (d) => `${d.ticket ? `★ TIKET ${d.ticket} · ` : ''}${STAR[d.star] ? `★ ${STAR[d.star].label} · ` : ''}${d.lucky ? '★ SUPER LUCKY · ' : ''}${d.reroll ? 'REROLL' : `RAKITAN #${pad(d.no, 3)}`} · ${d.slot >= 0 ? `SLOT ${d.slot + 1}` : 'GARASI'}`;
 
 // above the spin button while a wheel waits: which part is next and what it does
 function rollHead(stage) {
@@ -1301,7 +1454,11 @@ const RODA = `${WHEELS.length - 1}-${WHEELS.length}`;
 let curItems = [];
 // SUPER LUCKY builds scale every part's chance by its tier's lucky/normal odds (class/role wheels untouched)
 const luckyW = (it) => (LUCKY.pct[it.tier] ? { ...it, w: (it.w ?? TIER[it.tier].weight) * LUCKY.pct[it.tier] / TIER[it.tier].pct } : it);
-const itemsFor = (stage) => { const items = poolOf(WHEELS[stage], draftClass()); return state.draft?.lucky ? items.map(luckyW) : items; };
+// what wheel `stage` of this build holds: a big pool shows a part of it, always the same one for this build
+// BONUS PEMAIN BARU: on the very first machine these three wheels only hold LEGENDA and up. The wheel, its list and the text beside it all say so.
+const HOKI = ['blok', 'rangka', 'lambung'], hokiAt = (stage) => !!state.draft?.hoki && HOKI.includes(WHEELS[stage]?.key);
+const wheelOf = (stage, cls) => { const d = state.draft, items = poolOf(WHEELS[stage], cls), show = wheelItems(d?.lucky ? items.map(luckyW) : items, `${d?.no}${d?.name}${stage}`, STAR[d?.star]?.pct); return hokiAt(stage) ? show.filter((it) => TIER[it.tier].rank >= TIER.LEGENDA.rank) : show; };
+const itemsFor = (stage) => wheelOf(stage, draftClass());
 const chipCol = (it) => (it.ink && !TIER[it.tier].budget ? it.ink : TC(it.tier));
 
 function aimGacha() {
@@ -1325,7 +1482,7 @@ function renderSkip() {
 function openGacha() {
   const d = state.draft;
   autoN = 0; renderAuto(); renderPity();
-  gScreen.classList.toggle('lucky', !!d.lucky);
+  gScreen.classList.toggle('lucky', !!(d.lucky || d.star));
   if (d.ack >= wheelsLeft()) return finishUnit();
   renderSkip();
   if (d.picks.length > d.ack) enterReveal(false);
@@ -1347,9 +1504,9 @@ function enterReady() {
   const d = state.draft;
   const stage = d.ack;
   const w = WHEELS[stage];
-  phase = 'ready';
+  phase = 'ready'; renderPity();
   gScreen.classList.remove('revealing', 'spinning');
-  gScreen.classList.toggle('lucky', !!d.lucky);
+  gScreen.classList.toggle('lucky', !!(d.lucky || d.star));
   $('#g-reveal').hidden = true;
   const s = summarize(draftPicks(stage), d.name);
   head('g', s, draftKicker(d));
@@ -1380,7 +1537,7 @@ function enterReveal(fresh, quick) {
   const card = $('#g-reveal');
   card.hidden = false;
   card.style.setProperty('--c', t.color);
-  card.innerHTML = `<div class="rv-top"><span class="tier-chip" style="--tier-bg:${t.color};--tier-ink:#0b1016">${t.label}</span><small>${w.title} · ${pct(chance(d.lucky ? luckyW(it) : it))}</small></div>
+  card.innerHTML = `<div class="rv-top"><span class="tier-chip" style="--tier-bg:${t.color};--tier-ink:#0b1016">${t.label}</span><small>${w.title} · ${pct(chance(itemsFor(stage).find((x) => x.id === it.id) || it))}</small></div>
     <div class="rv-name"></div>
     ${revealExtra(it, s) || `<div class="rv-delta">${STAT_KEYS.filter((k) => delta[k]).map((k) => `<span style="--c:${STAT_COLOR[k]}" class="${delta[k] < 0 ? 'neg' : ''}">${delta[k] > 0 ? '+' : ''}${delta[k]} ${STAT_LABEL[k]}</span>`).join('') || '<span>STAT TIDAK BERUBAH</span>'}</div>`}`;
   px(card.querySelector('.rv-name'), it.short, { scale: 3, color: t.color, maxWidth: card.clientWidth - 30 });
@@ -1400,7 +1557,7 @@ function enterReveal(fresh, quick) {
 function revealExtra(it, s) {
   if (it.slot === 'kelas') return `<div class="rv-info"><span>${CLASSES[it.key].desc}</span></div>`;
   if (it.slot === 'role') { const R = ROLES[it.key]; return `<div class="rv-info" style="--c:${R.col}"><span><em>${R.active}</em> ${R.act}</span></div>`; }
-  if (it.slot === 'rangka' && s.passive) return `<div class="rv-info"><span><em>${s.passive.name}</em> ${s.passive.text}</span></div>`;
+  if (it.slot === 'rangka' && s.passive) return `<div class="rv-info"><span><em>${s.passive.name}</em> ${tp(s.passive.text)}</span></div>`;
   return '';
 }
 
@@ -1477,7 +1634,8 @@ function renderAuto() {
   b.classList.toggle('on', !!autoN);
 }
 function renderPity() {
-  const n = wheelPity();
+  const n = wheelPity(), d = state.draft;
+  if (d && hokiAt(d.ack)) { $('#g-pity').innerHTML = `<small><b>BONUS PEMAIN BARU ${HOKI.indexOf(WHEELS[d.ack].key) + 1}/3</b></small><small>RODA INI PASTI LEGENDA+</small>`; return; }
   $('#g-pity').innerHTML = `<small>MITOS+ PASTI DALAM <b>${PITY_MAX - n}</b> SPIN</small><span class="bar"><i style="width:${(n / PITY_MAX) * 100}%"></i></span>`;
 }
 $('#g-auto').addEventListener('click', async () => {
@@ -1511,7 +1669,7 @@ function finishUnit() {
     const si = d.slot >= 0 && !state.slots[d.slot] ? d.slot : state.slots.findIndex((id, k) => k < state.unlocked && !id);
     if (si >= 0) state.slots[si] = unit.id;
   }
-  state.units.push(unit);
+  state.units.push(unit); addXp('rakit');
   const slotNo = state.slots.indexOf(unit.id);
   if (!unitById(state.showcase)) state.showcase = unit.id;
   state.draft = null;
@@ -1524,7 +1682,7 @@ function finishUnit() {
   if (state.units.length === 1 && !old) {
     setTimeout(() => dialog([
       `Mantap, Komandan! <b>${s.name}</b> lulus uji dengan <b>Grade ${s.grade}</b>.`,
-      `Class <b>${s.cls}</b> punya trait <b>${s.passive.name}</b>: ${s.passive.text}`,
+      `Class <b>${s.cls}</b> punya trait <b>${s.passive.name}</b>: ${tp(s.passive.text)}`,
     ], updateCoach), 900);
   }
 }
@@ -1557,7 +1715,7 @@ function cardParts(u, s) {
       const it = s.by[k];
       return `<div class="slot-t" style="--c:${TC(it.tier)}">${itemIco(it)}<div><small>${SLOT_TITLE[k]}</small><b>${it.short}</b><span>${TIER[it.tier].label}</span></div></div>`;
     }).join('')}</div>
-    <p class="cd-note">${u.ev ? 'Badan asli dari luar angkasa.' : 'Part nempel permanen dari hasil roda.'} ${u.ev ? 'Mesin event ga bisa di-reroll.' : 'Mau part lain? <b>REROLL</b> mesinnya.'} Yang bisa diganti cuma aksesoris dan pilot.</p>
+    <p class="cd-note">${u.ev ? 'Badan asli dari luar angkasa.' : 'Part nempel permanen dari hasil roda.'} ${u.ev ? 'Mesin event ga bisa di-reroll.' : 'Mau part lain? <b>REROLL</b>, atau ambil 1 part dari mesin lain lewat <b>TEMPA</b>.'}</p>
     <div class="cd-line"><span><i class="cd-paint" style="background:${s.paint}"></i>${s.by.cat.short}<small>Warna cat</small></span><button class="u-act ghost" data-recolor="${u.id}">CAT ULANG</button></div>
     <p class="cd-note">Bawaan rakitan: ${s.by.blok.short} · ${s.role} · ${s.by.misi?.short || '-'}</p>`;
 }
@@ -1578,8 +1736,8 @@ function cardSkills(u, s) {
   const cs = combatStats(u), R = ROLES[cs.role];
   const li = (tag, name, text, col) => `<li style="--c:${col}"><small>${tag}</small><b>${name}</b><span>${text}</span></li>`;
   const op = skillsOf(machineOf(u, s)).map(([k, t, name, text], i) => `<div style="--c:${i > 4 ? '#ffd34a' : i ? '#45e3ff' : '#ff9a4a'}"><canvas data-op="${k}"></canvas><small>${t}</small><b>${name}</b><p>${text}</p></div>`).join('');
-  return `<p class="cd-note"><b>DI EXPEDITION</b> · kepakai pas lu nyetir mesin ini.</p><div class="cd-op">${op}</div><p class="cd-note"><b>DI KAMPANYE, INFINITE, BOSS & TURNAMEN</b></p><ul class="cd-skills">${li(`${cs.role} · AKTIF`, R.active, `${R.act} Jeda ${R.cd} dtk.`, R.col)}${li(`${cs.role} · PASIF`, R.passive, R.pas, R.col)}
-    ${li(s.kelas, s.passive.name, s.passive.text, (CLASSES[s.kelas] || CLASSES.MECHA).col)}
+  return `<p class="cd-note"><b>DI EXPEDITION</b> · kepakai pas lu nyetir mesin ini.</p><div class="cd-op">${op}</div><p class="cd-note"><b>DI KAMPANYE, INFINITE, BOSS & TURNAMEN</b></p><ul class="cd-skills">${li(`${cs.role} · AKTIF`, R.active, `${R.act} Jeda ${R.cd} dtk.`, R.col)}${li(`${cs.role} · PASIF`, R.passive, tp(R.pas), R.col)}
+    ${li(s.kelas, s.passive.name, tp(s.passive.text), (CLASSES[s.kelas] || CLASSES.MECHA).col)}
     ${cs.shield ? li('PERISAI', 'TANGKIS DEPAN', `Tahan 70% damage dari depan, kapasitas ${Math.round(cs.hpMax * cs.shield.k)}.`, '#45e3ff') : ''}
     ${[cs.basic, ...cs.skills].map((k) => li(k.basic ? 'SERANGAN DASAR' : `SKILL · ${skillCost(k)} ENERGI`, k.name, k.desc, TC(k.tier))).join('')}</ul>`;
 }
@@ -1603,6 +1761,7 @@ function renderCard(id) {
   $('#c-actions').innerHTML = unit.ev ? `<button class="btn ${isShow ? 'on' : 'btn-ghost'}" data-show="${unit.id}">${isShow ? '★ DIPAJANG' : 'PAJANG'}</button><span class="cd-ev">LIMITED EVENT<small>Cuma dari fragment, ga bisa di-reroll</small></span>
     <button class="btn btn-ghost btn-danger" data-remove="${unit.id}">BUANG</button>`
     : `<button class="btn ${isShow ? 'on' : 'btn-ghost'}" data-show="${unit.id}">${isShow ? '★ DIPAJANG' : 'PAJANG'}</button>
+    <button class="btn" data-tempa="${unit.id}" ${busy ? 'disabled' : ''}>TEMPA</button>
     <button class="btn" data-reroll="${unit.id}" ${busy ? 'disabled' : ''}>${busy ? 'SEDANG REROLL' : 'REROLL'}<small>${IC.coin}${REROLL_COST}</small></button>
     <button class="btn btn-ghost btn-danger" data-remove="${unit.id}" ${busy ? 'disabled' : ''}>BUANG</button>`;
 }
@@ -1613,17 +1772,21 @@ function recolorSheet(u) {
   if (!u) return;
   if (state.draft?.reroll === u.id) return toast('MESIN INI LAGI DI-REROLL');
   const wi = WHEEL_INDEX.cat, cur = ITEM[u.picks[wi]], s = sumU(u);
+  const own = Object.keys(state.cat).filter((id) => state.cat[id] > 0 && ITEM[id]).map((id) => ITEM[id]).sort((a, b) => TIER[b.tier].rank - TIER[a.tier].rank);
   const body = openSheet(`CAT ULANG · ${u.name}`, `<div class="item-head" style="--c:${TC(cur.tier)}"><div><small>CAT SEKARANG · ${TIER[cur.tier].label}</small><b>${cur.name.toUpperCase()}</b></div></div>
-    <p>Putar roda <b>SKEMA CAT</b> sekali lagi, cat lama diganti hasil baru. Cat ikut ngitung grade, jadi bisa naik atau turun (sekarang <b>Grade ${s.grade}</b>).</p>
-    <p class="note">Makin langka makin mewah: EPIK satin · LEGENDA metalik · MITOS lapis kaca · UNREAL mutiara + trim nyala · UNBOUND krom.</p>
+    <h3 class="pal-h">PALET PUNYA LU</h3>${own.length ? `<div class="pal-own">${own.map((it) => `<button data-pal="${it.id}" style="--c:${TC(it.tier)}" ${it.id === cur.id ? 'disabled' : ''}>${itemIco(it)}<b>${it.short}</b><small>${TIER[it.tier].label} · X${state.cat[it.id]}</small></button>`).join('')}</div>` : '<p class="note">Belum punya. Buka <b>PETI WARNA</b> di TOKO buat ngumpulin palet.</p>'}
+    <p>Atau putar roda <b>SKEMA CAT</b> sekali lagi, cat lama diganti hasil baru. Cat ikut ngitung grade, jadi bisa naik atau turun (sekarang <b>Grade ${s.grade}</b>).</p>
+    <p class="note">Makin langka makin mewah: EPIK satin · LEGENDA metalik · MITOS lapis kaca · ASCENDANT mutiara + trim nyala · ETERNAL krom.</p>
     <div class="actions"><button class="btn btn-ghost" data-rc="coin" ${state.coin < RECOLOR.coin ? 'disabled' : ''}>CAT BIASA<small>${RECOLOR.coin} KOIN</small></button>
     <button class="btn" data-rc="diamond" ${state.diamond < RECOLOR.diamond ? 'disabled' : ''}>★ CAT LUCKY<small>${RECOLOR.diamond} DIAMOND</small></button></div>`);
   body.querySelectorAll('[data-rc]').forEach((b) => b.addEventListener('click', () => {
     const lucky = b.dataset.rc === 'diamond';
     if (lucky ? state.diamond < RECOLOR.diamond : state.coin < RECOLOR.coin) return toast(lucky ? 'DIAMOND KURANG' : 'KOIN KURANG');
     if (lucky) state.diamond -= RECOLOR.diamond; else state.coin -= RECOLOR.coin;
-    const items = poolOf(WHEELS[wi], s.kelas).map((it) => (lucky ? luckyW(it) : it));
-    const it = items[rollWheel(items)];
+    const items = wheelItems(poolOf(WHEELS[wi], s.kelas).map((it) => (lucky ? luckyW(it) : it)), '');
+    paint(items[rollWheel(items)]);
+  }));
+  const paint = (it) => {
     u.picks = u.picks.slice(); u.picks[wi] = it.id;
     save(); renderTop(); closeSheet();
     const after = sumU(u), t = TIER[it.tier];
@@ -1631,28 +1794,80 @@ function recolorSheet(u) {
     sfx.land(t.rank);
     fx.rarity(t.rank, t.color, `${t.label}!`, { x: gameW() / 2, y: gameH() / 2 }, `SKEMA CAT · ${it.name.toUpperCase()}`);
     toast(after.grade === s.grade ? `CAT BARU: ${it.name.toUpperCase()}` : `CAT BARU: ${it.name.toUpperCase()} · GRADE ${s.grade} → ${after.grade}`);
+  };
+  body.querySelectorAll('[data-pal]').forEach((b) => b.addEventListener('click', () => { // tapped twice: a can is gone once used
+    if (!b.classList.contains('sure')) { sfx.click(); body.querySelectorAll('[data-pal]').forEach((x) => { x.classList.toggle('sure', x === b); x.querySelector('small').textContent = x === b ? 'TAP LAGI BUAT PAKAI' : `${TIER[ITEM[x.dataset.pal].tier].label} · X${state.cat[x.dataset.pal]}`; }); return; }
+    if (!(state.cat[b.dataset.pal] > 0)) return;
+    state.cat[b.dataset.pal]--; paint(ITEM[b.dataset.pal]);
   }));
 }
-// Drop machines for good: accessories back to the gudang (sold if it is full), every reference cleared.
-// Returns the coins from accessories that didn't fit.
+// TEMPA: one part of another machine of the same class moves onto this one; that machine is gone, and so is the old part.
+// Prices and the same-class rule were set with a simulation: EX after about 80 built machines, EX+ 160, GOD 360 (250k coins, 3,800 diamonds; a busy player earns about 200 a day).
+const TEMPA = { RONGSOK: [100, 10], BIASA: [100, 10], LANGKA: [200, 20], EPIK: [500, 50], LEGENDA: [1200, 100], MITOS: [3000, 200], OMEGA: [5000, 280], UNREAL: [8000, 400], UNBOUND: [20000, 800] }; // coins, diamonds
+const TEMPA_SLOT = { blok: 'FAKSI', rangka: 'KAKI', lambung: 'BADAN', kepala: 'KEPALA', reaktor: 'INTI', turret: 'SENJATA ATAS', kiri: 'LENGAN KIRI', kanan: 'LENGAN KANAN', cat: 'CAT', modul: 'MODUL', misi: 'MEDAN DEBUT' }; // the pilot moves through the gudang
+// The game looks for the parts that make this machine stronger, the player only picks one: list, then before and after, then the result.
+function tempaSheet(u) {
+  if (!u || u.ev) return;
+  if (state.draft?.reroll === u.id) return toast('MESIN INI LAGI DI-REROLL');
+  const s = sumU(u), face = (by, grade) => `<img src="${portrait(by, { size: 128, grade })}" alt="">`;
+  const donors = state.units.filter((x) => x.id !== u.id && !x.ev && x.id !== state.draft?.reroll).map((x) => ({ x, q: sumU(x) })).filter(({ q }) => q.kelas === s.kelas);
+  const offers = donors.flatMap(({ x, q }) => WHEELS.map((w, i) => ({ w, i, x, q, it: ITEM[x.picks[i]], now: ITEM[u.picks[i]] }))).filter((o) => TEMPA_SLOT[o.w.key] && o.it && o.now && o.it.id !== o.now.id).map((o) => {
+    const picks = u.picks.slice(); picks[o.i] = o.it.id;
+    const after = summarize(picks, u.name, u.lv, u.acc, u);
+    return { ...o, picks, after, up: after.power - s.power, coin: TEMPA[o.it.tier][0], gem: TEMPA[o.it.tier][1] };
+  }).filter((o) => o.up > 0).sort((a, b) => b.up - a.up);
+  const price = (o) => `${IC.coin}${o.coin} ${IC.gem}${o.gem}`;
+  const grade = (g) => `<b class="tp-g" style="color:${GRADE_COLOR[g]}">${g}</b>`;
+  // the part that goes, an arrow, the part that comes
+  const half = (it, cls, tag) => `<span class="${cls}" style="--c:${TC(it.tier)}">${itemIco(it)}<span>${tag}<b>${it.short}</b><small>${TIER[it.tier].label}</small></span></span>`;
+  const swap = (o, a = '', b = '') => `<span class="tp-swap">${half(o.now, 'old', a)}<i></i>${half(o.it, 'new', b)}</span>`;
+  const list = () => {
+    const body = openSheet('TEMPA', `<div class="tp-how"><span>${donors[0] ? face(donors[0].q.by, donors[0].q.grade) : ''}<small>MESIN LAIN<br><b class="tp-bad">HANCUR</b></small></span><i>1 PART PINDAH</i><span>${face(s.by, s.grade)}<small>${escH(u.name)}<br><b class="tp-ok">MAKIN KUAT</b></small></span></div>
+      ${offers.length ? `<h3 class="pal-h">PILIH PART BUAT ${escH(u.name)}</h3><div class="tp-grid">${offers.map((o, k) => `<button data-tp="${k}" style="--c:${TC(o.it.tier)}"><span class="tp-top"><b>${TEMPA_SLOT[o.w.key]}</b><small>dari ${escH(o.x.name)}</small></span><em>+${o.up} <small>POWER</small></em>${swap(o)}<small class="tp-c">${price(o)}</small></button>`).join('')}</div>`
+    : `<p class="tp-none">${donors.length ? `Mesin <b>${s.kelas}</b> lain di garasi lu belum punya part yang lebih bagus.` : `Belum ada mesin <b>${s.kelas}</b> lain di garasi. Part cuma bisa pindah antar mesin sekelas.`}</p><div class="actions"><button class="btn" data-go="gacha">RAKIT MESIN BARU</button></div>`}`);
+    body.scrollTop = 0;
+    body.querySelectorAll('[data-tp]').forEach((b) => b.addEventListener('click', () => { sfx.click(); confirm(offers[b.dataset.tp]); }));
+  };
+  const confirm = (o) => {
+    const lack = [o.coin > state.coin && `${o.coin - state.coin} KOIN`, o.gem > state.diamond && `${o.gem - state.diamond} DIAMOND`].filter(Boolean).join(' + '), squad = slotOf(o.x.id) >= 0;
+    const body = openSheet('TEMPA', `<div class="tp-duel"><div class="tp-out">${face(o.q.by, o.q.grade)}<b>${escH(o.x.name)}</b><small>${o.q.grade} · LV ${o.x.lv}</small><strong>HANCUR</strong></div>
+      <div class="tp-part" style="--c:${TC(o.it.tier)}"><small>${TEMPA_SLOT[o.w.key]}</small>${swap(o, '<small>DILEPAS</small>', '<small>DIPASANG</small>')}</div>
+      <div class="tp-in">${face(o.after.by, o.after.grade)}<b>${escH(u.name)}</b><small>POWER ${s.power} → <u>${o.after.power}</u></small>${o.after.grade === s.grade ? `<small>GRADE ${grade(s.grade)}</small>` : `<small>GRADE ${grade(s.grade)} → ${grade(o.after.grade)}</small>`}</div></div>
+      <p class="note">${squad ? `<b class="tp-bad">${escH(o.x.name)} lagi ada di skuad lu.</b> ` : ''}${escH(o.x.name)} hilang selamanya bareng level dan pilotnya, aksesorisnya balik ke gudang. Part lama lu (${o.now.short}) juga hilang.</p>
+      <div class="actions"><button class="btn btn-ghost" data-no>KEMBALI</button><button class="btn" data-yes ${lack ? 'disabled' : ''}>${lack ? `KURANG ${lack}` : 'TEMPA'}<small>${price(o)}</small></button></div>`);
+    body.scrollTop = 0;
+    body.querySelector('[data-no]').onclick = () => { sfx.click(); list(); };
+    body.querySelector('[data-yes]').onclick = () => {
+      if (state.coin < o.coin || state.diamond < o.gem || !unitById(u.id) || !unitById(o.x.id)) return;
+      state.coin -= o.coin; state.diamond -= o.gem; u.picks = o.picks;
+      removeUnits([o.x.id]); // saves as well
+      if (screen === 'card') renderCard(u.id);
+      done(o);
+    };
+  };
+  const done = (o) => {
+    const t = TIER[o.it.tier]; sfx.land(t.rank);
+    const body = openSheet('TEMPA BERHASIL', `<div class="tp-win" style="--c:${t.color}">${face(o.after.by, o.after.grade)}<div><b>${escH(u.name)}</b><p>POWER ${s.power} → <u>${o.after.power}</u></p><p>GRADE ${o.after.grade === s.grade ? grade(s.grade) : `${grade(s.grade)} → ${grade(o.after.grade)}`}</p><small>${o.it.short} udah kepasang.</small></div></div>
+      <div class="actions"><button class="btn btn-ghost" data-again>TEMPA LAGI</button><button class="btn" data-ok>SELESAI</button></div>`);
+    body.querySelector('[data-again]').onclick = () => { sfx.click(); tempaSheet(unitById(u.id)); };
+    body.querySelector('[data-ok]').onclick = () => { sfx.click(); closeSheet(); };
+  };
+  list();
+}
+// Drop machines for good: accessories back to the gudang (always, also past its limit: a CELESTIAL must never be sold by itself), every reference cleared.
 function removeUnits(ids) {
-  let sold = 0;
   for (const id of ids) {
     const u = unitById(id);
     if (!u || state.draft?.reroll === id) continue;
     for (const k of ACC_KEYS.filter((k2) => u.acc?.[k2])) {
-      const lv = u.accLv?.[k] || 1;
-      if (state.inv.length < INV_MAX) state.inv.push({ uid: newUid(), id: u.acc[k], lv });
-      else sold += SCRAP[ITEM[u.acc[k]].tier] * lv;
+      state.inv.push({ uid: newUid(), id: u.acc[k], lv: u.accLv?.[k] || 1 });
     }
     state.units = state.units.filter((x) => x.id !== id);
     state.slots = state.slots.map((x) => (x === id ? null : x));
     if (state.showcase === id) state.showcase = null;
     TR.bays = TR.bays.map((x) => (x === id ? null : x));
   }
-  state.coin += sold;
   save(); renderTop();
-  return sold;
 }
 // v2.8: throw a machine out of the garage. Installed parts go with it; accessories go back to the gudang.
 function askRemove(u) {
@@ -1670,9 +1885,9 @@ function askRemove(u) {
   body.querySelector('[data-no]').addEventListener('click', () => { sfx.click(); closeSheet(); });
   yes.addEventListener('click', () => {
     if (!unitById(u.id)) return closeSheet();
-    const sold = removeUnits([u.id]);
+    removeUnits([u.id]);
     sfx.click(); closeSheet();
-    toast(`${u.name} DIBUANG${sold ? ` · GUDANG PENUH, AKSESORIS DIJUAL +${sold} KOIN` : ''}`);
+    toast(`${u.name} DIBUANG`);
     go('koleksi');
   });
   setTimeout(() => input.focus(), 60);
@@ -1682,6 +1897,8 @@ document.addEventListener('click', (e) => {
   const rr = e.target.closest('[data-reroll]');
   const rm = e.target.closest('[data-remove]');
   if (rm) { sfx.click(); return askRemove(unitById(rm.dataset.remove)); }
+  const tp = e.target.closest('[data-tempa]');
+  if (tp) { sfx.click(); return tempaSheet(unitById(tp.dataset.tempa)); }
   const rc = e.target.closest('[data-recolor]');
   if (rc) { sfx.click(); return recolorSheet(unitById(rc.dataset.recolor)); }
   if (!sh && !rr) return;
@@ -1845,7 +2062,7 @@ function unitCardHtml(u, label, show, building, actions) {
 function paintCard(li, u) {
   const s = sumU(u);
   li.style.setProperty('--c', (CLASSES[s.kelas] || CLASSES.MECHA).col);
-  px(li.querySelector('[data-g]'), s.grade, { scale: 3, color: GRADE_COLOR[s.grade] });
+  px(li.querySelector('[data-g]'), gradeTag(s.grade), { scale: 3, color: GRADE_COLOR[s.grade] });
 }
 const roleChip = (r) => `<i class="role-chip" style="--c:${ROLES[r].col}">${r}</i>`;
 function synergyHtml(roles) {
@@ -1855,7 +2072,7 @@ function synergyHtml(roles) {
   return Object.keys(n).sort((a, z) => n[z] - n[a]).map((r) => {
     const on = syn.find((s) => s.key === r);
     const pips = Array.from({ length: Math.max(2, Math.min(3, n[r])) }, (_, i) => `<i class="${i < n[r] ? 'on' : ''}"></i>`).join('');
-    return `<div class="syn ${on ? 'on' : ''}" style="--c:${ROLES[r].col}"><span class="syn-pips">${pips}</span><b>${r}</b><small>${on ? on.text : `+1 lagi: ${SYNERGY[r].text(2)}`}</small></div>`;
+    return `<div class="syn ${on ? 'on' : ''}" style="--c:${ROLES[r].col}"><span class="syn-pips">${pips}</span><b>${r}</b><small>${tp(on ? on.text : `+1 lagi: ${SYNERGY[r].text(2)}`)}</small></div>`;
   }).join('');
 }
 
@@ -1875,7 +2092,7 @@ function renderSquad() {
   $('#k-syn').innerHTML = roles.length ? `<small class="sec">SINERGI ROLE SKUAD</small><div class="k-syn">${synergyHtml(roles)}</div>` : '';
   const d = state.draft;
   const show = padUnit();
-  const canBuild = state.units.length < UNIT_MAX;
+  const canBuild = state.units.length < unitMax();
   $('#k-list').replaceChildren(...state.slots.map((id, i) => {
     const li = document.createElement('li');
     const u = unitById(id);
@@ -1906,7 +2123,7 @@ function renderSquad() {
   const gBuilding = d && !(d.slot >= 0) && !d.reroll;
   if (garPick) for (const id of [...garPick]) if (!bench.some((u) => u.id === id)) garPick.delete(id);
   const pickable = bench.filter((u) => d?.reroll !== u.id);
-  $('#k-garage').innerHTML = `<div class="pick-head"><small class="sec">GARASI · ${bench.length} CADANGAN · TOTAL ${state.units.length}/${UNIT_MAX}</small>
+  $('#k-garage').innerHTML = `<div class="pick-head"><small class="sec">GARASI · ${bench.length} CADANGAN · TOTAL ${state.units.length}/${unitMax()}</small>
     ${pickable.length ? (garPick ? '' : '<button class="u-act ghost" data-gpick="on">PILIH & BUANG</button>') : ''}</div>
     ${garPick ? `<div class="pick-bar"><b>${garPick.size} MESIN DIPILIH</b><small>Tap kartu mesin garasi buat pilih</small>
       <button class="u-act ghost" data-gpick="all">PILIH SEMUA</button><button class="u-act ghost" data-gpick="off">BATAL</button>
@@ -1924,7 +2141,7 @@ function renderSquad() {
     const li = document.createElement('li');
     li.className = 'sq-card empty';
     li.innerHTML = `<div class="sq-art"><span class="sq-plus">+</span><span class="sq-slot">G</span></div>
-      <b>${gBuilding ? 'SEDANG DIRAKIT' : 'MESIN BARU'}</b><small>${gBuilding ? `${d.name} · RODA ${d.ack}/${wheelsLeft()}` : `Garasi masih muat ${UNIT_MAX - state.units.length} mesin.`}</small>
+      <b>${gBuilding ? 'SEDANG DIRAKIT' : 'MESIN BARU'}</b><small>${gBuilding ? `${d.name} · RODA ${d.ack}/${wheelsLeft()}` : `Garasi masih muat ${unitMax() - state.units.length} mesin.`}</small>
       <button class="u-act" data-go="gacha" ${d && !gBuilding ? 'disabled' : ''}>${gBuilding ? 'LANJUT RAKIT' : 'RAKIT'}</button>`;
     gl.append(li);
   }
@@ -1952,7 +2169,7 @@ function pickSheet(title, list, onPick, ref = null) {
         ${card(u, s, u === weakest ? '<em class="pk-tag">PALING LEMAH</em>' : '')}
         ${d != null ? `<span class="pk-d ${d >= 0 ? 'up' : 'down'}">${d >= 0 ? '▲ +' : '▼ '}${d} POWER SKUAD</span>` : ''}</button></li>`;
     }).join('')}</ul>`);
-  body.querySelectorAll('[data-g]').forEach((el) => px(el, el.dataset.g, { scale: 2, color: GRADE_COLOR[el.dataset.g] }));
+  body.querySelectorAll('[data-g]').forEach((el) => px(el, gradeTag(el.dataset.g), { scale: 2, color: GRADE_COLOR[el.dataset.g] }));
   body.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => { sfx.click(); closeSheet(); onPick(b.dataset.pick); }));
 }
 // ATUR on a squad card: everything you can do with that machine, one button each
@@ -2039,7 +2256,7 @@ function renderTrain() {
   if (!state.units.some((u) => u.id === feedSel)) feedSel = TR.bays.find(Boolean) || state.units[0]?.id || null;
   const fu = unitById(feedSel);
   box.innerHTML = `<section class="lt-sim">
-      <header><div><small>SIMULATOR</small><span data-tr-lvpx></span></div><p><b>${fmtRate(trainRate(lv))} EXP</b> per detik tiap mesin<small>Tetap jalan pas game ditutup, maks ${TRAIN.offlineH} jam</small></p>
+      <header><div><small>SIMULATOR</small><span data-tr-lvpx></span></div><p><b>${fmtRate(trainRate(lv))} EXP</b> per detik tiap mesin<small>Tetap jalan pas game ditutup, maks ${KAPAL[state.ship.lv].jam} jam</small></p>
         <button class="btn" data-tr-up ${max || state.coin < cost ? 'disabled' : ''}>${max ? 'LV MAKS' : `NAIK LV<small>${IC.coin}${cost}</small>`}</button></header>
       <ul class="tr-bays">${TRAIN.bayLv.map((_, i) => bayHtml(i)).join('')}</ul>
     </section>
@@ -2156,6 +2373,7 @@ function pilotFace(item) {
 // Item icons, tinted by rarity (item_ico.js): accessories by kind, parts by slot.
 const icoUrl = new Map();
 function itemIco(it) {
+  if (it.slot === 'cat') return `<i class="ii pal" style="--c:${TC(it.tier)};--p1:${it.color};--p2:${it.color2};--p3:${it.trim}"></i>`;
   const col = TC(it.tier), key = it.slot === 'pilot' ? it.id : (it.acc ? it.kind : it.slot) + col;
   if (!icoUrl.has(key)) icoUrl.set(key, (it.slot === 'pilot' ? pilotFace(it) : bitmap(icoRows(it), { '#': col, o: '#f2f8ff', d: '#3a4a5c' })).toDataURL());
   return `<i class="ii" style="--c:${col}"><img alt="" src="${icoUrl.get(key)}"></i>`;
@@ -2239,7 +2457,7 @@ function itemInfo(item, alv = 1) {
   if (item.acc) extra = `<div class="passive acc"><small>AKSESORIS · ${ACC_SLOTS.find((x) => x.key === item.slot).hint}</small><b>${item.name}${alv > 1 ? ` · LV ${alv}` : ''}</b><span>${accText(item, alv)}.${alv < ACC_MAX_LV ? ' Gabung 2 yang sama (level sama) = naik level.' : ' LEVEL MAKS.'}</span></div>`;
   if (item.slot === 'kiri' || item.slot === 'kanan') { const W = ARMS[item.kind] || ARMS.junk; extra = `<div class="passive"><small>${FAM[W.fam]} · JANGKAUAN ${W.range}</small><b>${W.name} / ${W.skn}</b><span>${W.desc}. Jadi serangan dasar kalau dipasang di lengan utama, versi skill (energi) di lengan lain.</span></div>`; }
   else if (SKILL_SLOTS.includes(item.slot)) { const sk = skillOf(item); extra = `<div class="passive"><small>SKILL</small><b>${sk.name}</b><span>${sk.desc} · butuh ${skillCost(sk)} energi</span></div>`; }
-  if (item.slot === 'rangka' || item.slot === 'lambung' || item.slot === 'kepala') { const p = passiveOf({ kelas: { key: item.cls }, rangka: item.slot === 'rangka' ? item : null }); extra = `<div class="passive"><small>KHUSUS CLASS ${item.cls}${item.sub ? ` · ${item.sub}` : ''}</small><b>${p.name}</b><span>${item.slot === 'rangka' ? p.text : item.slot === 'kepala' ? 'Kepala untuk class ini saja.' : 'Hull untuk class ini saja.'}</span></div>`; }
+  if (item.slot === 'rangka' || item.slot === 'lambung' || item.slot === 'kepala') { const p = passiveOf({ kelas: { key: item.cls }, rangka: item.slot === 'rangka' ? item : null }); extra = `<div class="passive"><small>KHUSUS CLASS ${item.cls}${item.sub ? ` · ${item.sub}` : ''}</small><b>${p.name}</b><span>${item.slot === 'rangka' ? tp(p.text) : item.slot === 'kepala' ? 'Kepala untuk class ini saja.' : 'Hull untuk class ini saja.'}</span></div>`; }
   if (item.slot === 'pilot') { const p = pilotPassive(item); extra = `<div class="passive"><small>PASIF PILOT</small><b>${p.name}</b><span>${p.text}</span></div>`; }
   const op = TIER[item.tier]?.op ? Math.round(TIER[item.tier].op * (item.acc ? item.opk : item.share || 1) * 100) : 0;
   const opTag = op ? `<span class="op-tag" style="--c:${TC(item.tier)}">${TIER[item.tier].label}: HP & SERANGAN +${op}%</span>` : '';
@@ -2411,7 +2629,6 @@ const clearedCount = () => MISSIONS.filter((m) => state.stars[m.id] > 0).length;
 const missionOpen = (m) => m.i === 0 || state.stars[MISSIONS[m.i - 1].id] > 0;
 const chapterOpen = (ch) => missionOpen(missionsOf(ch)[0]);
 const chStars = (ch) => missionsOf(ch).reduce((a, m) => a + (state.stars[m.id] || 0), 0);
-const squadLooks = () => squadUnits().map((u) => lookOf(sumU(u).by));
 const starStr = (n) => [1, 2, 3].map((k) => `<i class="${k <= n ? 'on' : ''}">★</i>`).join('');
 // Mission power: each unit's POWER, boosted by its class passive when it fits the mission type.
 function missionPower(m) {
@@ -2448,7 +2665,7 @@ function renderMisi() {
       return `<button class="u-act ${can ? 'glow' : 'ghost'}" data-claim="${key}" ${can ? '' : 'disabled'}>${got ? 'DIAMBIL' : `★${g.need} · ${IC.gem}${g.diamond}`}</button>`;
     }).join('')}</footer>`;
   drawScene($('#mi-map canvas'), { biome: ch.biome, w: 420, h: 240, ground: 0.56, cam: ch.no * 170 });
-  const [dl, dc] = has ? difficulty(m) : ['', ''], st = state.stars[m.id] || 0, foes = [...new Set(m.foes)].slice(0, 3);
+  const [dl, dc] = has ? difficulty(m) : ['', ''], st = state.stars[m.id] || 0, foes = [...new Set(lineOf(m))].slice(0, 3);
   $('#mi-info').innerHTML = `<canvas class="mf-art px"></canvas>
     <div class="mf-tx"><small>MISI ${m.id} · <span style="color:${STAT_COLOR[MISSION_TYPES[m.type].stat]}">${m.type}</span>${m.kind !== 'normal' ? ` · <span class="mkind">${KIND_INFO[m.kind].label}</span>` : ''}</small>
       <b>${m.name}</b><p>${GOAL[m.type].text}</p></div>
@@ -2527,7 +2744,8 @@ function renderInfScreen() {
   }
   const lb = box.querySelector('[data-inf-lb]'), rk = box.querySelector('[data-i2-rank]');
   if (!onlineReady()) { lb.innerHTML = '<small>Leaderboard butuh internet.</small>'; return; }
-  leaderboard(50).then((rows) => {
+  leaderboard(50, false).then(async (rows) => {
+    await withFaces(rows.slice(0, 15));
     const me = myId(), mine = rows.findIndex((r) => r.user_id === me);
     if (rk && cachedProfile() && mine >= 0) rk.textContent = `#${mine + 1}`;
     lb.innerHTML = rows.length ? rows.slice(0, 15).map((r, k) => lbRowHtml(r, k + 1, me)).join('') : '<small>Belum ada skor minggu ini. Jadi yang pertama!</small>'; badgesIn(lb);
@@ -2639,18 +2857,21 @@ document.addEventListener('click', (e) => {
   if (b) { sfx.click(); briefing(Number(b.dataset.brief)); }
 });
 
+// machines the player has not beaten yet: the briefing says how, two at a time so it fits a phone
+const freshOf = (m) => lineOf(m).filter((k) => MORE[k] && !state.seen['f_' + k]).slice(0, 2);
 function briefing(i) {
   const m = MISSIONS[i];
   const has = squadUnits().length > 0;
   const first = !state.stars[m.id];
   tickDaily();
-  const count = {};
-  m.foes.forEach((k) => { count[k] = (count[k] || 0) + 1; });
+  const count = {}, all = lineOf(m);
+  all.forEach((k) => { count[k] = (count[k] || 0) + 1; });
   const foes = Object.entries(count).map(([k, n]) => `<span class="${FOES[k].target || FOES[k].boss ? 'tgt' : ''}">${n}x ${FOES[k].name}</span>`).join('');
   const [dl, dc] = has ? difficulty(m) : ['-', '#8b9aa7'];
+  const fresh = freshOf(m);
   const body = openSheet(`MISI ${m.id} · ${m.type}${m.kind !== 'normal' ? ` · ${KIND_INFO[m.kind].label}` : ''}`, `
-    <div class="brief-art"><canvas class="px"></canvas><b>${m.name}</b></div>
-    <p class="brief-story">${m.story}</p>
+    <div class="brief-art"><div class="brief-pic"><canvas class="px"></canvas><b>${m.name}</b></div>${fresh.map((k) => `<p class="brief-new"><em>MUSUH BARU</em> <strong>${MORE[k].name}</strong><br>${MORE[k].tip}</p>`).join('')}</div>
+    ${radio(m.id)}
     <div class="brief-goal"><small>TUJUAN</small><b>${GOAL[m.type].text}</b><small>RTS 2.5D: LATIH PASUKAN · REBUT MENARA TENGAH · HANCURKAN MARKAS MUSUH</small></div>
     <div class="brief-grid">
       <div><small>MUSUH · POWER ${enemyFor(m)}</small><div class="foes">${foes}</div><small>SKUADMU</small><b style="color:${dc}">${missionPower(m)} · ${dl}</b></div>
@@ -2665,7 +2886,8 @@ function briefing(i) {
     <div class="brief-stars"><span>★ MENANG</span><span>★ MARKAS BENGKEL ≥ 70% HP</span><span>★ SELESAI ≤ 03:00</span></div>
     ${sweepBox(m, has)}
     <div class="actions"><button class="btn btn-big" data-start ${has ? '' : 'disabled'}>${has ? 'MULAI MISI' : 'RAKIT MESIN DULU'}<small>${IC.bolt} ${m.cost} ENERGI</small></button></div>`);
-  drawIllustration(body.querySelector('canvas'), m, { foes: m.foes, squad: squadLooks() });
+  const line = [...new Set(all)].sort((a, b) => !!FOES[b].boss - !!FOES[a].boss || fresh.includes(a) - fresh.includes(b)); // the boss at the back, a new one in front
+  drawScene(body.querySelector('canvas'), { biome: m.biome, w: 330, h: 220, ground: 0.7, cam: 900 + m.idx * 160, foes: line.map((k, i) => [k, line.length < 2 ? 0.5 : 0.8 - 0.62 * i / (line.length - 1), i / line.length]) });
   body.querySelector('[data-start]').onclick = () => startBattle(i);
   wireSweep(body, m);
 }
@@ -3112,12 +3334,12 @@ function bossMe() {
 const bossTickets = () => Math.max(0, BOSS.tickets - bossMe().used);
 let bossAt = 0;
 const BOSS_KEY = 'bmt.boss', BOSS_PAID = 'bmt.bossPaid';
-// the home screen only shows the HP that is left: the last answer is good enough for half an hour
+// the home screen only shows the HP that is left: the last answer is good enough for three hours
 try { const k = JSON.parse(localStorage.getItem(BOSS_KEY)); if (k?.c.week === weekId()) { bossCache = k.c; bossAt = k.at; } } catch { /* asked for below */ }
 const keepBoss = (c) => { bossCache = c; bossAt = Date.now(); bossErr = false; localStorage.setItem(BOSS_KEY, JSON.stringify({ at: bossAt, c: { ...c, mine: 0, top: [] } })); };
 async function refreshBoss() {
   if (!onlineReady()) return;
-  try { keepBoss(await bossState()); } catch { bossErr = true; if (screen === 'boss') renderBoss(); return; }
+  try { keepBoss(await bossState(screen === 'boss')); } catch { bossErr = true; if (screen === 'boss') renderBoss(); return; } // the home screen shows no photos
   if (screen === 'boss') renderBoss();
   else if (screen === 'hangar') renderHangar();
 }
@@ -3226,7 +3448,7 @@ function renderEvent() {
 function makeEvent(key) {
   const e = EVENTS[key], E = evState();
   if (fragOf(key) < FRAG_NEED) return;
-  if (state.units.length >= UNIT_MAX) return toast(`GARASI PENUH (${UNIT_MAX}) · BUANG 1 MESIN DULU, FRAGMENT AMAN`);
+  if (state.units.length >= unitMax()) return toast(`GARASI PENUH (${unitMax()}) · BUANG 1 MESIN DULU, FRAGMENT AMAN`);
   E.frag[key] -= FRAG_NEED;
   const unit = { id: 'u' + Date.now().toString(36), no: Math.max(0, ...state.units.map((u) => u.no)) + 1, name: e.name, picks: eventPicks(key), ev: key, lv: 1, exp: 0, rank: 0, sp: {}, accLv: {}, at: Date.now() };
   const si = state.slots.findIndex((id, k) => k < state.unlocked && !id);
@@ -3359,7 +3581,7 @@ function finishBoss(run, b) {
   (async () => {
     const p = await myProfile().catch(() => null);
     if (!p) { net.innerHTML = 'Bikin <b>nama komandan</b> dulu (menu PROFIL) biar damage masuk papan global.'; return; }
-    keepBoss(await bossHit(dmg, missionPower(run.m)));
+    keepBoss(await bossHit(dmg, missionPower(run.m))); if (screen === 'boss') renderBoss();
     net.textContent = 'TERCATAT DI PAPAN GLOBAL';
   })().catch((e) => { net.textContent = e?.status === 404 ? 'Papan global lagi offline. Damage kecatat di HP ini.' : errText(e); });
 }
@@ -3404,17 +3626,31 @@ async function opFight(run, op, { title }) {
 const expoHero = () => unitById(state.expo.hero) || squadUnits()[0] || state.units[0] || null;
 const expoFrom = () => { const L = startsOf(state.expo.best); return L.includes(state.expo.from) ? state.expo.from : L[L.length - 1]; };
 const expoDiff = (u, m) => { const k = sumU(u).power / (foePower(m) * 1.25); return k >= 1.6 ? ['MUDAH', '#5bff9b'] : k >= 1 ? ['SEIMBANG', '#ffd34a'] : ['BERAT', '#ff6b6b']; };
+// the way up: every fifth floor of this stretch and the two after it, what waits there and how far it is
+const expoGoal = (best) => (Math.floor(best / EXPO.step) + 1) * EXPO.step;
+const relikLeft = () => RELIK.length - (state.expo.relik || []).length;
+function expoPath(best) {
+  const goal = expoGoal(best), from = goal - EXPO.step, L = [];
+  for (let f = Math.max(5, from); f <= goal + EXPO.step * 2; f += 5) {
+    const cp = f % EXPO.step === 0, ok = f <= best, rel = cp && !ok && (f - goal) / EXPO.step < relikLeft();
+    if (!L.some((x) => x.now) && !ok) L.push({ now: true, html: `<li class="now"><b>${best + 1}</b><i></i><small>LU DI SINI</small></li>` });
+    L.push({ html: `<li class="${ok ? 'ok' : ''} ${cp ? 'cp' : ''}"><b>${f}</b><i></i><small>${cp ? `CHECKPOINT${rel ? '<u>+1 CELESTIAL</u>' : ''}` : 'BOS<u>+1 AKSESORIS</u>'}</small></li>` });
+  }
+  return `<p class="cd-note"><b>JALUR LANTAI</b> · ${goal - best} lantai lagi ke <b>CHECKPOINT ${goal}</b>${relikLeft() ? ', pasti dapat 1 aksesoris CELESTIAL' : ''}</p>
+      <div class="ex-bar"><i style="width:${((best % EXPO.step) / EXPO.step) * 100}%"></i></div><ol class="ex-path">${L.map((x) => x.html).join('')}</ol>`;
+}
 function renderExpo() {
-  const box = $('#expo-screen'), best = state.expo.best, open = expoOpen(), hero = expoHero(), f = expoFrom(), m = floorOf(f), starts = startsOf(best), next = starts[starts.length - 1] + EXPO.step - 1, scroll = box.querySelector('.ex-pick')?.scrollLeft || 0;
+  const box = $('#expo-screen'), best = state.expo.best, open = expoOpen(), hero = expoHero(), f = expoFrom(), m = floorOf(f), starts = startsOf(best), next = expoGoal(best), scroll = box.querySelector('.ex-pick')?.scrollLeft || 0;
   const [dl, dc] = hero ? expoDiff(hero, m) : ['-', '#c4d4e3'], units = state.units.map((u) => [u, sumU(u)]).sort((a, b) => b[1].power - a[1].power);
   box.innerHTML = `<section class="in-hero"><canvas class="px"></canvas>
-      <div class="ex-who"><b>PILIH 1 MESIN BUAT MASUK</b><div class="ex-pick">${units.map(([u, s]) => `<button data-hero="${u.id}" class="${u === hero ? 'on' : ''}" aria-pressed="${u === hero}" aria-label="${escH(s.name)}"><img alt="" src="${portrait(s.by)}"><span>${s.grade} LV${u.lv}</span></button>`).join('')}</div></div>
+      <div class="ex-who"><b>PILIH 1 MESIN BUAT MASUK</b><div class="ex-pick">${units.map(([u, s]) => `<button data-hero="${u.id}" class="${u === hero ? 'on' : ''}" aria-pressed="${u === hero}" aria-label="${escH(s.name)}"><img alt="" src="${portrait(s.by)}"><span>${gradeTag(s.grade)} LV${u.lv}</span></button>`).join('')}</div></div>
       <div class="in-num ex-num">${hero ? `<img class="ex-hero" alt="" src="${portrait(sumU(hero).by, { size: 256 })}">` : ''}
         <ul>${hero ? `<li><b>${escH(hero.name)}</b><span style="color:${dc}">POWER ${sumU(hero).power} · ${dl}</span></li>` : ''}<li><small>MUSUH LANTAI ${f}</small><span>${foeTag(foeRank(m))}</span></li><li><small>REKOR</small><span>${best ? `LANTAI ${best}` : '-'}</span></li></ul></div>
-      <div class="ex-from"><small>MULAI DARI</small><div>${starts.map((n) => `<button data-from="${n}" class="${n === f ? 'on' : ''}" aria-pressed="${n === f}">LANTAI ${n}</button>`).join('')}<span>CHECKPOINT BERIKUTNYA: TEMBUS LANTAI ${next}</span></div></div>
+      <div class="ex-from"><small>MULAI DARI</small><div>${starts.map((n) => `<button data-from="${n}" class="${n === f ? 'on' : ''}" aria-pressed="${n === f}">LANTAI ${n}</button>`).join('')}<button class="no" disabled>LANTAI ${next + 1}<small>TEMBUS ${next} DULU</small></button></div></div>
       <button class="btn in-go" data-xstart ${open && hero ? '' : 'disabled'}>${!open ? `TERKUNCI · MENANG ${clearedCount()}/${EXPO.unlock} MISI` : hero ? 'MASUK EXPEDITION' : 'RAKIT MESIN DULU'}<small>${IC.bolt} ${EXPO.cost} · SEKALI BAYAR</small></button>
     </section>
     <section class="panel i2-col-r i2-tabbox"><div class="i2-tabpane">
+      ${expoPath(best)}
       <p class="cd-note"><b>AKSESORIS CELESTIAL</b> · cuma ada di sini</p>
       <div class="ex-rel">${RELIK.map((r) => `<div class="${(state.expo.relik || []).includes(r.id) ? 'got' : ''}" style="--c:${TC(r.tier)}">${itemIco(r)}<b>${r.name}</b><small>${accText(r)}</small></div>`).join('')}</div>
       <p class="note">Tembus lantai 25, 50, 75, 100, 125 pertama kali = pasti dapat 1 yang belum punya. Bos tiap 5 lantai mulai lantai 10 juga punya peluang ${RELIK_P}%. Belum bisa dipakai di TURNAMEN.</p>
@@ -3429,6 +3665,7 @@ function renderExpo() {
       </ul></div></section>`;
   drawScene(box.querySelector('canvas'), { biome: m.biome, w: 420, h: 330, ground: 0.44, cam: 700, foes: [['mini', 0.84, 0.1]] });
   box.querySelector('.ex-pick').scrollLeft = scroll;
+  { const p = box.querySelector('.ex-path'), w = p.querySelector('.now'); p.scrollLeft = w.offsetLeft - p.offsetLeft - p.clientWidth * 0.3; }
   box.querySelector('[data-xstart]').onclick = () => { sfx.click(); startExpo(); };
   for (const b of box.querySelectorAll('[data-hero]')) b.onclick = () => { sfx.click(); state.expo.hero = b.dataset.hero; save(); renderExpo(); };
   for (const b of box.querySelectorAll('[data-from]')) b.onclick = () => { sfx.click(); state.expo.from = Number(b.dataset.from); save(); renderExpo(); };
@@ -3489,6 +3726,7 @@ function expoRest(run, g, carry) {
   return new Promise((done) => {
     const f = run.expo, host = $('#bt-walk'), el = document.createElement('div'), big = g.items.some((it) => it.tier === 'CELESTIAL');
     el.className = 'rts op'; el.innerHTML = `<div class="op-pop ex-rest"><h1>LANTAI ${f} TEMBUS</h1>${g.point ? `<p class="ex-cp">CHECKPOINT KESIMPAN · nanti bisa mulai dari lantai ${f + 1}</p>` : ''}<div class="ex-loot loot">${expoLoot(g)}</div>
+      <div class="ex-way"><div class="ex-bar"><i style="width:${((f % EXPO.step || (g.point ? 0 : EXPO.step)) / EXPO.step) * 100}%"></i></div><span>${expoGoal(f) - f} LANTAI LAGI KE CHECKPOINT ${expoGoal(f)}${f >= state.expo.best && relikLeft() ? ' · PASTI DAPAT 1 CELESTIAL' : ''}</span></div>
       <p>HP <b>${Math.round(carry.hp * 100)}%</b> · LANTAI ${f + 1} MUSUHNYA ${foeTag(foeRank(floorOf(f + 1)))}</p>
       <div class="ex-btn"><button class="btn btn-ghost" data-home>PULANG</button><button class="btn" data-next>LANTAI ${f + 1} <small data-left></small></button></div></div>`;
     host.replaceChildren(el);
@@ -3516,26 +3754,33 @@ function finishExpo(run) {
   body.querySelector('[data-again]').onclick = () => { sfx.click(); sheetClose = null; startExpo(); };
   sheetClose = () => { if (screen === 'tempur') go('expo'); else if (screen === 'expo') renderExpo(); };
 }
-// AUTO (battles) is locked: a redeem code opens it for some days or for good (supabase/jualan.sql). The button stays where it was, with a lock.
-const AUTO_LOCK = false; // true = AUTO only opens with a code (run supabase/jualan.sql first); false = free for everybody
-const autoOn = () => !AUTO_LOCK || state.autoUntil > Date.now();
-const autoText = () => (state.autoUntil > 4e12 ? 'SELAMANYA' : `SAMPAI ${new Date(state.autoUntil).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}`);
+// AUTO (battles) is paid: the server says until when it is open (supabase/topup.sql: free time, then TOP UP). The button stays where it was, with a lock.
+const AUTO_LOCK = true; // false = free for everybody
+const autoEver = () => state.autoUntil > 4e12, autoOn = () => !AUTO_LOCK || !state.autoUntil || state.autoUntil > nowDate().getTime(); // 0 = the server has not answered yet, or has no topup.sql: open
+const autoText = () => (autoEver() ? 'SELAMANYA' : `SAMPAI ${new Date(state.autoUntil).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}`);
 const showLock = () => document.documentElement.classList.toggle('no-auto', !autoOn());
-function setPerks(p) { const t = Number(p?.auto_until) || 0; if (t !== state.autoUntil) { state.autoUntil = t; save(true); } showLock(); }
+function setPerks(p) { const t = Number(p?.auto_until) || 0; if (t && t !== state.autoUntil) { state.autoUntil = t; save(true); } showLock(); }
 function setAuto(run, on) {
   if (on && !autoOn()) { showLock(); autoSheet(); return false; }
   run.auto = on; state.auto = on; save(); return true;
 }
 function autoSheet() {
   const b = openSheet('AUTO MASIH KEKUNCI', `<p><b>AUTO</b> bikin mesin lu tarung sendiri: beli unit, pilih kartu, sampai ngulang lawan Event Boss.</p>
-    <p>Kebuka pakai <b>kode AUTO</b> dari Atmin. Tanpa AUTO semua mode tetap bisa dimainin sampai tamat.</p>
-    <div class="actions"><button class="btn btn-ghost" data-stay>NANTI</button><button class="btn" data-code>MASUKIN KODE</button></div>`);
+    <p>Masa gratis lu udah abis. Buka lagi lewat <b>TOP UP</b>, bisa 30 hari atau selamanya. Tanpa AUTO semua mode tetap bisa dimainin sampai tamat.</p>
+    <div class="actions"><button class="btn btn-ghost" data-stay>NANTI</button><button class="btn" data-code>LIHAT HARGA</button></div>`);
   b.querySelector('[data-stay]').onclick = () => { sfx.click(); closeSheet(); };
-  b.querySelector('[data-code]').onclick = redeemSheet;
+  b.querySelector('[data-code]').onclick = () => { sfx.click(); topupSheet(); };
 }
 function quitSheet() {
   if (!bt || bt.done) return;
   sfx.click();
+  if (bt.serbu) {
+    const run = bt, ib = openSheet('MUNDUR DARI SERBUAN?', `<p>Damage yang udah masuk <b>tetap dihitung</b> (${nf(run.dmg)}). Jatah serbu tetap kepakai.</p>
+      <div class="actions"><button class="btn btn-ghost" data-stay>LANJUT</button><button class="btn" data-flee>MUNDUR</button></div>`);
+    ib.querySelector('[data-stay]').onclick = () => { sfx.click(); closeSheet(); };
+    ib.querySelector('[data-flee]').onclick = () => { keepRaid({ id: run.serbu, dmg: run.dmg, res: run.res, at: Date.now(), t0: run.t0 }); go('clan'); finishSerbu(run, { score: run.dmg, res: run.res }); }; // written down first: the clan screen sends what it finds
+    return;
+  }
   if (bt.boss) {
     const run = bt;
     const ib = openSheet(run.ev ? 'MUNDUR DARI EVENT BOSS?' : 'MUNDUR DARI RAID?', `<p>Damage yang udah masuk <b>tetap dihitung</b> (${fmtBig(run.b?.dealtAll || 0)}).${run.ev ? ' Tapi fragment cuma bisa jatuh kalau bosnya kalah.' : ' Tiket tetap kepakai.'}</p>
@@ -3610,6 +3855,7 @@ function finishRun(run, b) {
     // the first clear of an elite/boss mission still pays a good part for sure
     if (first && m.kind !== 'normal') { drop = openChest(DROPS.good, 1, 0).ids[0]; sold = stash(drop); }
     state.stars[m.id] = Math.max(state.stars[m.id] || 0, stars);
+    for (const k of freshOf(m)) state.seen['f_' + k] = true;
   }
   state.coin += coin;
   state.diamond += diamond;
@@ -3633,6 +3879,7 @@ function finishRun(run, b) {
     <div class="vic-head"><div class="result" data-res></div>
       ${win ? `<div class="vic-stars">${conds.map(([t, ok]) => `<span class="${ok ? 'on' : ''}"><b>★</b>${ok ? '' : t}</span>`).join('')}</div>`
     : `<p>${b && b.allyBase && b.allyBase.hp > 0 ? 'Waktu habis.' : 'Markas kita hancur.'} Naikin level, aksesoris, atau formasi skuad, terus coba lagi.</p>`}</div>
+    ${first ? closing(m.id) : ''}
     <div class="vic-main"><div class="vic-left">
       <div class="vic-loot" data-loot>
         ${coin ? resCard(IC.coin, `+${coin}`, 'KOIN', '#ffd34a') : ''}
@@ -3695,16 +3942,17 @@ function finishRun(run, b) {
 }
 
 // ---------------------------------------------------------------- CLAN (js/clan.js, supabase/clan.sql)
-let clanS = null, clanAt = 0, clanTab = 'perang', clanSel = 0, clanMove = false, clanT = 0, clanSeq = 0;
+let clanS = null, clanAt = 0, clanTab = null, clanSel = 0, clanMove = false, clanT = 0, clanSeq = 0, clanOld = false, clanDue = 0;
 const clanOpen = () => missionsOf(1).every((m) => state.stars[m.id] > 0);
 const clanLeft = () => Math.max(0, clanS.left_s - (Date.now() - clanAt) / 1000);
 function clanPct(what) { return state.clan && state.clan.wk === warWeek() ? bonusOf(state.clan.bonus, what) : 0; }
 function clanShow(s) { // a fresh answer of the server
-  clanS = s; clanAt = Date.now();
+  clanS = s; clanAt = Date.now(); clanOld = false; if (s.left_s > 0) clanDue = 0;
   const c = s.me ? { wk: s.wk, bonus: s.me.bonus } : null;
   if (JSON.stringify(c) !== JSON.stringify(state.clan)) { state.clan = c; save(); renderTop(); }
   renderProf(); clanStage();
 }
+const clanStale = () => !clanS || clanOld || Date.now() - clanAt > 6e4 || clanLeft() <= 0; // the answer of the last minute is good enough, unless a game of mine gave points since
 function clanStage() { const k = cachedProfile()?.clan; hangar?.setClan?.(CLANS[k] ? { key: k, col: CLANS[k].col, src: clanArt(k) } : null); }
 clanStage();
 async function clanSync() { clanShow(await clanState()); }
@@ -3718,7 +3966,7 @@ async function clanSend(kind, n, body) {
   const el = Object.assign(document.createElement('p'), { className: 'cl-hit', textContent: 'POIN CLAN...' });
   (body.querySelector('.vic-foot') || body.querySelector('.loot'))?.before(el);
   try {
-    const r = await clanHit(kind, n);
+    const r = await clanHit(kind, n); if (r.pts) clanOld = true;
     if (r.today >= DAY_MAX) clanDone.kinds.add('all'); else if (!r.pts) clanDone.kinds.add(kind);
     el.innerHTML = `${clanMark(cachedProfile())}${r.pts ? `<b>+${r.pts} POIN CLAN</b> ${LANDS[r.land].name} · ` : ''}${r.today >= DAY_MAX ? `JATAH HARI INI PENUH ${DAY_MAX}/${DAY_MAX}` : r.pts ? `${r.today}/${DAY_MAX}` : 'JATAH MODE INI HABIS BUAT HARI INI'}`;
     if (state.clan?.wk !== warWeek()) clanSync().catch(() => {});
@@ -3757,16 +4005,19 @@ async function renderClan(refresh = true) {
   paintClan(box);
 }
 function paintClan(box) {
+  clanTab ||= clanS.day === 7 || (clanS.day <= 2 && warSeen() !== lastWar()) ? 'besar' : clanLocked() ? 'markas' : 'perang'; // what counts today
   const pick = !clanS.me || clanMove, tab = pick ? 'pilih' : clanTab;
+  if (tab === 'besar' && box.dataset.tab === tab && box.querySelector('.pb-play')) return; // a refresh does not stop the show
+  document.body.classList.remove('war-play');
   clearInterval(clanT);
   $('#clan-tabs').hidden = pick;
   $$('#clan-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.cl === tab));
   if (tab === 'chat' && box.dataset.tab === 'chat' && box.querySelector('[data-chat-list]')) return; // a refresh leaves a half written message alone
   box.dataset.tab = tab;
-  if (tab === 'pilih') clanPickView(box); else if (tab === 'perang') clanWarView(box); else if (tab === 'anggota') clanTeamView(box);
-  else mountChat(box, '', { get: clanChatFetch, send: clanSay, report: clanReport });
+  if (tab === 'pilih') clanPickView(box); else if (tab === 'perang') clanWarView(box); else if (tab === 'markas') serbuView(box); else if (tab === 'pasukan') serbuView(box, 'pasukan'); else if (tab === 'besar') warView(box); else if (tab === 'anggota') clanTeamView(box);
+  else mountChat(box, box.querySelector('[data-chat-in]')?.value || '', { key: 'clan', get: clanChatFetch, send: clanSay, report: clanReport });
 }
-$('#clan-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-cl]'); if (b) { sfx.click(); clanTab = b.dataset.cl; renderClan(clanTab !== 'chat'); } });
+$('#clan-tabs').addEventListener('click', (e) => { const b = e.target.closest('[data-cl]'); if (b) { sfx.click(); clanTab = b.dataset.cl; renderClan(clanTab !== 'chat' && clanStale()); } });
 function clanPickView(box) {
   const open = clanOpen(), mine = clanS.me?.clan;
   box.innerHTML = `<div class="cl-hd"><div><b>${mine ? 'PINDAH CLAN' : 'PILIH CLAN LU'}</b><small>${open ? 'Habis milih, lu baru bisa pindah setelah 14 hari.' : `Tamatin Bab 1 dulu buat masuk clan (${missionsOf(1).filter((m) => state.stars[m.id] > 0).length}/${missionsOf(1).length} misi).`}</small></div>${mine ? '<button class="u-act ghost" data-cl-back>BATAL</button>' : open ? '' : '<button class="u-act" data-go="misi">MAIN KAMPANYE</button>'}</div>
@@ -3780,16 +4031,17 @@ function clanAsk(k) {
   body.querySelector('[data-no]').onclick = () => { sfx.click(); closeSheet(); };
   body.querySelector('[data-ok]').onclick = async (e) => {
     const ok = e.currentTarget; ok.disabled = true; sfx.click();
-    try { clanShow(await clanJoin(k)); clanMove = false; clanTab = 'perang'; clanSel = 0; closeSheet(); sfx.done(); fx.rarity(5, c.col, c.name, null, 'SELAMAT DATANG, KOMANDAN'); if (screen === 'clan') renderClan(); }
+    try { clanShow(await clanJoin(k)); armyS = null; clanMove = false; clanTab = 'perang'; clanSel = 0; closeSheet(); sfx.done(); fx.rarity(5, c.col, c.name, null, 'SELAMAT DATANG, KOMANDAN'); if (screen === 'clan') renderClan(); }
     catch (er) { ok.disabled = false; body.querySelector('[data-err]').textContent = errText(er); }
   };
 }
 const clanClock = () => { const s = Math.floor(clanLeft()); return `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
 function clanWarView(box) {
-  const me = clanS.me, C = CLANS[me.clan]; clanSel ||= me.land;
+  const me = clanS.me, C = CLANS[me.clan], shut = clanLocked(); clanSel ||= me.land;
+  if (shut) for (const l of clanS.lands) l.score = {}; // nothing changes hands until Monday's war
   box.innerHTML = `<div class="cl-war"><div class="cl-left"><div class="cl-rank">${[...CLAN_KEYS].sort((a, b) => clanS.lands.filter((l) => l.clan === b).length - clanS.lands.filter((l) => l.clan === a).length).map((k) => `<span class="${k === me.clan ? 'me' : ''}" style="--c:${CLANS[k].col}"><img src="${clanArt(`${k}-s`)}" alt=""><b>${clanS.lands.filter((l) => l.clan === k).length}</b><small>${CLANS[k].name}</small></span>`).join('')}</div>
       <div class="cl-mapbox"><div class="cl-map"><canvas class="px" data-cl-cv></canvas>${clanS.lands.map((l) => { const L = LANDS[l.land]; return `<button class="cl-land" data-land="${l.land}" style="left:${L.at[0] / 4.8}%;top:${L.at[1] / 2.7}%;--c:${CLANS[l.clan].col}"><img src="${clanArt(`w${l.land}`)}" alt=""><b><img src="${clanArt(`${l.clan}-s`)}" alt="">${L.name}</b></button>`; }).join('')}</div></div></div>
-    <aside class="cl-side"><div class="cl-time" style="--c:${C.col}"><small>HARI ${clanS.day}/7 · REBUTAN BERIKUTNYA</small><b data-cl-clock>${clanClock()}</b></div>
+    <aside class="cl-side"><div class="cl-time" style="--c:${C.col}">${shut ? `<small>WILAYAH DIKUNCI SAMPAI MINGGU 21.00</small><button class="u-act" data-cl-siege>${clanS.day === 7 ? 'PERANG BESAR' : 'SERBU MARKAS'}</button>` : `<small>HARI ${clanS.day}/7 · REBUTAN BERIKUTNYA</small><b data-cl-clock>${clanClock()}</b>`}</div>
       <div class="cl-info" data-cl-info></div>
       <div class="cl-me"><div class="pf-bar"><span>POIN HARI INI</span><b>${me.today}/${DAY_MAX}</b><i style="--p:${me.today}%"></i></div><button class="u-act ghost" data-cl-help>CARA MAIN</button></div></aside></div>`;
   const map = box.querySelector('.cl-map'), cv = box.querySelector('[data-cl-cv]');
@@ -3800,8 +4052,8 @@ function clanWarView(box) {
     box.querySelector('[data-cl-info]').innerHTML = `<div class="cl-ih" style="--c:${own.col}"><img src="${clanArt(`w${clanSel}`)}" alt=""><div><b>${L.name}</b><small>DIPEGANG ${own.name}</small></div></div>
       <p class="cl-give">${L.say}</p>
       <div class="cl-bars">${CLAN_KEYS.map((k) => `<div style="--c:${CLANS[k].col}"><img src="${clanArt(`${k}-s`)}" alt="${CLANS[k].name}"><i><u style="width:${((l.score[k] || 0) / max) * 100}%"></u></i><b>${l.score[k] || 0}</b></div>`).join('')}</div>
-      <p class="cl-say">${w === l.clan ? (l.score[l.clan] ? 'Masih aman di tangan pemiliknya.' : 'Belum ada yang nyerang hari ini.') : `<b style="color:${CLANS[w].col}">${CLANS[w].name}</b> lagi unggul, jam 21.00 pindah tangan.`}</p>
-      <button class="btn cl-aim" data-cl-aim ${aim ? 'disabled' : ''}>${aim ? (mine ? 'LAGI LU JAGA' : 'LAGI LU SERANG') : mine ? 'JAGA WILAYAH INI' : 'SERANG WILAYAH INI'}</button>`;
+      <p class="cl-say">${shut ? `Wilayah ini nambah damage serbu ${own.name} <b>+${LAND_PCT}%</b>.` : w === l.clan ? (l.score[l.clan] ? 'Masih aman di tangan pemiliknya.' : 'Belum ada yang nyerang hari ini.') : `<b style="color:${CLANS[w].col}">${CLANS[w].name}</b> lagi unggul, jam 21.00 pindah tangan.`}</p>
+      <button class="btn cl-aim" data-cl-aim ${aim || shut ? 'disabled' : ''}>${shut ? 'DIKUNCI' : aim ? (mine ? 'LAGI LU JAGA' : 'LAGI LU SERANG') : mine ? 'JAGA WILAYAH INI' : 'SERANG WILAYAH INI'}</button>`;
     box.querySelector('[data-cl-aim]').onclick = async (e) => {
       const b = e.currentTarget, land = clanSel; b.disabled = true; sfx.click();
       try { await clanAim(land); clanS.me.land = land; toast(`POIN LU SEKARANG MASUK KE ${LANDS[land].name}`); } catch (er) { toast(errText(er).toUpperCase()); }
@@ -3814,13 +4066,19 @@ function clanWarView(box) {
     if (id) { sfx.click(); clanSel = id; show(); }
   };
   box.querySelector('[data-cl-help]').onclick = () => { sfx.click(); clanHelp(); };
+  box.querySelector('[data-cl-siege]')?.addEventListener('click', () => { sfx.click(); clanTab = clanS.day === 7 ? 'besar' : 'markas'; paintClan(box); });
+  if (shut) { loadMap().then(() => { if (box.contains(cv)) show(); }, () => {}); return; }
   loadMap().then(() => { if (box.contains(cv)) show(); }, () => {});
   let n = 0;
   clanT = setInterval(() => {
     const el = box.querySelector('[data-cl-clock]');
     if (screen !== 'clan' || !el) return clearInterval(clanT);
     el.textContent = clanClock();
-    if ((++n % 180 === 0 && !document.hidden && !away()) || (clanLeft() <= 0 && n % 4 === 0)) renderClan();
+    if (++n % 600 === 0 && !document.hidden && !away()) return renderClan();
+    if (clanLeft() <= 0 && !document.hidden) { // 21.00: not every phone in the same second
+      if (!clanDue) clanDue = Date.now() + Math.random() * 15000;
+      else if (Date.now() > clanDue) { clanDue = Date.now() + 15000 + Math.random() * 15000; renderClan(); }
+    }
   }, 1000);
 }
 function clanTeamView(box) {
@@ -3834,14 +4092,288 @@ function clanTeamView(box) {
       ${clanS.last ? `<h3>HASIL MINGGU LALU</h3><div class="cl-last">${clanS.last.map((x) => `<span style="--c:${CLANS[x.clan].col}"><i>${x.place}</i><img src="${clanArt(`${x.clan}-s`)}" alt="">${CLANS[x.clan].name}<b>${x.lands}</b></span>`).join('')}</div>` : ''}</section></div>`;
   badgesIn(box);
   box.querySelector('[data-cl-move]').onclick = () => { sfx.click(); clanMove = true; paintClan(box); };
+  const s0 = clanS; if (s0.top.some((r) => r.avatar === undefined)) withFaces(s0.top).then(() => { if (clanS === s0 && screen === 'clan' && box.dataset.tab === 'anggota') clanTeamView(box); }); // photos only for who looks at them
 }
 function clanHelp() {
   openSheet('CARA MAIN PERANG CLAN', `<ol class="cl-how"><li><b>Pilih satu wilayah di peta.</b> Punya clan lain berarti lu nyerang, punya clan sendiri berarti lu jaga.</li>
     <li><b>Main kayak biasa.</b> Tiap menang, poinnya otomatis masuk ke wilayah itu: misi 10, Expedition 12, World Boss 15, Infinite sampai 25, sweep 5, Event Boss 4. Maksimal ${DAY_MAX} poin per hari.</li>
     <li><b>Jam 21.00 WIB dihitung.</b> Clan dengan poin terbanyak di wilayah itu yang megang. Kalau seri, pemiliknya tetap.</li>
-    <li><b>Minggu 21.00 pemenangnya keluar.</b> Clan dengan wilayah terbanyak juara, terus perang baru langsung mulai.</li></ol>
+    <li><b>Pasang 1 robot buat jaga clan.</b> Dia ngejaga markas pas diserbu, terus ikut PERANG BESAR. Robotnya tetap punya lu dan tetap bisa lu pakai. Boleh diganti sampai Jumat 21.00, habis itu dikunci sampai perangnya selesai.</li>
+    <li><b>Jumat 21.00 sampai Sabtu 21.00: SERBU MARKAS.</b> Lu dapat ${RAIDS} serbuan. Tiap serbuan skuad lu 3 duel lawan robot jaga musuh, terus semuanya nembak markas bareng. Tiap robot jaga lu berhasil nahan serangan, lu dapat ${JAGA_COIN} koin, maksimal ${JAGA_MAX}× seminggu. Jam 19.00 sampai 21.00 damage dobel, tiap wilayah clan lu nambah ${LAND_PCT}%.</li>
+    <li><b>Minggu 20.00: PERANG BESAR.</b> Robot jaga semua clan tarung satu lawan satu di panggung, lengkap sama auranya: barisan ringan, sedang, terus berat. Tiap barisan yang menang ngebolongin markas musuh. Dua barisan menang, lanjut ke final. Markas yang masih utuh nambah HP robot sampai 20%.</li>
+    <li><b>Jumlah robot tiap clan disamain, paling banyak 24.</b> Yang paling rajin nyumbang poin didahuluin. Slot yang kosong diisi ROBOT CLAN, robot standar yang kekuatannya setara robot pemain.</li></ol>
     <div class="loot">${CLAN_PRIZE.slice(1).map((d, i) => `<div><span>PERINGKAT ${i + 1}${i ? '' : ' · PLUS BINGKAI JUARA SEMINGGU'}</span><b>${IC.gem}+${d}</b></div>`).join('')}</div>
     <p class="note">Hadiah cuma buat yang nyumbang minimal ${CLAN_NEED} poin minggu itu. Poin tiap clan dikali pengali sesuai jumlah pemain aktifnya, jadi clan kecil tetap bisa menang.</p>`);
+}
+
+// ---- SERBU MARKAS (js/serbu.js, supabase/serbu.sql): asked for when the tab is opened and after an attack, never on a timer
+let serbuS = null, serbuAt = 0, serbuOld = false, serbuRun = false; // Old: ask again next time; Run: an attack is on, its result is not "left behind"
+const clanLocked = () => clanS.day >= 6; // Friday 21:00 to Sunday 21:00
+const nf = (n) => Math.round(n).toLocaleString('id-ID');
+const lalu = (s) => (s < 60 ? 'baru aja' : s < 3600 ? `${Math.floor(s / 60)} mnt` : s < 86400 ? `${Math.floor(s / 3600)} jam` : `${Math.floor(s / 86400)} hari`);
+const serbuClock = (k = 'left_s') => { const s = Math.max(0, Math.floor(serbuS[k] - (Date.now() - serbuAt) / 1000)), d = Math.floor(s / 86400); return `${d ? `${d}H ` : ''}${pad(Math.floor(s / 3600) % 24)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; };
+const refused = (e) => e.status >= 400 && e.status < 500 && ![401, 408, 429].includes(e.status); // the server said no; anything else is a hiccup and the result is sent again
+async function serbuSync() {
+  const lost = lostRaid();
+  if (!lost && !serbuOld && serbuS && Date.now() - serbuAt < 6e4 && serbuS.left_s * 1000 > Date.now() - serbuAt) return; // a minute old at most: switching tabs costs nothing
+  if (lost && !serbuRun && Date.now() - (lost.t0 || 0) > 15500) await serbuEnd(lost).then(() => keepRaid(null), (e) => { if (refused(e)) keepRaid(null); });
+  serbuS = await serbuState(); serbuAt = Date.now(); serbuOld = false;
+  const L = serbuS.guard; // the own guard survived attacks: that is paid
+  if (L?.held) {
+    const had = state.jagaPaid?.wk === L.wk ? state.jagaPaid.n : 0, now = Math.min(JAGA_MAX, L.held);
+    if (now > had) { state.jagaPaid = { wk: L.wk, n: now }; state.coin += (now - had) * JAGA_COIN; save(true); renderTop(); toast(`ROBOT LU NAHAN ${now - had} SERANGAN · +${(now - had) * JAGA_COIN} KOIN`); }
+  }
+  // the guard has grown since: tell the server once
+  const g = L && !serbuS.lock && unitById(state.guardId);
+  if (g) { const now = guardOf(g); if (JSON.stringify(sorted(now)) !== JSON.stringify(sorted(serbuS.guard.unit))) { await serbuGuard(now, sumU(g).power); serbuS.guard.unit = now; } }
+}
+const sorted = (o) => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.keys(o).sort().map((k) => [k, sorted(o[k])])) : o);
+async function serbuView(box, tab = 'markas') {
+  const draw = tab === 'pasukan' ? armyPaint : serbuPaint;
+  if (serbuS) draw(box); else box.innerHTML = '<p class="cl-msg">MEMUAT MARKAS...</p>';
+  try { await serbuSync(); } catch (e) {
+    if (!serbuS && box.dataset.tab === tab) box.innerHTML = `<p class="cl-msg">${e.status === 404 ? 'Serbu markas belum dibuka di server.' : escH(errText(e))}</p>`;
+    return;
+  }
+  if (screen === 'clan' && box.dataset.tab === tab) draw(box);
+}
+// choosing the guard: the strongest machine is offered first
+function lendPick(after) {
+  if (serbuS.lock && serbuS.guard) return toast('PASUKAN DIKUNCI SAMPAI PERANG BESAR');
+  if (!state.units.length) return toast('RAKIT MESIN DULU');
+  pickSheet('PILIH ROBOT JAGA CLAN · PALING KUAT DI DEPAN', [...state.units].sort((a, b) => sumU(b).power - sumU(a).power), async (id) => {
+    const u = unitById(id);
+    try { await serbuGuard(guardOf(u), sumU(u).power); state.guardId = id; save(); armyS = null; toast(`${u.name} SEKARANG JAGA CLAN`); serbuS.guard = { held: 0, met: 0, wk: null, log: [], ...serbuS.guard, unit: guardOf(u) }; if (screen === 'clan') after(); } catch (e) { toast(errText(e).toUpperCase()); }
+  });
+}
+// what happened to the own guard in the last siege
+const jagaNow = (g) => (g.now ? g : { ...g, met: 0, held: 0, log: [], bot: null }); // older than the siege on the screen: over and paid
+const jagaOwn = (g) => (g.now && g.bot === g.unit.name ? g : { met: 0, held: 0 }); // what this very machine did, not the one before it
+function jagaReport(after) {
+  const S = serbuS, G = jagaNow(S.guard), gs = summarizeGuard(G.unit), col = CLANS[clanS.me.clan].col;
+  const body = openSheet('LAPORAN ROBOT JAGA', `<div class="jg" style="--c:${col}"><div class="pk-mine"><img src="${portrait(gs.by)}" alt=""><i data-g="${gs.grade}"></i><b>${escH(G.unit.name)}</b><button class="u-act" data-ganti ${S.lock ? 'disabled' : ''}>${S.lock ? 'DIKUNCI' : 'GANTI ROBOT'}</button></div>
+    <div><div class="jg-n"><span><b>${G.met}×</b>DISERANG</span><span><b>${G.held}×</b>NAHAN</span><span><b>+${nf(Math.min(JAGA_MAX, G.held) * JAGA_COIN)}</b>KOIN</span></div>
+      ${(G.log || []).map((x) => `<p class="${x.r === 2 ? 'ok' : ''}"><span><b style="color:${CLANS[x.c].col}">${escH(x.n)}</b> <small>${CLANS[x.c].name} · ${lalu(x.s)}</small></span><em>${x.r === 2 ? 'DITAHAN' : 'TUMBANG'}</em></p>`).join('') || `<p><span>${S.open ? 'Belum ada yang nyerang robot lu.' : 'Robot lu diserang pas SERBU MARKAS, Jumat 21.00 sampai Sabtu 21.00.'}</span></p>`}
+      ${G.bot && G.bot !== G.unit.name ? `<p class="note">Waktu itu yang jaga <b>${escH(G.bot)}</b>.</p>` : ''}<p class="note">Tiap serangan yang ditahan dapat ${JAGA_COIN} koin, maksimal ${JAGA_MAX}× seminggu.</p></div></div>`);
+  gradesIn(body, 3); body.querySelector('[data-ganti]').onclick = () => { sfx.click(); lendPick(after); };
+}
+// the guards of the clan; kept for 10 minutes
+let armyS = null, armyAt = 0, armyQ = null;
+async function armyLoad() {
+  if (armyQ) return armyQ; // asked for already
+  if (!armyS || Date.now() - armyAt > 6e5) { armyQ = armyGet().finally(() => { armyQ = null; }); return armyQ; }
+  return armyS;
+}
+async function armyGet() {
+  const r = await pasukanState(); armyS = { n: r.n, list: r.list.map((x) => ({ ...x, unit: cleanUnit(x.unit, `jaga-${x.u}`) })).filter((x) => x.unit) }; armyAt = Date.now();
+  return armyS;
+}
+const armyCard = (x) => { const s = sumU(x.unit); return `<img src="${portrait(s.by)}" alt=""><i data-g="${s.grade}"></i>`; };
+const gradesIn = (el, scale = 2) => el.querySelectorAll('[data-g]').forEach((q) => px(q, gradeTag(q.dataset.g), { scale, color: GRADE_COLOR[q.dataset.g] }));
+// a guard on its own stage, with the aura of its grade
+function armyShow(x) {
+  const s = sumU(x.unit), col = CLANS[clanS.me.clan].col;
+  const body = openSheet('PANGGUNG PASUKAN', `<div class="pk-show" style="--c:${col}"><canvas></canvas><div><i data-g="${s.grade}"></i><h3>${escH(x.unit.name)}</h3><p>Dirakit <b>${x.u === myId() ? 'LU' : escH(x.n)}</b></p>
+    <dl><dt>POWER</dt><dd>${nf(x.p)}</dd><dt>LEVEL</dt><dd>${x.unit.lv}</dd><dt>KELAS</dt><dd>${s.by.kelas.name}</dd>${s.by.role ? `<dt>ROLE</dt><dd style="color:${ROLES[s.by.role.key]?.col || '#fff'}">${s.by.role.name}</dd>` : ''}<dt>NAHAN SERANGAN</dt><dd>${x.k || 0}×</dd></dl></div></div>`);
+  gradesIn(body, 4); playShow(body.querySelector('canvas'), s, col);
+}
+async function armyPaint(box) {
+  clearInterval(clanT);
+  const C = CLANS[clanS.me.clan], S = serbuS, G = S.guard?.unit, gs = G && summarizeGuard(G), best = [...state.units].sort((a, b) => sumU(b).power - sumU(a).power)[0];
+  box.innerHTML = `<div class="cl-war"><section class="pk-army" style="--c:${C.col}"><h3><img src="${clanArt(`${clanS.me.clan}-s`)}" alt="">PASUKAN ${C.name}<small data-n></small></h3><div class="pk-list"><p class="cl-msg">MANGGIL PASUKAN...</p></div></section>
+    <aside class="cl-side"><div class="cl-time" style="--c:${C.col}"><small>${S.lock ? 'PERANG BESAR DALAM' : S.day >= 5 ? 'PERANG BERIKUTNYA DALAM' : 'BISA DIGANTI SAMPAI JUMAT 21.00'}</small><b data-cl-clock>${serbuClock(S.lock || S.day >= 5 ? 'war_s' : 'left_s')}</b></div>
+      <div class="pk-mine" style="--c:${C.col}">${G ? `<img src="${portrait(gs.by)}" alt=""><small>ROBOT JAGA LU</small><b>${escH(G.name)}</b><p>Diserang <b>${jagaOwn(S.guard).met}×</b> · Nahan <b>${jagaOwn(S.guard).held}×</b></p>` : `<b>LU BELUM MASANG ROBOT JAGA</b><p>${best ? `Paling OP punya lu: <b>${escH(best.name)}</b>, power ${nf(sumU(best).power)}.` : 'Rakit mesin dulu.'} Robotnya tetap bisa lu pakai.</p>`}
+        ${G ? `<span><button class="u-act" data-lapor>LAPORAN</button>${S.lock ? '' : '<button class="u-act ghost" data-lend>GANTI</button>'}</span>` : '<button class="btn" data-lend>PASANG ROBOT JAGA</button>'}</div>
+      <p class="pk-tip">Robot-robot ini <b>ngejaga markas</b> pas diserbu, terus turun di <b>PERANG BESAR</b>. Tiap robot lu nahan serangan, lu dapat <b>${JAGA_COIN} koin</b>.</p>
+      <div class="cl-me one"><button class="u-act ghost" data-cl-help>CARA MAIN</button></div></aside></div>`;
+  box.querySelector('[data-cl-help]').onclick = () => { sfx.click(); clanHelp(); };
+  box.querySelector('[data-lend]')?.addEventListener('click', () => { sfx.click(); lendPick(() => paintClan(box)); });
+  box.querySelector('[data-lapor]')?.addEventListener('click', () => { sfx.click(); jagaReport(() => paintClan(box)); });
+  clanT = setInterval(() => { const el = box.querySelector('[data-cl-clock]'); if (screen !== 'clan' || !el) return clearInterval(clanT); el.textContent = serbuClock(S.lock || S.day >= 5 ? 'war_s' : 'left_s'); }, 1000);
+  const list = box.querySelector('.pk-list');
+  try {
+    const A = await armyLoad(); if (!list.isConnected) return;
+    const id = myId(); box.querySelector('[data-n]').textContent = `${A.n} ROBOT${A.n > A.list.length ? ` · ${A.list.length} TERKUAT` : ''}`;
+    list.innerHTML = A.list.map((x, i) => `<button class="pk-bot ${x.u === id ? 'me' : ''}" data-bot="${i}">${armyCard(x)}<b>${escH(x.unit.name)}</b><span>${x.u === id ? 'PUNYA LU' : escH(x.n)}</span><small>POWER ${nf(x.p)}${x.k ? ` · NAHAN ${x.k}×` : ''}</small></button>`).join('') || '<p class="cl-msg">Belum ada yang masang robot jaga. Jadi yang pertama!</p>';
+    gradesIn(list);
+    list.querySelectorAll('[data-bot]').forEach((b) => { b.onclick = () => { sfx.click(); armyShow(A.list[+b.dataset.bot]); }; }); // not data-show: that one puts a machine on display in the hangar
+  } catch (e) { if (list.isConnected) list.innerHTML = `<p class="cl-msg">${escH(errText(e))}</p>`; }
+}
+// ---- PERANG BESAR (js/perang.js): one answer per week, kept on the phone
+const WARKEY = 'bmt.perang', SEENKEY = 'bmt.perangLihat';
+let warS = null, warQ = 0;
+const warSeen = () => localStorage.getItem(SEENKEY), lastWar = () => new Date(Date.parse(clanS.wk) - 7 * 864e5).toISOString().slice(0, 10);
+async function warSync() {
+  try { warS ||= JSON.parse(localStorage.getItem(WARKEY)); } catch { warS = null; }
+  if (Date.now() < warQ) return;
+  const r = await perangState(warS?.wk || null);
+  if (r.v) { warS = { wk: r.wk, v: r.v }; try { localStorage.setItem(WARKEY, JSON.stringify(warS)); } catch { /* no room: asked again next time */ } } else if (!r.wk) warS = null;
+  warQ = Date.now() + Math.min(6e5, Math.max(3000, serbuS.war_s * 1000 - (Date.now() - serbuAt) + 1500)); // asked again when the next war is due, or in ten minutes
+}
+async function warView(box) {
+  if (box.querySelector('.pb-play')) return;
+  if (serbuS && (warS || Date.now() < warQ)) warPaint(box); else box.innerHTML = '<p class="cl-msg">MEMUAT PERANG...</p>';
+  try { await serbuSync(); await warSync(); } catch (e) { if (box.dataset.tab === 'besar' && !box.querySelector('.pb, .pb-play')) box.innerHTML = `<p class="cl-msg">${e.status === 404 ? 'Perang besar belum dibuka di server.' : escH(errText(e))}</p>`; return; }
+  if (screen === 'clan' && box.dataset.tab === 'besar' && !box.querySelector('.pb-play')) warPaint(box);
+}
+function warPaint(box) {
+  clearInterval(clanT);
+  const S = serbuS, me = clanS.me.clan, W = warS, V = W?.v, seen = W && warSeen() === W.wk, B = S.day >= 5 && S.base, soon = S.war_s - (Date.now() - serbuAt) / 1000, name = cachedProfile()?.name;
+  const order = [V?.m.findIndex((m, i) => i < 2 && (m.a === me || m.b === me)), 3], side = (k, won, win) => `<span class="${win ? 'win' : ''}" style="--c:${CLANS[k].col}"><img src="${clanArt(`${k}-s`)}" alt="">${CLANS[k].name}<b>${won ?? ''}</b></span>`;
+  const match = (i) => { const m = V.m[i], T = seen && tally(V, m).won, hide = !seen && i > 1; return `<button class="pb-m ${i === 3 ? 'fin' : ''}" data-m="${i}" ${hide ? 'disabled' : ''}><small>${ROUND[i]}</small>${hide ? '<span class="q">? VS ?</span>' : side(m.a, T?.[0], T && m.w === m.a) + side(m.b, T?.[1], T && m.w === m.b)}<em>${hide ? 'TONTON DARI AWAL' : 'TONTON ▶'}</em></button>`; };
+  let champ = '';
+  if (seen) {
+    const k = V.place[0], ko = new Map(); V.m.forEach((m) => tally(V, m).ko.forEach((n, i) => { const f = V.f[i]; if (f.k) ko.set(`${f.c}|${f.n}`, (ko.get(`${f.c}|${f.n}`) || 0) + n); }));
+    const mv = V.mvp && V.f[V.mvp.i], ms = mv && warSum(V.mvp.i), mine = V.f.find((f) => f.k && f.n === name); // names are unique; the clan may have changed since
+    champ = `<div class="pb-ch" style="--c:${CLANS[k].col}"><img src="${clanArt(k)}" alt=""><span><small>JUARA PERANG BESAR</small><b>${CLANS[k].name}</b></span></div>
+      ${mv ? `<div class="pb-mvp">${ms ? `<img src="${portrait(ms.by)}" alt="">` : ''}<span><small>MVP · ${V.mvp.ko} ROBOT TUMBANG</small><b>${escH(mv.n)}</b><small>${escH(mv.m)} · <u style="color:${CLANS[mv.c].col}">${CLANS[mv.c].name}</u></small></span></div>` : ''}
+      <p class="pk-tip">${mine ? `Robot lu <b>${escH(mine.m)}</b> numbangin <b>${ko.get(`${mine.c}|${name}`) || 0}</b> lawan.` : 'Robot lu nggak ikut perang ini. Pasang robot jaga sebelum Jumat 21.00 biar ikut minggu depan.'}</p>`;
+  }
+  const pre = `<div class="pb-pre"><h3>${V ? 'PERANG BERIKUTNYA' : 'PERANG BESAR PERTAMA'}</h3><ol><li><b>Pasang robot jaga</b>, pilih yang paling OP.</li><li><b>Sabtu serbu markas.</b> Markas yang utuh nambah HP pasukan.</li><li><b>Minggu 20.00</b> semua robot turun. Lu tinggal nonton.</li></ol>
+      ${B ? `<div class="pb-buff">${CLAN_KEYS.map((k) => `<span style="--c:${CLANS[k].col}"><img src="${clanArt(`${k}-s`)}" alt="">HP +${Math.round((B[k].hp / B[k].max) * 20)}%</span>`).join('')}</div>` : ''}</div>`;
+  box.innerHTML = `<div class="cl-war pb">${V ? `<section class="pb-br"><div class="pb-row">${match(0)}${match(1)}</div><div class="pb-row">${seen ? match(2) : ''}${match(3)}</div>${seen ? '' : '<div class="pb-go"><button class="btn" data-all>TONTON PERANG BESAR</button><button class="u-act ghost" data-res>LANGSUNG HASIL</button></div>'}</section>` : `<section class="pb-br">${pre}</section>`}
+    <aside class="cl-side"><div class="cl-time" style="--c:${CLANS[me].col}"><small>PERANG ${V ? 'BERIKUTNYA' : 'MULAI'} DALAM</small><b data-cl-clock>${serbuClock('war_s')}</b></div>
+      ${V ? (seen ? champ : `<div class="pb-pre"><h3>PERANGNYA UDAH SELESAI!</h3><p>${V.f.filter((f) => f.k).length} robot dari 4 clan udah tarung. Tonton dulu, hasilnya masih dirahasiain.</p></div>`) : ''}
+      ${S.guard ? '' : '<button class="btn" data-lend>PASANG ROBOT JAGA</button>'}<div class="cl-me one"><button class="u-act ghost" data-cl-help>CARA MAIN</button></div></aside></div>`;
+  box.querySelector('[data-cl-help]').onclick = () => { sfx.click(); clanHelp(); };
+  box.querySelector('[data-lend]')?.addEventListener('click', () => { sfx.click(); lendPick(() => paintClan(box)); });
+  const done = () => { localStorage.setItem(SEENKEY, W.wk); };
+  box.querySelector('[data-res]')?.addEventListener('click', () => { sfx.click(); done(); warPaint(box); });
+  box.querySelector('[data-all]')?.addEventListener('click', () => { sfx.click(); warPlay(box, order, done); });
+  box.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { sfx.click(); if (seen) warPlay(box, [+b.dataset.m]); else warPlay(box, order, done); }; });
+  clanT = setInterval(() => { const el = box.querySelector('[data-cl-clock]'); if (screen !== 'clan' || !el) return clearInterval(clanT); el.textContent = serbuClock('war_s'); if (soon > 0 && serbuS.war_s * 1000 < Date.now() - serbuAt - 2500) { clearInterval(clanT); serbuOld = true; warQ = 0; setTimeout(() => { if (screen === 'clan' && box.dataset.tab === 'besar') warView(box); }, Math.random() * 8000); } }, 1000);
+}
+const warSums = new Map(); // looks of the machines in the war
+function warSum(i, W = warS) {
+  const key = `${W.wk}|${i}`;
+  if (!warSums.has(key)) { const f = W.v.f[i], u = cleanUnit({ name: f.m, picks: f.k || robotPicks(i % 7), lv: 1, acc: f.x?.acc, ev: f.x?.ev }, `perang-${i}`) || cleanUnit({ name: f.m, picks: robotPicks(i % 7), lv: 1 }, `perang-${i}`); warSums.set(key, u && Object.assign(summarize(u.picks, u.name, 1, u.acc, u), { unit: u })); }
+  return warSums.get(key);
+}
+function warPlay(box, list, done, W = warS) { // W: the war it started with, also when a newer one comes in meanwhile
+  clearInterval(clanT);
+  document.body.classList.add('war-play');
+  const over = (quit) => { document.body.classList.remove('war-play'); if (screen !== 'clan' || box.dataset.tab !== 'besar') return; if (!quit && list.length > 1) return warPlay(box, list.slice(1), done, W); if (!quit) done?.(); if (serbuS.war_s * 1000 <= Date.now() - serbuAt) { serbuOld = true; warQ = 0; } warPaint(box); if (Date.now() >= warQ) warView(box); }; // the next war came due during the show: ask for it
+  playWar(box, W.v, list[0], { me: cachedProfile()?.name, sum: (i) => warSum(i, W), sfx: aduSfx, onEnd: () => over(), onQuit: () => { sfx.click(); over(true); } });
+}
+function serbuPaint(box) {
+  clearInterval(clanT);
+  const S = serbuS, me = clanS.me.clan, B = S.base, left = Math.max(0, RAIDS - S.used), G = S.guard?.unit, gs = G && summarizeGuard(G);
+  const clk = !S.open && S.lock ? 'war_s' : 'left_s', rank = [...CLAN_KEYS].sort((a, b) => (a === me ? -1 : b === me ? 1 : 0));
+  const act = (k) => { const b = B?.[k]; return k === me ? '<em>MARKAS LU</em>' : b && b.hp <= 0 ? '<em class="dead">JEBOL</em>' : S.open ? `<button class="btn" data-sb="${k}" ${left ? '' : 'disabled'}>SERBU</button>` : ''; };
+  box.innerHTML = `<div class="cl-war"><div class="sb-grid">${rank.map((k) => { const b = B?.[k], C = CLANS[k]; return `<div class="sb-card ${k === me ? 'me' : ''}" style="--c:${C.col}"><canvas class="px" width="286" height="206" data-sb-cv="${k}"></canvas>
+      <b class="sb-n"><img src="${clanArt(`${k}-s`)}" alt="">${C.name}</b>${b?.nilai != null ? `<i class="sb-v">NILAI ${b.nilai}</i>` : ''}
+      <div class="sb-ft"><div class="sb-hp"><u style="width:${b ? (b.hp / b.max) * 100 : 100}%"></u><small>${b ? `${nf(b.hp)} / ${nf(b.max)}` : 'UTUH'}</small></div>${act(k)}</div></div>`; }).join('')}</div>
+    <aside class="cl-side"><div class="cl-time" style="--c:${CLANS[me].col}"><small>${S.open ? (S.jam ? 'JAM PERANG! DAMAGE DOBEL' : 'SERBUAN SELESAI DALAM') : S.lock ? 'PERANG BESAR MULAI DALAM' : 'MARKAS KEBUKA DALAM'}</small><b data-cl-clock>${serbuClock(clk)}</b></div>
+      ${S.open ? `<div class="sb-left"><span>JATAH HARI INI</span><b>${left}/${RAIDS}</b><span>BONUS WILAYAH</span><b>+${(B[me].lands || 0) * LAND_PCT}%</b></div>` : ''}
+      <button class="sb-guard" data-sb-guard>${G ? `<img src="${portrait(gs.by)}" alt=""><span><small>ROBOT JAGA LU</small><b>${escH(G.name)}</b><small>DISERANG ${jagaOwn(S.guard).met}× · NAHAN ${jagaOwn(S.guard).held}×</small></span><i>LAPORAN</i>` : `<span><small>MARKAS BUTUH PENJAGA</small><b>PASANG 1 ROBOT JAGA</b><small>Robotnya tetap bisa lu pakai</small></span><i>PILIH</i>`}</button>
+      <div class="sb-news"><h3>BERITA PERANG</h3>${S.news.map((n) => { const b = B?.[n.c], hit = n.t === me; return `<p class="${hit ? 'hit' : ''}"><span><b style="color:${CLANS[n.c].col}">${escH(n.n)}</b> ${n.b ? '<em>NGEJEBOLIN</em>' : 'ngehajar'} markas <b style="color:${CLANS[n.t].col}">${CLANS[n.t].name}</b>, ${nf(n.d)} damage <small>${lalu(n.s)}</small></span>${hit && S.open && left && b?.hp > 0 ? `<button data-sb="${n.c}">BALAS</button>` : ''}</p>`; }).join('') || `<p><span>${S.open ? 'Belum ada yang nyerang. Jadi yang pertama!' : S.lock ? 'Serbuan selesai. Markas yang masih utuh nambah HP pasukan di PERANG BESAR.' : 'Jumat 21.00 sampai Sabtu 21.00 semua clan saling serbu. Kuasain wilayah dulu, tiap wilayah nambah damage serbu.'}</span></p>`}</div>
+      <div class="cl-me one"><button class="u-act ghost" data-cl-help>CARA MAIN</button></div></aside></div>`;
+  box.querySelector('[data-cl-help]').onclick = () => { sfx.click(); clanHelp(); };
+  box.querySelector('[data-sb-guard]').onclick = () => { sfx.click(); (G ? jagaReport : lendPick)(() => paintClan(box)); };
+  box.querySelectorAll('[data-sb]').forEach((b) => { b.onclick = () => { sfx.click(); serbuAsk(b.dataset.sb); }; });
+  const cvs = [...box.querySelectorAll('[data-sb-cv]')].map((cv) => [cv.getContext('2d'), cv.dataset.sbCv]);
+  const paint = () => { const t = performance.now() / 1000; for (const [g, k] of cvs) { g.clearRect(0, 0, 286, 206); drawClanBase(g, 141, 200, k, { t, ratio: B?.[k] ? B[k].hp / B[k].max : 1 }); } };
+  paint();
+  let n = 0;
+  clanT = setInterval(() => {
+    const el = box.querySelector('[data-cl-clock]');
+    if (screen !== 'clan' || !el) return clearInterval(clanT);
+    if (document.hidden) return;
+    if (!sheetOpen()) paint();
+    if (++n % 8 === 0) { el.textContent = serbuClock(clk); if (S[clk] * 1000 < Date.now() - serbuAt - 3000) { clearInterval(clanT); renderClan(); } }
+  }, 125);
+}
+const summarizeGuard = (g) => summarize(g.picks, g.name, g.lv, g.acc, g);
+function serbuAsk(k) {
+  const units = squadUnits(), C = CLANS[k], b = serbuS.base[k], mine = serbuS.base[clanS.me.clan];
+  if (!units.length) return toast('ISI SKUAD DULU');
+  const body = openSheet(`SERBU MARKAS ${C.name}`, `<div class="sb-ask" style="--c:${C.col}"><canvas class="px" width="286" height="206"></canvas><div>
+      <div class="sb-hp"><u style="width:${(b.hp / b.max) * 100}%"></u><small>${nf(b.hp)} / ${nf(b.max)}</small></div>
+      <p><b>3 duel</b>, terus semua robot lu nembak bareng. Tahan layar, <b>lepas pas aura lu sama aura musuh ketemu di tengah</b>. Nggak ada batas waktu. Pengali lu: pemain <b>×${mine.mult}</b>, wilayah <b>+${mine.lands * LAND_PCT}%</b>${serbuS.jam ? ', jam perang <b>×2</b>' : ''}.</p>
+      <small class="sec">YANG LU BAWA</small><div class="sb-team">${units.map((u) => `<span>${armyCard({ unit: u })}<b>${escH(u.name)}</b></span>`).join('')}</div>
+      <p class="note">Sisa jatah ${Math.max(0, RAIDS - serbuS.used)}. Begitu mulai, langsung kepakai.</p><p class="note" data-err></p></div></div>
+    <div class="actions"><button class="btn btn-ghost" data-no>NANTI</button><button class="btn" data-ok>SERBU</button></div>`);
+  drawClanBase(body.querySelector('canvas').getContext('2d'), 141, 200, k, { t: 1, ratio: b.hp / b.max });
+  gradesIn(body);
+  body.querySelector('[data-no]').onclick = () => { sfx.click(); closeSheet(); };
+  body.querySelector('[data-ok]').onclick = async (e) => {
+    const ok = e.currentTarget; ok.disabled = true; sfx.click();
+    const say = (t) => { const el = body.querySelector('[data-err]'); if (ok.isConnected && el) el.textContent = t; };
+    try { await startSerbu(k, units, () => ok.isConnected && sheetOpen(), say); } catch (er) { loading = false; ok.disabled = false; say(errText(er)); }
+  };
+}
+const aduSfx = {
+  ...btSfx, click: () => sfx.click(), done: () => sfx.done(), hit: () => btSfx.hit({}),
+  intro: () => { beep(65, 1.2, { type: 'sawtooth', vol: 0.05, slide: 12 }); W.thump(0.8, 0.6, 0.5); },
+  lit: (i) => { beep(330 * 2 ** (i / 6), 0.16, { type: 'triangle', vol: 0.05 }); W.whoosh(0.5, true, 0.2); },
+  tik: (i) => beep(520 + i * 130, 0.07, { vol: 0.045 }),
+  hum: (p) => beep(110 + 220 * p, 0.09, { type: 'triangle', vol: 0.02 + 0.015 * p }),
+  cring: () => { beep(1800, 0.18, { type: 'triangle', vol: 0.09, slide: 900 }); beep(2700, 0.16, { type: 'sine', vol: 0.06, at: 0.02 }); },
+};
+async function startSerbu(k, units, still, say) { // still(): the ask sheet is open, say(): a line in it
+  if (loading || bt) return;
+  if (serbuRun) throw new Error('Hasil serbuan tadi masih dikirim. Tunggu bentar.');
+  loading = true;
+  const lost = lostRaid(); // there is room for one unsent result: deliver it before the next attack takes its place
+  if (lost) { say('Ngirim hasil serbuan tadi dulu...'); await sleep(Math.max(0, 15500 - (Date.now() - (lost.t0 || 0)))); await serbuEnd(lost).catch((e) => { if (!refused(e)) throw e; }); keepRaid(null); say(''); if (!still()) { loading = false; return; } } // closed meanwhile: no attack is used
+  const C = CLANS[k], got = await serbuStart(k, Math.round(squadPower() / units.length)), t0 = Date.now(); // the mean: the guards are single machines
+  serbuOld = serbuRun = true; clearInterval(clanT); // from here on the attack counts
+  keepRaid({ id: got.id, dmg: 0, at: Date.now(), t0 });
+  const guards = guardsFrom(got.guards, units);
+  closeSheet();
+  const ld = $('#loading'), dur = state.fast ? 700 : 1300;
+  $('#ld-kicker').textContent = 'PERANG CLAN · SERBU MARKAS';
+  $('#ld-name').textContent = C.name;
+  $('#ld-tip').textContent = `PENJAGA: ${guards.map((g) => (g.robot ? 'Robot Clan' : `${g.unit.name} (${g.name})`)).join(', ')}`;
+  ld.style.setProperty('--ld', `${dur / 1000}s`); ld.hidden = false;
+  music.play(null);
+  await sleep(dur);
+  loading = false;
+  const run = { m: { name: C.name }, serbu: got.id, target: k, units, dmg: 0, t0 };
+  go('tempur'); setMode('front');
+  bt = run; ld.hidden = true;
+  const me = CLANS[clanS.me.clan], base = serbuS.base[k], keep = (n, res) => { run.dmg = n; run.res = res; keepRaid({ id: run.serbu, dmg: n, res, at: Date.now(), t0 }); }; // the game was closed: what was done so far still counts
+  $('#bt-walk').onclick = null;
+  const b = await new Promise((res) => {
+    run.endFight = res;
+    run.fv = createAdu($('#bt-walk'), { clan: k, cols: [me.col, C.col], ratio: base.hp / base.max, sfx: aduSfx, paused: sheetOpen, onQuit: quitSheet, onScore: keep, onEnd: (r) => { keep(r.score, r.res); res(r); },
+      team: units.map((u) => ({ unit: u, s: sumU(u) })), guards: guards.map((g) => ({ unit: g.unit, s: sumU(g.unit), owner: g.robot ? '' : g.name, robot: g.robot, i: g.i })) });
+  });
+  if (bt !== run) { if (!run.done) serbuRun = false; return; }
+  finishSerbu(run, b);
+}
+function finishSerbu(run, b) {
+  if (run.done) return;
+  run.done = true;
+  const raw = b.score, C = CLANS[run.target], coin = Math.round(raw / 25), best = +localStorage.getItem('bmt.adu') || 0, record = raw > best;
+  if (record) localStorage.setItem('bmt.adu', raw);
+  const note = b.down === 3 ? 'TIGA-TIGANYA PADAM!' : record && best ? 'REKOR BARU!' : '';
+  keepRaid({ id: run.serbu, dmg: raw, res: b.res, at: Date.now(), t0: run.t0 });
+  run.units.map((u) => unitById(u.id)).filter(Boolean).forEach((u) => addExp(u, 80));
+  state.coin += coin; save(); renderTop();
+  const body = openSheet(`SERBU MARKAS ${C.name}`, `<div class="vic vic-one"><div class="result" data-res></div>
+    ${note ? `<b class="sb-note">${note}</b>` : ''}<div class="vic-loot">${resCard('★', nf(raw), 'AURA LU', '#ffd34a')}${resCard(IC.coin, `+${coin}`, 'KOIN', '#ffc938')}${resCard('EXP', '+80', 'TIAP MESIN', '#6fe39a')}</div>
+    <p class="note" data-sb-net>MENGIRIM HASIL...</p><div class="vic-foot"><button class="btn" data-ok>LANJUT</button></div></div>`);
+  const big = (n) => { const el = body.querySelector('[data-res]'); if (el) px(el, nf(n), { scale: 6, color: C.col }); };
+  big(raw); sfx.done();
+  body.querySelector('[data-ok]').onclick = () => { sfx.click(); closeSheet(); };
+  sheetClose = () => { clanTab = 'markas'; if (screen === 'tempur') go('clan'); else if (screen === 'clan') renderClan(); };
+  const send = async (n) => {
+    const net = body.querySelector('[data-sb-net]');
+    try {
+      await sleep(Math.max(0, 15500 - (Date.now() - run.t0))); // the server takes nothing in the first 15 seconds
+      const r = await serbuEnd({ id: run.serbu, dmg: raw, res: b.res }); keepRaid(null); serbuRun = false; serbuOld = true;
+      if (!net?.isConnected || !sheetOpen()) { toast(`SERBUAN KE ${C.name}: ${nf(r.dmg)} DAMAGE`); if (screen === 'clan' && !bt) renderClan(); return; }
+      big(r.dmg);
+      net.innerHTML = `${nf(raw)} × ${r.mult} pemain${r.lands ? ` × ${(1 + (r.lands * LAND_PCT) / 100).toFixed(2)} wilayah` : ''}${r.jam ? ' × 2 jam perang' : ''} = <b>${nf(r.dmg)}</b> damage${r.pts ? ` · <b>+${r.pts} POIN CLAN</b>` : ''}<br>${r.broke ? `<b style="color:#ffd36b">MARKAS ${C.name} JEBOL SAMA LU!</b>` : `Sisa HP markas ${C.name}: ${nf(r.hp)}`}`;
+      if (r.broke) fx.rarity(6, C.col, 'MARKAS JEBOL!', null, C.name);
+    } catch (e) {
+      if (!refused(e) && n < 3) { await sleep(4000); return send(n + 1); }
+      serbuRun = false; if (refused(e)) keepRaid(null);
+      if (net?.isConnected) net.textContent = refused(e) ? errText(e) : 'Servernya lagi nggak nyambung. Hasilnya aman, dikirim lagi pas lu buka layar MARKAS.';
+    }
+  };
+  send(1);
 }
 
 // ---------------------------------------------------------------- toko (chests)
@@ -3850,7 +4382,10 @@ const CHEST_LOOK = {
   pilot: { body: '#174a5c', trim: '#bff6ff', glow: '#45e3ff' },
   aksk: { body: '#6b4a2a', trim: '#a3acb3', glow: '#ffd36b' },
   spell: { glow: '#ff8a4a' },
+  warna: { glow: '#ff6fae' },
 };
+// PETI WARNA: the palettes of the SKEMA CAT wheel as cans to keep. A can is used up on one machine, so a rare one stays worth opening for
+const PAINT_CHEST = { key: 'warna', title: 'PETI WARNA', cur: 'diamond', one: 25, ten: 225, pity: 40, slots: ['cat'], odds: { BIASA: 46, LANGKA: 28, EPIK: 15, LEGENDA: 7.5, MITOS: 2.5, UNREAL: 0.8, UNBOUND: 0.2 } };
 const priceTag = (c, n) => `${c.cur === 'coin' ? IC.coin : IC.gem}${n}`;
 
 // one line per chest
@@ -3859,10 +4394,13 @@ const CHEST_TAG = {
   pilot: 'Pilot dengan skill pasif sendiri buat mesinmu.',
   aksk: 'Item murah pakai koin. Kebanyakan BIASA dan LANGKA.',
   spell: 'Jurus yang lu pencet sendiri pas perang. Dobel = naik level.',
+  warna: 'Palet warna buat dicatin ke mesin mana aja. 1 kaleng = 1 mesin.',
 };
 function renderShop() {
   const shop = $('#shop');
   tickDaily();
+  let harga = null; try { harga = JSON.parse(localStorage.getItem(HARGA_AT)); } catch { /* none yet */ }
+  const tu = harga && topupKartu(harga), paket = tu ? ['PEMULA', 'KOMANDAN', 'SULTAN'].map((k) => tu.L.find((b) => b.jenis === k)).filter(Boolean) : [];
   const left = REFILL.perDay - state.daily.refills, full = state.inv.length / INV_MAX;
   const chest = (c) => {
     const have = c.cur === 'coin' ? state.coin : state.diamond, save10 = Math.round((1 - c.ten / (c.one * 10)) * 100), p = state.pity[c.key] || 0;
@@ -3875,7 +4413,11 @@ function renderShop() {
       <div class="tk-buy"><button class="btn btn-ghost ${have >= c.one ? '' : 'low'}" data-buy="${c.key}:1">×1<small>${priceTag(c, c.one)}</small></button>
         <button class="btn ${have >= c.ten ? '' : 'low'}" data-buy="${c.key}:10">×10<small>${priceTag(c, c.ten)}</small>${save10 > 0 ? `<em>-${save10}%</em>` : ''}</button></div></article>`;
   };
-  shop.innerHTML = `${[...Object.values(CHESTS), SPELL_CHEST].map(chest).join('')}
+  shop.style.setProperty('--tu', paket.length);
+  shop.classList.toggle('tu-ada', !!paket.length);
+  shop.innerHTML = `${paket.map((b) => tu.kartu(b)).join('')}
+    <button class="tk-mini tu-lain" id="shop-topup" style="--c:#45e3ff"><canvas class="px" data-art="t_gem2"></canvas><b>${tu ? 'ECERAN' : 'TOP UP'}</b><small>DIAMOND</small><small>KOIN</small><small>AUTO</small><strong>LIHAT</strong></button>
+    ${[...Object.values(CHESTS), SPELL_CHEST, PAINT_CHEST].map(chest).join('')}
     <aside class="tk-side">
       <button class="tk-mini" id="shop-energy" style="--c:#ffd34a"><span class="bolt-ico"></span><b>ENERGI +${REFILL.energy}</b><small>${IC.gem}${REFILL.diamond}</small><small>SISA ${left}/${REFILL.perDay} HARI INI</small></button>
       <button class="tk-mini" data-gudang-go style="--c:${full >= 0.9 ? '#ff5a5a' : '#45e3ff'}"><b>GUDANG</b><strong>${state.inv.length}</strong><small>DARI ${INV_MAX} TEMPAT</small><i style="--p:${Math.round(full * 100)}%"></i></button>
@@ -3885,19 +4427,115 @@ function renderShop() {
   for (const cv of shop.querySelectorAll('[data-chest]')) drawChest(cv, cv.dataset.chest, true);
   shop.querySelector('.bolt-ico').append(boltIcon());
   $('#shop-energy').onclick = () => { sfx.click(); energySheet(); };
+  $('#shop-topup').onclick = () => { sfx.click(); topupSheet(); };
+  shop.querySelectorAll('[data-art]').forEach((cv) => drawChest(cv, cv.dataset.art));
+  shop.querySelectorAll('[data-beli]').forEach((el) => { el.onclick = () => { sfx.click(); topupSheet(tu.L[el.dataset.beli].jenis); }; });
   shop.querySelector('[data-gudang-go]').onclick = () => { sfx.click(); kTab = 'gudang'; go('koleksi'); };
+}
+// TOP UP through Saweria (supabase/topup.sql): the player pays there with the own code in the message, the server stores the payment and
+// the game adds it once. The number of every payment is kept in the save itself, so diamonds and numbers always travel together.
+const SAWERIA = 'https://saweria.co/MechaIndonesia', TOPUP_AT = 'bmt.topup', HARGA_AT = 'bmt.harga'; // HARGA_AT: the last price list (it comes once a day), so TOKO shows the bundles without asking the server again. TOPUP_AT: when the player went to pay; asked for at the next start too, for three days
+const TOPUP_COL = { PEMULA: '#6fe39a', KOMANDAN: '#ffd34a', SULTAN: '#ff8fd0', DIAMOND: '#45e3ff', KOIN: '#ffc938', AUTO30: '#b79bff', AUTOFULL: '#b79bff' }, TOPUP_NAMA = { AUTO30: 'AUTO 30 HARI', AUTOFULL: 'AUTO SELAMANYA' }, TOPUP_TAG = { PEMULA: 'CUMA 1X SEUMUR AKUN', KOMANDAN: 'PALING PAS', SULTAN: 'PALING LENGKAP' };
+async function takeTopup() {
+  const r = await arenaRpc('topup_state'), baru = r.masuk.filter(([no]) => !state.topup.includes(no)); let dia = 0, koin = 0, auto = 0; const tk = {};
+  const h = JSON.stringify({ barang: r.barang, pemula: r.pemula, sss: r.sss }), lama = localStorage.getItem(HARGA_AT);
+  setPerks(r); localStorage.setItem(HARGA_AT, h); if (h !== lama) { if (screen === 'toko') renderShop(); else if (screen === 'hangar') pemulaPop(); }
+  if (baru.length) {
+    for (const [no, h] of baru) { state.topup.push(no); dia += h.diamond || 0; koin += h.coin || 0; if (h.auto) auto = 1; for (const [g, n] of Object.entries(h.tickets || {})) tk[g] = (tk[g] || 0) + n; }
+    state.diamond += dia; state.coin += koin; for (const g in tk) state.tickets = { ...state.tickets, [g]: (state.tickets?.[g] || 0) + tk[g] };
+    localStorage.removeItem(TOPUP_AT); save(true); renderTop(); if (screen === 'toko') renderShop();
+    const got = [dia && `${nf(dia)} DIAMOND`, koin && `${nf(koin)} KOIN`, ...Object.entries(tk).map(([g, n]) => `${n} TIKET ${g}`), auto && `AUTO ${autoText()}`].filter(Boolean);
+    sfx.done(); fx.rarity(4, '#45e3ff', `+${got[0]}`, null); toast(`TOP UP MASUK · ${got.join(' + ')} · MAKASIH!`);
+  }
+  return { ...r, baru: baru.length };
+}
+const rpOf = (n) => `Rp${nf(n)}`;
+// PEMULA is offered for 48 hours, once per account, from the first time the ribbon shows at home. After that it is really gone from the lists;
+// a payment that still comes in counts as always (the server does not know this clock)
+const PEMULA_MS = 48 * 36e5, pemulaSisa = () => (state.seen.pemula ? Math.min(PEMULA_MS, state.seen.pemula + PEMULA_MS - Date.now()) : PEMULA_MS);
+function pemulaPop() {
+  const el = $('#h-pemula'); let r = null; try { r = JSON.parse(localStorage.getItem(HARGA_AT)); } catch { /* none yet */ }
+  const b = r?.pemula && r.barang.find((x) => x.jenis === 'PEMULA'), on = !!(b && state.units.length && state.seen.tut && pemulaSisa() > 0);
+  el.hidden = !on; if (!on) return;
+  if (!state.seen.pemula) { state.seen.pemula = Date.now(); save(); }
+  el.innerHTML = `<canvas class="px"></canvas><b>PAKET PEMULA</b><time></time><small>${IC.gem}${nf(b.diamond + b.bonus)} ${IC.coin}${nf(b.koin)} ${Object.entries(b.tiket).filter(([, n]) => n).map(([g]) => `<em style="--g:${GRADE_COLOR[g]}">TIKET ${g}</em>`).join('')}</small>`;
+  drawChest(el.firstElementChild, 't_pemula'); pemulaTick();
+}
+function pemulaTick() {
+  const el = $('#h-pemula'); if (el.hidden) return;
+  const s = Math.ceil(pemulaSisa() / 1000); if (s <= 0) { el.hidden = true; return; }
+  el.querySelector('time').textContent = [s / 3600, (s / 60) % 60, s % 60].map((n) => pad(Math.floor(n))).join(':'); el.classList.toggle('mepet', s < 3600);
+}
+$('#h-pemula').addEventListener('click', () => { sfx.click(); topupSheet('PEMULA'); });
+// the cards of the price list r (from topup_state): used by the sheet and by the shelf of TOKO
+function topupKartu(r) {
+  const L = r.barang.filter((b) => b.jenis !== 'PEMULA' || !r.pemula || pemulaSisa() > 0), rp = rpOf;
+  // HEMAT: against the cheapest single prices of this same list. Tickets are not sold alone: S counts as 600 diamond, SS as 2.000, SSS as 5.000. AUTO: its own price, days by that of AUTO 30 HARI
+  const harga = (k, n) => n * Math.min(...L.filter((b) => b.jenis === k && b.koin + b.diamond + b.bonus <= n).map((b) => b.rp / (b.koin + b.diamond + b.bonus))); // n pieces, by the cheapest pack that is not bigger
+  const hariRp = L.filter((b) => b.jenis === 'AUTO30').map((b) => b.rp / b.auto)[0] || 0, auto = (b) => (autoEver() ? 0 : b.auto || 0), autoRp = (b) => (auto(b) === 9999 ? L.find((x) => x.jenis === 'AUTOFULL').rp : auto(b) * hariRp);
+  // the SSS ticket of this week is gone: KOMANDAN gives an SS ticket in its place, SULTAN 5.000 diamond (topup_beri in topup.sql)
+  const tk = (b) => (b.tiket.SSS && !r.sss ? { ...b.tiket, SSS: 0, SS: b.tiket.SS + (b.jenis === 'KOMANDAN' ? 1 : 0) } : b.tiket), ganti = (b) => (b.tiket.SSS && !r.sss && b.jenis !== 'KOMANDAN' ? 5000 : 0);
+  const satuan = (b) => Math.floor((autoRp(b) + harga('DIAMOND', b.diamond + b.bonus + ganti(b) + (tk(b).S || 0) * 600 + (tk(b).SS || 0) * 2000 + (tk(b).SSS || 0) * 5000) + harga('KOIN', b.koin)) / 1000) * 1000;
+  const tiket = (b) => Object.entries(tk(b)).filter(([, n]) => n).map(([g, n]) => `<span style="--g:${GRADE_COLOR[g]}">${n}x TIKET ${g}</span>`).join('') + (ganti(b) ? `<span style="--g:#45e3ff">+${nf(ganti(b))} DIAMOND</span>` : '') + (auto(b) ? `<span style="--g:${TOPUP_COL.AUTO30}">AUTO ${b.auto === 9999 ? 'SELAMANYA' : `${b.auto} HARI`}</span>` : '');
+  const kartu = (b) => { const s = satuan(b), off = b.jenis === 'PEMULA' && !r.pemula; return `<button class="tu-pk ${b.jenis === 'KOMANDAN' ? 'on' : ''}" style="--c:${TOPUP_COL[b.jenis]}" data-beli="${L.indexOf(b)}" ${off ? 'disabled' : ''}>
+    <small>${off ? 'UDAH DIAMBIL' : b.jenis === 'PEMULA' && state.seen.pemula ? `1X · SISA ${Math.ceil(pemulaSisa() / 36e5)} JAM` : TOPUP_TAG[b.jenis]}</small><i class="tu-hm">HEMAT<b>${Math.floor((1 - b.rp / s) * 100)}%</b></i><canvas class="px" data-art="t_${b.jenis.toLowerCase()}"></canvas><b class="tu-nm">${b.jenis}</b>
+    <span class="tu-dm">${IC.gem}${nf(b.diamond + b.bonus)}</span><span class="tu-bn">${nf(b.diamond)} <em>+${nf(b.bonus)} BONUS</em></span><span class="tu-kn">${IC.coin}${nf(b.koin)} KOIN</span><span class="tu-tk">${tiket(b)}</span>
+    <u>SATUAN <s>${rp(s)}</s></u><strong>${rp(b.rp)}</strong></button>`; };
+  const satu = (b, i) => { const n = b.koin || b.diamond; return `<button class="tu-st" style="--c:${TOPUP_COL[b.jenis]}" data-beli="${L.indexOf(b)}"><canvas class="px" data-art="t_${b.jenis === 'KOIN' ? 'koin' : 'gem'}${i + 1}"></canvas><b>${nf(n + b.bonus)}</b><small>${b.bonus ? `${nf(n)} <em>+${nf(b.bonus)} BONUS</em>` : b.jenis}</small><strong>${rp(b.rp)}</strong></button>`; };
+  const kartuAuto = (b, i) => `<button class="tu-st tu-au" style="--c:${TOPUP_COL[b.jenis]}" data-beli="${L.indexOf(b)}" ${autoEver() ? 'disabled' : ''}><canvas class="px" data-art="t_auto${i + 1}"></canvas><b>${TOPUP_NAMA[b.jenis]}</b><small>${i ? 'SEKALI BAYAR' : 'MESIN TARUNG SENDIRI'}</small><strong>${rp(b.rp)}</strong></button>`;
+  return { L, kartu, satu, kartuAuto };
+}
+// mau = the kind of bundle that was pressed in TOKO: straight to its payment
+async function topupSheet(mau = null) {
+  const box = openSheet('TOP UP', '<div class="tu"><p class="note">NGAMBIL DAFTAR HARGA...</p></div>').firstElementChild;
+  let r; try { r = await takeTopup(); } catch (e) { box.innerHTML = `<p class="note">${e.status === 404 ? 'TOP UP BELUM DIBUKA.' : escH(errText(e))}</p>`; return; }
+  const daftar = () => {
+    const { L, kartu, satu, kartuAuto } = topupKartu(r);
+    box.innerHTML = `<div class="tu-paket ${L.some((b) => b.jenis === 'PEMULA') ? '' : 'dua'}">${['PEMULA', 'KOMANDAN', 'SULTAN'].map((k) => L.find((b) => b.jenis === k)).filter(Boolean).map(kartu).join('')}</div>
+      ${AUTO_LOCK ? `<div class="tu-satuan">${L.filter((b) => TOPUP_NAMA[b.jenis]).map(kartuAuto).join('')}</div>${state.autoUntil ? `<p class="note">AUTO ${autoOn() ? `KEBUKA ${autoText()}${autoEver() ? '' : '. Yang dibeli nambah dari tanggal itu'}` : 'LAGI KEKUNCI'}.</p>` : ''}` : ''}
+      ${['DIAMOND', 'KOIN'].map((k) => `<div class="tu-satuan">${L.filter((b) => b.jenis === k).map(satu).join('')}</div>`).join('')}
+      <p class="note">HEMAT dibanding beli satuan sebanyak itu di sini. Tiket nggak dijual satuan, jadi dihitung setara: S 600, SS 2.000, SSS 5.000 diamond. Tiket SSS cuma 1x seminggu dari semua paket, pembelian berikutnya di minggu itu diganti: KOMANDAN 1 tiket SS, SULTAN 5.000 diamond. Belum cukup umur? Minta izin orang tua dulu.</p>`;
+    box.querySelectorAll('[data-art]').forEach((cv) => drawChest(cv, cv.dataset.art));
+    box.querySelectorAll('[data-beli]').forEach((el) => { el.onclick = () => { sfx.click(); bayar(L[el.dataset.beli]); }; });
+  };
+  const cek = async () => {
+    const msg = box.querySelector('[data-msg]'); if (msg) msg.textContent = 'NGECEK...';
+    let say; try { const x = await takeTopup(); if (x.baru) r = x; say = x.baru ? 'Udah masuk. Makasih!' : 'Belum masuk. Kalau udah bayar, tunggu semenit terus pencet CEK.'; } catch (e) { say = errText(e); }
+    if (msg) msg.textContent = say;
+  };
+  const bayar = async (b) => {
+    const teks = `${r.kode} ${b.jenis}`, rp = rpOf;
+    box.innerHTML = '<p class="note">NYIAPIN PEMBAYARAN...</p>';
+    const nom = Number(await arenaRpc('topup_pesan', { p_jenis: b.jenis, p_harga: b.rp }).catch(() => 0)) || b.rp; // an amount of one's own; without it the code alone has to do
+    if (!box.isConnected) return;
+    box.innerHTML = `<div class="tu-bayar"><button class="tu-kode" data-salin><small>PESAN</small><b>${teks}</b><em>SALIN</em></button><button class="tu-kode tu-nom" data-salin-rp><small>NOMINAL</small><b>${rp(nom)}</b><em>SALIN</em></button>
+      <ol><li>Pencet BAYAR, pesannya kesalin sendiri.</li><li>Di Saweria, tempel di kolom <b>PESAN</b> dan isi nominal <b>PERSIS ${rp(nom)}</b>.</li><li>Abis bayar, balik ke sini. Isinya masuk sendiri.</li></ol>
+      <div class="actions"><a class="btn" href="${SAWERIA}" target="_blank" rel="noopener" data-bayar>BAYAR DI SAWERIA</a><button class="btn btn-ghost" data-cek>CEK</button><button class="btn btn-ghost" data-balik>GANTI</button></div>
+      <p class="note" data-msg>Pesan dan angka belakang nominalnya itu tanda pembayaran ini punya lu. Jangan diubah atau dibuletin.</p></div>`;
+    const salin = async (x = teks) => { try { await navigator.clipboard.writeText(x); toast(`${x} KESALIN`); } catch { toast(`NGGAK BISA NYALIN · CATAT: ${x}`); } };
+    box.querySelector('[data-salin]').onclick = () => { sfx.click(); salin(); };
+    box.querySelector('[data-salin-rp]').onclick = () => { sfx.click(); salin(String(nom)); };
+    box.querySelector('[data-bayar]').onclick = () => { sfx.click(); salin(); localStorage.setItem(TOPUP_AT, Date.now()); };
+    box.querySelector('[data-cek]').onclick = () => { sfx.click(); cek(); };
+    box.querySelector('[data-balik]').onclick = () => { sfx.click(); daftar(); };
+  };
+  const balik = () => { if (!box.isConnected) document.removeEventListener('visibilitychange', balik); else if (!document.hidden && localStorage.getItem(TOPUP_AT)) cek(); }; // back from Saweria
+  document.addEventListener('visibilitychange', balik);
+  const b = mau && r.barang.find((x) => x.jenis === mau);
+  if (b && (mau !== 'PEMULA' || (r.pemula && pemulaSisa() > 0))) bayar(b); else daftar();
 }
 document.addEventListener('click', (e) => {
   const o = e.target.closest('[data-odds]');
   if (o) {
     sfx.click();
-    const c = CHESTS[o.dataset.odds] || SPELL_CHEST;
-    openSheet(`PELUANG · ${c.title}`, `<ul class="odds-list">${Object.entries(c.odds).map(([k, p]) => `<li style="--c:${TC(k)}"><span class="tier-chip" style="--tier-bg:${TC(k)};--tier-ink:#0b1016">${TIER[k].label}</span><span>${c === SPELL_CHEST ? Object.values(SPELLS).filter((s) => s.tier === k).map((s) => s.name).join(', ') : c.slots.length > 1 ? 'aksesoris acak' : 'pilot acak'}</span><em>${p}%</em></li>`).join('')}</ul>
+    const c = CHESTS[o.dataset.odds] || (o.dataset.odds === 'warna' ? PAINT_CHEST : SPELL_CHEST);
+    openSheet(`PELUANG · ${c.title}`, `<ul class="odds-list">${Object.entries(c.odds).map(([k, p]) => `<li style="--c:${TC(k)}"><span class="tier-chip" style="--tier-bg:${TC(k)};--tier-ink:#0b1016">${TIER[k].label}</span><span>${c === SPELL_CHEST ? Object.values(SPELLS).filter((s) => s.tier === k).map((s) => s.name).join(', ') : c === PAINT_CHEST ? WHEELS[WHEEL_INDEX.cat].items.filter((it) => it.tier === k).map((it) => it.short).join(', ') : c.slots.length > 1 ? 'aksesoris acak' : 'pilot acak'}</span><em>${p}%</em></li>`).join('')}</ul>
       <p class="note">${c.pity ? `Tiap buka 10x, minimal 1 EPIK. Kalau ${c.pity} kali berturut-turut belum dapat LEGENDA ke atas, yang ke-${c.pity} pasti LEGENDA+.` : 'Tanpa jaminan rarity.'}</p>`);
     return;
   }
   const b = e.target.closest('[data-buy]');
   if (b?.dataset.buy.startsWith('spell:')) { sfx.click(); return buySpells(Number(b.dataset.buy.split(':')[1])); }
+  if (b?.dataset.buy.startsWith('warna:')) { sfx.click(); return buyPaint(Number(b.dataset.buy.split(':')[1])); }
   if (b && CHESTS[b.dataset.buy.split(':')[0]]) { sfx.click(); const [k, n] = b.dataset.buy.split(':'); buyChest(CHESTS[k], Number(n)); }
 });
 
@@ -3919,6 +4557,16 @@ function buyChest(c, n) {
   chestReveal(c, got);
 }
 
+function buyPaint(n) {
+  const c = PAINT_CHEST, cost = n === 10 ? c.ten : c.one;
+  if (state.diamond < cost) return toast(`DIAMOND KURANG · BUTUH ${cost}`);
+  state.diamond -= cost;
+  const r = openChest(c, n, state.pity.warna || 0);
+  state.pity.warna = r.pity;
+  for (const id of r.ids) state.cat[id] = (state.cat[id] || 0) + 1;
+  opTick('chest'); save(); renderTop();
+  chestReveal(c, r.ids.map((id) => ({ uid: '', id })));
+}
 // ---- SPELL (v14) ----
 function buySpells(n) {
   const c = SPELL_CHEST, cost = n === 10 ? c.ten : c.one, S = state.spells;
@@ -3951,7 +4599,7 @@ function spellSheet() {
   const body = openSheet('ATUR SPELL', `<p class="note">Bawa ${SPELL_SLOTS} spell ke medan perang. Pas perang: tap spell di kanan layar, terus tap tempatnya. Geser layar kalau mau lihat tempat lain dulu. Tap dua kali kalau mau otomatis ke kerumunan musuh.</p>
     <p class="note"><b>ATK skuad lu ${atk}</b> (rata-rata ATK mesin di skuad). Damage spell = ATK skuad x persen di bawah. Makin tinggi tier dan level mesin lu, makin sakit spellnya. Tiap LV spell nambah 18%.</p>
     <div class="sp-deck">${Array.from({ length: SPELL_SLOTS }, (_, i) => { const s = SPELLS[S.deck[i]]; return `<button data-slot="${i}" class="${i === spellPick ? 'on' : ''}" aria-pressed="${i === spellPick}" style="--s:${s?.col || '#3a4a5a'}">${s ? spellIcon(s.key) : ''}<b>${s ? s.name : 'KOSONG'}</b></button>`; }).join('')}</div>
-    <div class="sp-list">${Object.values(SPELLS).map((s) => { const lv = S.own[s.key], need = spellNeed(lv), at = S.deck.indexOf(s.key); return `<button data-spell="${s.key}" class="${lv ? '' : 'lock'} ${at >= 0 ? 'in' : ''}" ${lv ? '' : 'disabled'} style="--c:${TC(s.tier)};--s:${s.col}">${spellIcon(s.key)}<span><b>${s.name}<i>${lv ? `LV ${lv}` : TIER[s.tier].label}</i></b><small>${s.text(spellK(lv || 1))}${dmg(s, lv || 1)}. Jeda ${s.cd} detik.</small><em>${!lv ? 'BELUM PUNYA' : at >= 0 ? `DI SLOT ${at + 1} ·` : ''}${lv && lv < SPELL_MAX ? ` ${S.n[s.key] || 0}/${need} ke LV ${lv + 1}` : lv ? ' LV MAKS' : ''}</em></span></button>`; }).join('')}</div>
+    <div class="sp-list">${Object.values(SPELLS).map((s) => { const lv = S.own[s.key], need = spellNeed(lv), at = S.deck.indexOf(s.key); return `<button data-spell="${s.key}" class="${lv ? '' : 'lock'} ${at >= 0 ? 'in' : ''}" ${lv ? '' : 'disabled'} style="--c:${TC(s.tier)};--s:${s.col}">${spellIcon(s.key)}<span><b>${s.name}<i>${lv ? `LV ${lv}` : TIER[s.tier].label}</i></b><small>${s.text(spellK(lv || 1))}${dmg(s, lv || 1)}. ${SIEGE[s.key] ? `Ke markas musuh maks ${SIEGE[s.key] * 100}% HP. ` : ''}Jeda ${s.cd} detik.</small><em>${!lv ? 'BELUM PUNYA' : at >= 0 ? `DI SLOT ${at + 1} ·` : ''}${lv && lv < SPELL_MAX ? ` ${S.n[s.key] || 0}/${need} ke LV ${lv + 1}` : lv ? ' LV MAKS' : ''}</em></span></button>`; }).join('')}</div>
     <div class="actions"><button class="btn" data-ok>OKE</button></div>`);
   body.querySelectorAll('[data-slot]').forEach((b) => { b.onclick = () => { sfx.click(); spellPick = Number(b.dataset.slot); spellSheet(); }; });
   body.querySelectorAll('[data-spell]').forEach((b) => { b.onclick = () => {
@@ -3970,7 +4618,7 @@ async function chestReveal(c, got) {
   const bt2 = TIER[itOf(best).tier];
   const body = openSheet(`${c.title} · x${got.length}`, `<div class="chest-stage"><canvas class="chest-big px"></canvas><small>TAP PETI UNTUK BUKA</small></div>
     <ul class="inv-grid drop-grid" hidden></ul>
-    <div class="actions" hidden><button class="btn btn-ghost" data-gudang>${spell ? 'ATUR SPELL' : 'LIHAT GUDANG'}</button><button class="btn" data-ok>OKE</button></div>`);
+    <div class="actions" hidden><button class="btn btn-ghost" data-gudang>${spell ? 'ATUR SPELL' : c === PAINT_CHEST ? 'PILIH MESIN' : 'LIHAT GUDANG'}</button><button class="btn" data-ok>OKE</button></div>`);
   sheetLocked = true;
   const cv = body.querySelector('canvas');
   const stage = body.querySelector('.chest-stage');
@@ -3985,12 +4633,14 @@ async function chestReveal(c, got) {
     beep(200 + k * 60, 0.06, { vol: 0.03 });
     await sleep(state.fast ? 90 : 260);
   }
+  if (!stage.isConnected) return; // the sheet is gone (left with the back key); the prizes are already in
   drawChest(cv, c.key, true);
   stage.classList.add('opened');
   sfx.land(bt2.rank);
   const r = gameRect(stage);
   fx.rarity(bt2.rank, bt2.color, `${bt2.label}!`, { x: r.left + r.width / 2, y: r.top + r.height / 2 }, `${spell ? 'SPELL' : SLOT_TITLE[ITEM[best.id].slot]} · ${itOf(best).name.toUpperCase()}`);
   await sleep(state.fast ? 200 : 500 + bt2.rank * 150);
+  if (!stage.isConnected) return;
   const grid = body.querySelector('.drop-grid');
   grid.hidden = false;
   for (const x of got) {
@@ -3999,10 +4649,11 @@ async function chestReveal(c, got) {
     grid.append(li);
     if (got.length > 1) { beep(500 + TIER[itOf(x).tier].rank * 120, 0.05, { vol: 0.025 }); await sleep(state.fast ? 30 : 110); }
   }
+  if (!stage.isConnected) return;
   body.querySelector('.actions').hidden = false;
   sheetLocked = false;
   body.querySelector('[data-ok]').onclick = () => { sfx.click(); closeSheet(); if (screen === 'toko') renderShop(); };
-  body.querySelector('[data-gudang]').onclick = () => { sfx.click(); if (spell) { if (screen === 'toko') renderShop(); return spellSheet(); } kTab = 'gudang'; go('koleksi'); };
+  body.querySelector('[data-gudang]').onclick = () => { sfx.click(); if (spell) { if (screen === 'toko') renderShop(); return spellSheet(); } kTab = c === PAINT_CHEST ? 'skuad' : 'gudang'; go('koleksi'); };
 }
 
 // ---------------------------------------------------------------- online (v1.3): leaderboard + chat
@@ -4064,21 +4715,26 @@ function prizeTable() {
 // collect TOP 30 prizes from finished weeks (once per week, checked by the server)
 async function checkPrizes() {
   if (!onlineReady() || !cachedProfile()) return;
-  // finished weeks: asked once a day, and again when a new week starts
-  const day = [myId(), today(), weekId(), warWeek()].join('|'), asked = localStorage.getItem('bmt.prizeDay') === day;
-  let ok = true;
-  if (AUTO_LOCK && !asked) await redeemPerks().then(setPerks, (e) => { ok = e.status === 404; });
-  if (!asked) await clanPrizes().catch((e) => { ok &&= e.status === 404; }); // server without clan.sql or no internet: skipped
-  syncFlair().catch(() => {}); // the server is told about new power and titles once per visit
+  // payments: once a day. Finished weeks: once a week, there is nothing new in between
+  const day = [myId(), today()].join('|'), asked = localStorage.getItem('bmt.prizeDay') === day, week = [myId(), weekId(), warWeek()].join('|'), had = localStorage.getItem('bmt.prizeWeek') === week;
+  let ok = true, okW = true;
+  // once a day until when AUTO is open; and paid, but the game was closed before it came in
+  if ((AUTO_LOCK && !asked) || Date.now() - localStorage.getItem(TOPUP_AT) < 3 * 864e5) await takeTopup().then(() => {
+    const sisa = state.autoUntil - nowDate().getTime();
+    if (AUTO_LOCK && !asked && sisa > 0 && !autoEver() && (!state.seen.auto || sisa < 3 * 864e5)) { state.seen.auto = true; save(); toast(`AUTO KEBUKA ${autoText()} · ABIS ITU LEWAT TOP UP`); }
+  }, (e) => { ok = e.status === 404; });
+  if (ok) localStorage.setItem('bmt.prizeDay', day);
+  if (!had) await clanPrizes().catch((e) => { okW = e.status === 404; }); // server without clan.sql or no internet: skipped
+  syncFlair(null, true).catch(() => {}); // the server is told about a new border, new titles, and once a week the power
   if (state.tn?.ends && Date.now() > state.tn.ends + 31 * 60000) {
     const p = await claimArena().catch(() => null);
     if (p) toast(`TURNAMEN SELESAI: PERINGKAT #${p.rank} · +${p.diamond} DIAMOND${Object.entries(p.tickets).map(([g, n]) => ` · +${n} TIKET ${g === 'EX' ? 'SUPER LUCKY' : g}`).join('')}`);
     if (p) state.tn.ends = 0;
   }
-  if (asked) return;
+  if (had) return;
   let got;
   try { got = await claimRewards(); } catch { return; }
-  if (ok) localStorage.setItem('bmt.prizeDay', day);
+  if (okW) localStorage.setItem('bmt.prizeWeek', week);
   if (!got?.length) return videoCheck();
   let dia = 0;
   const lines = got.map((g) => { const p = lbPrize(g.rank); dia += p?.diamond || 0; return `<div><span>${escH(g.week)} · PERINGKAT #${g.rank}</span><b>${IC.gem}+${p?.diamond || 0}</b></div>${p?.perk ? `<p class="note">${p.perk}. Atmin bakal ngabarin lewat chat.</p>` : ''}`; }).join('');
@@ -4092,6 +4748,7 @@ async function checkPrizes() {
 // the TOP 1 of a finished week picks the machine for their video (supabase/google.sql keeps the request)
 async function videoCheck() {
   const weeks = await videoWeeks().catch(() => []);
+  if (weeks.length) localStorage.removeItem('bmt.prizeWeek'); // not answered yet: asked again next time
   if (weeks.length && !sheetOpen() && screen === 'hangar') videoSheet(weeks[0]);
 }
 function videoSheet(week) {
@@ -4120,12 +4777,18 @@ async function lbSheet() {
     <div class="actions"><button class="btn btn-ghost" data-name>GANTI NAMA</button><button class="btn" data-chat>CHAT</button></div>`);
   body.querySelector('[data-name]').onclick = async () => { sfx.click(); const p = await myProfile().catch(() => null); if (p) { await renameSheet(p); } else await ensureName(); lbSheet(); };
   try {
-    const rows = await leaderboard(50), me = myId();
+    const rows = await withFaces(await leaderboard(50, false), 15), me = myId();
     const list = body.querySelector('[data-lb-list]');
     if (!list) return;
-    list.innerHTML = rows.length ? rows.map((r, i) => lbRowHtml(r, i + 1, me)).join('')
-      : '<small>Belum ada skor minggu ini. Jadi yang pertama!</small>';
-    badgesIn(list);
+    const show = () => {
+      list.innerHTML = rows.length ? rows.map((r, i) => lbRowHtml(r, i + 1, me)).join('')
+        : '<small>Belum ada skor minggu ini. Jadi yang pertama!</small>';
+      badgesIn(list);
+    };
+    show();
+    // the photos further down only for who scrolls there
+    const more = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { more.disconnect(); withFaces(rows).then(() => { if (list.isConnected) show(); }); } });
+    for (const el of [...list.children].slice(15)) more.observe(el);
   } catch (e) { const l = body.querySelector('[data-lb-list]'); if (l) l.innerHTML = `<small>${escH(errText(e))}</small>`; }
 }
 function renameSheet(p) {
@@ -4146,16 +4809,17 @@ function openChat(draft = '') {
   if (screen !== 'tempur') { comTab = 'chat'; go('diskusi'); $('#forum-screen [data-chat-in]').value = draft; return; }
   mountChat(openSheet('CHAT PEMAIN', '', () => clearInterval(chatTimer)), draft);
 }
-const ALL_CHAT = { get: chatFetch, send: chatSend, report: chatReport, seen: true };
+const chatKept = {}; // the last 40 messages of each chat for ten minutes: opening it again only asks for newer ones
+const ALL_CHAT = { key: 'all', get: chatFetch, send: chatSend, report: chatReport, seen: true };
 async function mountChat(body, draft = '', src = ALL_CHAT) {
   clearInterval(chatTimer);
   body.innerHTML = `<div class="chat" data-chat-list><small>MEMUAT...</small></div>
-    <div class="chat-in"><input maxlength="200" autocomplete="off" placeholder="Tulis pesan..." data-chat-in><button class="btn" data-chat-send>KIRIM</button></div>
+    <div class="chat-in"><input maxlength="200" autocomplete="off" placeholder="Tulis pesan..." data-chat-in><button class="btn" data-chat-send disabled>KIRIM</button></div>
     <p class="note" data-chat-err>Sopan ya. Pesan kasar disensor, spam dibatasi. Tap ⚑ buat lapor.</p>`;
   const list = body.querySelector('[data-chat-list]'), input = body.querySelector('[data-chat-in]'), err = body.querySelector('[data-chat-err]');
   input.value = draft;
   let last = 0, news = Date.now(), wrote = 0, next = 0;
-  const me = () => myId();
+  const me = () => myId(), who = [me(), cachedProfile()?.name, cachedProfile()?.border, cachedProfile()?.title, src === ALL_CHAT ? '' : cachedProfile()?.clan].join('|'), kept = chatKept[src.key];
   const add = (rows, first) => {
     if (first || (rows.length && !last)) list.innerHTML = '';
     const stick = list.scrollTop + list.clientHeight >= list.scrollHeight - 30;
@@ -4165,22 +4829,28 @@ async function mountChat(body, draft = '', src = ALL_CHAT) {
       const t = new Date(m.created_at);
       const el = document.createElement('div');
       el.className = `msg ${m.user_id === me() ? 'me' : ''} ${m.profiles && borderNow(m.profiles) ? 'bd' : ''}`;
-      el.innerHTML = `${m.profiles && borderNow(m.profiles) ? badgeHtml(m.profiles, m.profiles.name, '', 0.6) : ''}<div class="msg-hd">${m.profiles && borderNow(m.profiles) ? '' : avaHtml(m.profiles?.name, m.profiles?.avatar, 'msg-ava')}<b>${clanMark(m.profiles)}${escH(m.profiles?.name || '???')}</b>${titleHtml(m.profiles?.title)}<small>${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}</small><button class="msg-rep" title="Lapor" data-rep="${m.id}">⚑</button></div><p>${escH(cleanText(m.body))}</p>`;
+      el.innerHTML = `${m.profiles && borderNow(m.profiles) ? badgeHtml(m.profiles, m.profiles.name, '', 0.6) : ''}<div class="msg-hd">${m.profiles && borderNow(m.profiles) ? '' : avaHtml(m.profiles?.name, m.profiles?.avatar, 'msg-ava')}<b>${clanMark(m.profiles)}${escH(m.profiles?.name || '???')}</b>${lvTag(m.profiles?.lv)}${titleHtml(m.profiles?.title)}<small>${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}</small><button class="msg-rep" title="Lapor" data-rep="${m.id}">⚑</button></div><p>${escH(cleanText(m.body))}</p>`;
       badgesIn(el); list.append(el);
     }
+    chatKept[src.key] = { who, full: first === 'full' ? Date.now() : chatKept[src.key].full, rows: [...(first ? [] : chatKept[src.key].rows), ...rows].slice(-40) };
     if (first && !rows.length) list.innerHTML = '<small>Belum ada pesan. Sapa yang lain!</small>';
     if (last && src.seen) { localStorage.setItem(CHAT_SEEN, last); setBadge(0); }
     if (stick || first) list.scrollTop = list.scrollHeight;
   };
   const poll = async () => {
-    if (!list.offsetParent) return clearInterval(chatTimer);
+    if (!list.offsetParent) { if (list.isConnected) delete body.dataset.tab; return clearInterval(chatTimer); } // paintClan mounts it again
     if (document.hidden) return;
     const now = Date.now(); if (now < next) return;
-    next = now + (away() ? 120 : now - wrote < 60000 ? 4 : now - news < 120000 ? 9 : 29) * 1000; // a little less than a multiple of the 5 s step
+    next = now + (away() ? 300 : now - wrote < 60000 ? 4 : now - news < 120000 ? 9 : now - news < 600000 ? 29 : 59) * 1000; // a little less than a multiple of the 5 s step
     try { const rows = await src.get(last); if (rows.length) news = now; add(rows, false); } catch { /* try again next tick */ }
   };
-  try { add(await src.get(0), true); } catch (e) { list.innerHTML = `<small>${escH(errText(e))}</small>`; return; }
-  chatTimer = setInterval(poll, 5000);
+  try {
+    let all = !(kept?.who === who && kept.rows.length && Date.now() - kept.full < 6e5);
+    if (!all) { add(kept.rows, true); const more = await src.get(last); if (more.length < 50) add(more, false); else { all = true; last = 0; } }
+    if (all) add(await src.get(0), 'full');
+  } catch (e) { if (!last) { list.innerHTML = `<small>${escH(errText(e))}</small>`; return; } }
+  if (!list.offsetParent) { if (list.isConnected) delete body.dataset.tab; return; } // left while it was loading
+  clearInterval(chatTimer); chatTimer = setInterval(poll, 5000);
   const send = async () => {
     const text = input.value.trim();
     if (!text) return;
@@ -4200,7 +4870,7 @@ async function mountChat(body, draft = '', src = ALL_CHAT) {
     if (p) toast('SEKARANG LU BISA CHAT');
     return false;
   }
-  body.querySelector('[data-chat-send]').onclick = () => { sfx.click(); send(); };
+  const sb = body.querySelector('[data-chat-send]'); sb.disabled = false; sb.onclick = () => { sfx.click(); send(); };
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
   list.addEventListener('click', async (e) => {
     const r = e.target.closest('[data-rep]');
@@ -4217,7 +4887,7 @@ async function pollUnread() {
     setBadge(await chatUnread(Number(localStorage.getItem(CHAT_SEEN) || 0)));
   } catch { /* offline: try later */ }
 }
-if (onlineReady()) { setTimeout(pollUnread, 3000); setInterval(pollUnread, 10 * 60000); }
+if (onlineReady()) { setTimeout(pollUnread, 3000); setInterval(pollUnread, 30 * 60000); }
 
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-lb]')) { sfx.click(); lbSheet(); }
@@ -4280,36 +4950,38 @@ function pxIn(box) {
   for (const el of box.querySelectorAll('[data-px]')) px(el, el.dataset.px, { scale: Number(el.dataset.scale) || 2, color: el.dataset.col || '#fff' });
 }
 // a podium / list row for the weekly board
-const lbRowHtml = (r, n, me) => `<div class="lb-row ${n <= 3 ? `top t${n}` : ''} ${r.user_id === me ? 'me' : ''}"><i>${n}</i>${badgeHtml(r, r.name, 'lb-ava', 0.45)}<b>${clanMark(r)}${escH(r.name)} ${titleHtml(r.title)}</b><small>GEL ${r.wave}</small><em>${r.score}</em></div>`;
+const lbRowHtml = (r, n, me) => `<div class="lb-row ${n <= 3 ? `top t${n}` : ''} ${r.user_id === me ? 'me' : ''}"><i>${n}</i>${badgeHtml(r, r.name, 'lb-ava', 0.45)}<b>${clanMark(r)}${escH(r.name)} ${lvTag(r.lv)}${titleHtml(r.title)}</b><small>GEL ${r.wave}</small><em>${r.score}</em></div>`;
 
 // ---------------------------------------------------------------- DISKUSI (v1.4): questions + answers
 const ago = (iso) => {
   const s = (Date.now() - new Date(iso)) / 1000;
   return s < 60 ? 'barusan' : s < 3600 ? `${Math.floor(s / 60)} mnt lalu` : s < 86400 ? `${Math.floor(s / 3600)} jam lalu` : `${Math.floor(s / 86400)} hr lalu`;
 };
-let forumSeq = 0, forumRows = null, forumTab = 'new', comTab = 'chat';
+let forumSeq = 0, forumAt = 0, forumRows = null, forumTab = 'new', comTab = 'chat';
 // KOMUNITAS: one screen for the player chat and the question forum
 // ---- TURNAMEN ARENA (v15): its own page in a frame over the game. bmtArena is all it can reach of this one.
 var arenaFr, arenaFight; // var: goBack and the music look at them before this line has run
-const arenaTeam = (u) => ({ id: u.id, name: cleanText(u.name).replace(/\*/g, '-'), picks: u.picks, lv: u.lv, rank: u.rank, sp: u.sp, acc: Object.fromEntries(Object.entries(u.acc || {}).filter(([, id]) => !isRelik(id))), accLv: u.accLv, ev: u.ev });
+const arenaTeam = (u) => ({ id: u.id, name: cleanText(u.name).replace(/\*/g, '-'), picks: u.picks.map(standIn), lv: u.lv, rank: u.rank, sp: u.sp, acc: Object.fromEntries(Object.entries(u.acc || {}).filter(([, id]) => !isRelik(id))), accLv: u.accLv, ev: u.ev });
+// squad power the way the tournament server counts it for borders: its highest grade is GOD
+const arenaPower = () => squadUnits().reduce((a, u) => { const s = sumU(arenaTeam(u)); return a + (s.grade === 'SOVEREIGN' ? Math.round((s.power * gradeK('GOD', u.lv)) / gradeK('SOVEREIGN', u.lv)) : s.power); }, 0);
 // titles this save has earned; the ones of the tournament come from the server
-const G_ORD = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'SSS+', 'EX', 'EX+', 'GOD'];
+const G_ORD = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'SSS+', 'EX', 'EX+', 'GOD', 'SOVEREIGN'];
 function myTitles() {
   const got = new Set(state.titles || []), gr = Math.max(-1, ...state.units.map((u) => G_ORD.indexOf(sumU(u).grade))), at = (g) => gr >= G_ORD.indexOf(g);
   const add = (k, ok) => { if (ok) got.add(k); };
   add('rakit1', state.units.length); add('s', at('S')); add('sss', at('SSS')); add('ex', at('EX')); add('exp', at('EX+')); add('god', at('GOD'));
   for (const u of state.units) add(u.ev, u.ev);
   add('monster', EVENT_KEYS.every((k) => got.has(k)));
-  add('enam', new Set(state.units.map((u) => sumU(u).kelas)).size === 6); add('penuh', state.units.length >= UNIT_MAX);
+  add('enam', new Set(state.units.map((u) => sumU(u).kelas)).size >= 6); add('penuh', state.units.length >= 15);
   add('tamat', clearedCount() === MISSIONS.length); add('gel30', state.inf.bestWave >= 30);
   if (got.size !== (state.titles || []).length) { state.titles = [...got]; save(); }
   return state.titles || [];
 }
 // power, titles, chosen border and title -> server. Without `set` only when something new is there to tell.
-const FLAIR_KEY = 'bmt.flairSent'; // told again once a day: titles of the tournament are given by the server
-async function syncFlair(set = null) {
-  const titles = myTitles(), units = squadUnits(), key = `${today()}|${myId()}|${Math.max(squadPower(), cachedProfile()?.peak || 0)}|${titles}`;
-  if (!set && key === localStorage.getItem(FLAIR_KEY)) return cachedProfile();
+const FLAIR_KEY = 'bmt.flairSent2'; // told again once a week, the arena itself tells it sooner: one of 500,000 Edge calls a month each time
+async function syncFlair(set = null, rough = false) { // rough: a little more power alone is no reason to call
+  const titles = myTitles(), units = squadUnits(), pow = Math.max(squadPower(), cachedProfile()?.peak || 0), base = `${weekId()}|${myId()}|${titles}|${borderOf(pow)}|`, key = base + pow, had = localStorage.getItem(FLAIR_KEY) || '';
+  if (!set && (rough ? had.startsWith(base) : had === key)) return cachedProfile();
   const f = await arenaCall({ act: 'flair', squad: units.map(arenaTeam), titles, ...(set ? { set } : {}) });
   localStorage.setItem(FLAIR_KEY, key); keepFlair(f); return f;
 }
@@ -4330,26 +5002,29 @@ async function newGame(e) {
 }
 async function openArena(tab = null) {
   if (arenaFr || !needOnline()) return;
-  const from = screen;
+  const from = screen, page = fetch('turnamen.html?v=5').catch(() => null), first = cachedProfile() ? arenaRpc('tn_home') : null; first?.catch(() => {}); // asked for while the page itself is loading
   try { if (!(await haveName())) return; } catch (e) { toast(errText(e).toUpperCase()); return; }
   toast('MEMUAT ARENA...');
-  if (!(await fetch('turnamen.html?v=3').catch(() => null))?.ok) return toast('INTERNET PUTUS'); // a frame that fails to load has no way out
+  if (!(await page)?.ok) return toast('INTERNET PUTUS'); // a frame that fails to load has no way out
   if (arenaFr || screen !== from) return; // went somewhere else meanwhile
   closeSheet();
+  let before = null; // coins of the seasons before this one: they never change, so after one question the lobby's own number is enough
   window.bmtArena = {
-    units: () => state.units.map((u) => structuredClone(arenaTeam(u))), team: () => state.tn?.team || [], keepTeam: (ids) => { state.tn = { ...state.tn, team: ids }; save(); },
-    id: myId, name: () => cachedProfile()?.name || 'KAMU', avatar: myAvatar, power: squadPower, tab: () => tab,
+    units: () => state.units.filter((u) => sumU(u).kelas !== 'SUBMARINE').map((u) => structuredClone(arenaTeam(u))), team: () => state.tn?.team || [], keepTeam: (ids) => { state.tn = { ...state.tn, team: ids }; save(); },
+    id: myId, name: () => cachedProfile()?.name || 'KAMU', avatar: myAvatar, power: arenaPower, first, tab: () => tab,
     sound: () => state.sound, musicOn: () => state.music, fighting: (on) => { arenaFight = on; syncMusic(); },
     rpc: arenaRpc, edge: (b) => arenaCall(b).catch(newGame), flair: syncFlair, keepFlair, claim: claimArena,
+    faces: async (rows) => { const q = rows.filter((r) => r.id && !r.avatar).map((r) => ({ user_id: r.id, r })); await withFaces(q); for (const x of q) x.r.avatar = x.avatar; }, // photos come from the store on this device
     season: (s) => { state.tn = { ...state.tn, ends: Date.now() + s.left_s * 1000 }; save(); },
     // the server tells the total ever won; what was already paid is in the same save as the coins
-    take: async () => {
-      const all = await arenaRpc('tn_take'), n = all - (state.tn?.got?.[myId()] || 0); if (stale || n <= 0) return 0;
+    take: async (season) => {
+      const all = season != null && before != null ? before + season : await arenaRpc('tn_take'); if (season != null && before == null) before = all - season;
+      const n = all - (state.tn?.got?.[myId()] || 0); if (stale || n <= 0) return 0;
       state.coin += n; state.tn = { ...state.tn, got: { ...state.tn?.got, [myId()]: all } }; save(); renderTop(); return n;
     },
     close: closeArena,
   };
-  arenaFr = Object.assign(document.createElement('iframe'), { id: 'arena', src: 'turnamen.html?v=3', title: 'Turnamen Arena' });
+  arenaFr = Object.assign(document.createElement('iframe'), { id: 'arena', src: 'turnamen.html?v=5', title: 'Turnamen Arena' });
   document.body.append(arenaFr); hangar?.pause(true);
   arenaFr.onload = () => arenaFr?.contentWindow.focus();
 }
@@ -4366,7 +5041,7 @@ function renderCommunity() {
   $$('#com-tabs button').forEach((b) => b.classList.toggle('on', b.dataset.com === comTab));
   const box = $('#forum-screen');
   box.dataset.tab = comTab;
-  if (comTab === 'forum') return renderForum();
+  if (comTab === 'forum') return renderForum(Date.now() - forumAt > 60000);
   if (!onlineReady()) { box.innerHTML = '<small>Fitur online belum aktif.</small>'; return; }
   mountChat(box);
 }
@@ -4381,7 +5056,7 @@ async function renderForum(refresh = true) {
     const rows = forumTab === 'open' ? forumRows.filter((p) => !p.answers) : forumRows;
     list.innerHTML = rows.length ? rows.map((p) => {
       const who = p.profiles?.name || '???';
-      return `<button class="fq2-card" data-fq="${p.id}">${badgeHtml(p.profiles, who, 'fq2-ava', 0.5)}<div><b>${escH(cleanText(p.title))}</b><small>${clanMark(p.profiles)}${escH(who)} ${titleHtml(p.profiles?.title)} · ${ago(p.last_at)}</small></div>${p.answers ? `<em>${p.answers}<i>JAWABAN</i></em>` : '<em class="none">BARU</em>'}</button>`;
+      return `<button class="fq2-card" data-fq="${p.id}">${badgeHtml(p.profiles, who, 'fq2-ava', 0.5)}<div><b>${escH(cleanText(p.title))}</b><small>${clanMark(p.profiles)}${escH(who)} ${lvTag(p.profiles?.lv)}${titleHtml(p.profiles?.title)} · ${ago(p.last_at)}</small></div>${p.answers ? `<em>${p.answers}<i>JAWABAN</i></em>` : '<em class="none">BARU</em>'}</button>`;
     }).join('') : `<small class="fq2-empty">${forumTab === 'open' ? 'Semua pertanyaan udah ada jawabannya.' : 'Belum ada pertanyaan. Jadi yang pertama!'}</small>`;
     badgesIn(list);
   };
@@ -4390,7 +5065,7 @@ async function renderForum(refresh = true) {
   try {
     const rows = await forumList(50);
     if (seq !== forumSeq || !document.body.contains(list)) return;
-    forumRows = rows;
+    forumRows = rows; forumAt = Date.now();
     paint();
   } catch (e) { if (seq === forumSeq) list.innerHTML = `<small>${escH(errText(e))}</small>`; }
 }
@@ -4417,15 +5092,15 @@ async function askSheet(title = '', text = '') {
       err.textContent = 'Memposting...';
       const p = await forumAsk(t, d);
       sfx.done(); toast('PERTANYAAN DIPOSTING');
-      threadSheet(p.id);
+      threadSheet(p.id, '', true);
     } catch (e) { err.textContent = errText(e); }
   };
 }
-async function threadSheet(id, draft = '') {
+async function threadSheet(id, draft = '', changed = false) { // changed: something was written, so the list is asked for again
   if (!needOnline()) return;
   const body = openSheet('DISKUSI', `<div class="fq-thread" data-fq-th><small>MEMUAT...</small></div>
     <div class="chat-in"><input maxlength="400" autocomplete="off" placeholder="Tulis jawaban..." data-fq-in><button class="btn" data-fq-send>JAWAB</button></div>
-    <p class="note" data-fq-err>Jawab yang sopan dan membantu. Tap ⚑ buat lapor.</p>`, () => { if (screen === 'diskusi' && comTab === 'forum') renderForum(); });
+    <p class="note" data-fq-err>Jawab yang sopan dan membantu. Tap ⚑ buat lapor.</p>`, () => { if (screen === 'diskusi' && comTab === 'forum') renderForum(changed); });
   const th = body.querySelector('[data-fq-th]'), input = body.querySelector('[data-fq-in]'), err = body.querySelector('[data-fq-err]');
   input.value = draft;
   const me = myId();
@@ -4435,7 +5110,7 @@ async function threadSheet(id, draft = '') {
     if (!post) { th.innerHTML = '<small>Pertanyaan ini udah dihapus.</small>'; return; }
     th.innerHTML = `<div class="fq-q"><b>${escH(cleanText(post.title))}</b><small>${escH(post.profiles?.name || '???')} · ${ago(post.created_at)}</small><button class="msg-rep" title="Lapor" data-frep="post:${post.id}">⚑</button>${post.body ? `<p>${escH(cleanText(post.body))}</p>` : ''}</div>
       <div class="fq-h">${answers.length} JAWABAN</div>
-      ${answers.map((a) => `<div class="msg ${a.user_id === me ? 'me' : ''}"><div class="msg-hd">${badgeHtml(a.profiles, a.profiles?.name || '???', 'msg-ava', 0.4)}<b>${escH(a.profiles?.name || '???')} ${titleHtml(a.profiles?.title)}</b><small>${ago(a.created_at)}</small><button class="msg-rep" title="Lapor" data-frep="answer:${a.id}">⚑</button></div><p>${escH(cleanText(a.body))}</p></div>`).join('') || '<small>Belum ada jawaban. Bantu jawab!</small>'}`;
+      ${answers.map((a) => `<div class="msg ${a.user_id === me ? 'me' : ''}"><div class="msg-hd">${badgeHtml(a.profiles, a.profiles?.name || '???', 'msg-ava', 0.4)}<b>${escH(a.profiles?.name || '???')} ${lvTag(a.profiles?.lv)}${titleHtml(a.profiles?.title)}</b><small>${ago(a.created_at)}</small><button class="msg-rep" title="Lapor" data-frep="answer:${a.id}">⚑</button></div><p>${escH(cleanText(a.body))}</p></div>`).join('') || '<small>Belum ada jawaban. Bantu jawab!</small>'}`;
     badgesIn(th);
   };
   try { await load(); } catch (e) { th.innerHTML = `<small>${escH(errText(e))}</small>`; return; }
@@ -4450,7 +5125,7 @@ async function threadSheet(id, draft = '') {
     if (!text) return;
     try {
       if (!(await myProfile())) { if (!(await ensureName())) return; return threadSheet(id, text); }
-      await forumAnswer(id, text);
+      await forumAnswer(id, text); changed = true;
       input.value = ''; err.textContent = '';
       sfx.click();
       await load();
@@ -4486,7 +5161,7 @@ async function renderProfil() {
       <div><small>POWER SKUAD</small><span data-px="${squadPower()}" data-scale="3"></span></div>
       <div><small>REKOR INFINITE</small><span data-px="${I.best}" data-scale="3"></span></div>
     </div>
-    <section class="panel pf-sec">${bar('MISI SELESAI', done, total)}${bar('MESIN DI GARASI', n, UNIT_MAX)}</section>
+    <section class="panel pf-sec">${bar(`LEVEL PEMAIN ${lvTag(myLv())}`, myXp() - lvAt(myLv()), lvAt(myLv() + 1) - lvAt(myLv()))}<p class="note">Naik dari main: misi, infinite, world boss, rakit mesin, buka peti. Makin tinggi, makin lama lu udah di sini.</p>${bar('MISI SELESAI', done, total)}${bar('MESIN DI GARASI', n, unitMax())}</section>
     <section class="panel pf-sec"><h3>MESIN TERKUAT</h3>
       <div class="loot pf-top">${top.map(({ u, s }, i) => `<div><span><i class="pf-no">${i + 1}</i>${escH(s.name)} <small>LV ${u.lv}</small></span><b>${s.power}</b></div>`).join('') || '<div><span>Belum ada mesin. Rakit dulu!</span></div>'}</div>
     </section>`;
@@ -4502,9 +5177,9 @@ async function renderProfil() {
   };
   if (!p) return;
   try {
-    const rows = await leaderboard(50, false), i = rows.findIndex((r) => r.user_id === myId());
+    const rank = infWeek().weekBest ? await weekRank() : 0; // no run this week: nothing to ask
     const el = box.querySelector('[data-pf-rank]');
-    if (el) px(el, i >= 0 ? `#${i + 1}` : 'BELUM MAIN', { scale: i >= 0 ? 3 : 2, color: '#ffd36b' });
+    if (el) px(el, rank ? `#${rank}` : infWeek().weekBest ? 'DI LUAR TOP 50' : 'BELUM MAIN', { scale: rank ? 3 : 2, color: '#ffd36b' });
   } catch { /* offline: keep the dash */ }
 }
 
@@ -4513,22 +5188,23 @@ function renderMenu() {
   $('#m-sound').textContent = `SUARA: ${state.sound ? 'NYALA' : 'MATI'}`;
   $('#m-music').textContent = `MUSIK: ${state.music ? 'NYALA' : 'MATI'}`;
   $('#m-fast').textContent = `SKIP ANIMASI SPIN: ${state.fast ? 'NYALA' : 'MATI'}`;
-  $('#m-hemat').textContent = `MODE HEMAT: ${hematMode() === 'auto' ? `OTOMATIS · ${hemat() ? 'LAGI NYALA' : 'LAGI MATI'}` : hematMode() === 'on' ? 'NYALA' : 'MATI'}`;
+  $('#m-aura').textContent = `AURA MESIN: ${auraOn() ? 'NYALA' : 'MATI'}`;
+  $('#m-hemat').textContent = `MODE HP KENTANG: ${hematMode() === 'auto' ? `OTOMATIS · ${hemat() ? 'LAGI NYALA' : 'LAGI MATI'}` : hematMode() === 'on' ? 'NYALA' : 'MATI'}`;
   const acc = account();
   $('#m-acc').innerHTML = acc.google ? `<span><b>${escH(cachedProfile()?.name || 'KOMANDAN')}</b><small>${escH(acc.email || 'Akun Google')} · ${cloudOn ? 'progres kesimpen otomatis' : 'progres BELUM kesimpen ke akun'}</small></span><button class="u-act ghost" data-logout>KELUAR</button>`
     : `<span><b>${escH(cachedProfile()?.name || 'BELUM LOGIN')}</b><small>Progres cuma ada di perangkat ini.</small></span>${googleReady() ? '<button class="u-act" data-glogin>LOGIN GOOGLE</button>' : ''}`;
   $('#m-odds').innerHTML = TIERS.filter((t) => t.pct).map((t) => {
-    const T = TIER[t.key];
-    return `<tr><td><span class="tier-chip" style="--tier-bg:${t.color};--tier-ink:#0b1016">${t.label}</span></td><td>${T.count} part</td><td>${pct(t.pct / 100)} total</td><td>${pct(T.weight / 100)} / part</td></tr>`;
-  }).join('');
+    return `<tr><td><span class="tier-chip" style="--tier-bg:${t.color};--tier-ink:#0b1016">${t.label}</span></td><td>${pct(t.pct / 100)}</td><td>LUCKY ${pct(LUCKY.pct[t.key] / 100)}</td></tr>`;
+  }).join('') + Object.values(STAR).filter((S) => S.biasa).map((S) => `<tr><td><span class="tier-chip" style="--tier-bg:${S.col};--tier-ink:#0b1016">${S.label}</span></td><td>1 dari ${S.biasa} rakitan</td><td>LUCKY 1 dari ${S.lucky}</td></tr>`).join('');
   showHomeUnit();
 }
 $('#m-sound').addEventListener('click', () => { state.sound = !state.sound; save(); sfx.click(); renderMenu(); });
 $('#m-music').addEventListener('click', () => { state.music = !state.music; save(); sfx.click(); syncMusic(); renderMenu(); });
+$('#m-aura').addEventListener('click', () => { setAura(!auraOn()); sfx.click(); renderMenu(); });
 $('#m-fast').addEventListener('click', () => { state.fast = !state.fast; save(); sfx.click(); renderMenu(); });
-// v2.12 MODE HEMAT: OTOMATIS -> NYALA -> MATI
-$('#m-hemat').addEventListener('click', () => { setHematMode({ auto: 'on', on: 'off', off: 'auto' }[hematMode()]); sfx.click(); renderMenu(); });
-onHemat((on) => { if (on && hematMode() === 'auto') toast('HP KERASA BERAT · MODE HEMAT NYALA (ATUR DI MENU)'); });
+// MODE HP KENTANG: OTOMATIS -> NYALA -> MATI
+$('#m-hemat').addEventListener('click', () => { setHematMode({ auto: 'on', on: 'off', off: 'auto' }[hematMode()]); sfx.click(); renderMenu(); if (hematMode() === 'on') toast('GRAFIK DISEDERHANAIN BIAR LANCAR'); });
+onHemat((on) => { if (on && hematMode() === 'auto') toast('HP KERASA BERAT · MODE HP KENTANG NYALA (ATUR DI MENU)'); });
 // v2.8 REDEEM CODE: the code is checked on the server (supabase/redeem.sql), once per account
 $('#m-redeem').addEventListener('click', redeemSheet);
 function redeemSheet() {
@@ -4536,7 +5212,7 @@ function redeemSheet() {
   const have = TICKETS.filter((g) => state.tickets?.[g] > 0).map((g) => `TIKET ${g} x${state.tickets[g]}`).join(' · ');
   const body = openSheet('REDEEM CODE', `<p>Masukin kode hadiah dari Atmin.</p>
     <input class="name-in" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KODE">
-    <p class="note" data-err></p>${have ? `<p class="note">PUNYA: ${have} · pakai di RAKIT</p>` : ''}${AUTO_LOCK && autoOn() ? `<p class="note">AUTO KEBUKA ${autoText()}</p>` : ''}
+    <p class="note" data-err></p>${have ? `<p class="note">PUNYA: ${have} · pakai di RAKIT</p>` : ''}${AUTO_LOCK && state.autoUntil && autoOn() ? `<p class="note">AUTO KEBUKA ${autoText()}</p>` : ''}
     <div class="actions"><button class="btn btn-big" data-ok>REDEEM</button></div>`);
   const input = body.querySelector('input'), err = body.querySelector('[data-err]'), ok = body.querySelector('[data-ok]');
   input.addEventListener('input', () => { input.value = input.value.toUpperCase().replace(/[^A-Z0-9 -]/g, ''); }); // codes may have spaces
@@ -4568,10 +5244,10 @@ function redeemSheet() {
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go1(); });
   setTimeout(() => input.focus(), 60);
 }
-$('#m-tutorial').addEventListener('click', () => { state.seen = blank().seen; warAt = warT = 0; save(); go('hangar'); intro(); });
+$('#m-tutorial').addEventListener('click', () => { state.seen = blank().seen; warAt.war = warAt.expo = warT = 0; save(); go('hangar'); intro(); });
 $('#m-reset').addEventListener('click', () => {
   if (!confirm('Hapus semua mecha, koin dan progres di perangkat ini? Tidak bisa dibatalkan.')) return;
-  state = blank(); save(); localStorage.removeItem('bmt.prizeDay'); // what codes opened is asked again
+  state = { ...blank(), topup: state.topup }; save(); localStorage.removeItem('bmt.prizeDay'); localStorage.removeItem('bmt.prizeWeek'); // what codes opened is asked again; paid diamonds are not given a second time
   location.reload();
 });
 $('#m-acc').addEventListener('click', async (e) => {
@@ -4626,7 +5302,7 @@ const GUIDE = [
   { k: '1/4 · RAKIT', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet [data-ok]'), text: 'Nama udah ada. Tap tombol ini buat mulai ngerakit!' },
   { k: '1/4 · KASIH NAMA', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet .name-in'), text: 'Ketik nama mesinmu di sini, atau tap <b>ACAK NAMA</b>.' },
   // said once: silent from the first spin until the machine is finished
-  { k: '2/4 · PUTAR RODA', when: () => screen === 'gacha' && !state.units.length && !sheetOpen() && state.draft && !state.draft.picks.length, el: () => $('#g-spin'), text: 'Pencet tombol ini terus <b>sampai mesinnya jadi</b>.' },
+  { k: '2/4 · PUTAR RODA', when: () => screen === 'gacha' && !state.units.length && !sheetOpen() && state.draft && !state.draft.picks.length, el: () => $('#g-spin'), text: 'Pencet tombol ini terus <b>sampai mesinnya jadi</b>. Bonus pemain baru: <b>FAKSI, LEGS, BODY pasti LEGENDA+</b>, sisanya peluang normal.' },
   { k: '1/4 · RAKIT', when: () => !state.units.length && !state.draft && !sheetOpen(), el: () => $('.dock .dock-main'), text: 'Tap <b>RAKIT</b> buat bikin mesin tempur pertamamu.' },
   { k: '1/4 · RAKIT', when: () => !state.units.length && state.draft && screen !== 'gacha' && !sheetOpen(), el: () => $('.dock .dock-main'), text: 'Rakitanmu belum selesai. Tap <b>RAKIT</b> buat lanjut muter roda.' },
   { k: '3/4 · OPERASI', when: () => state.units.length && !['misi', 'tempur', 'gacha'].includes(screen) && !sheetOpen(), el: () => $('.dock [data-go="misi"]'), text: 'Mesin jadi! Tap <b>OPERASI</b> buat perang.' },
@@ -4643,7 +5319,7 @@ const WAR_GUIDE = [
   { k: '3/3', done: (r) => r.ctrlId, el: () => warOf().allies.length && $('.rts-mini'), sec: 7, bare: true, text: 'Mau nyetir sendiri? Tap <b>mesin lu</b> di lapangan.' },
 ];
 // first floor of EXPEDITION
-const expoOf = () => (screen === 'tempur' && bt?.expo && bt.b && !bt.b.S.over && !bt.b.auto && !sheetOpen() ? bt.b.S : null);
+const expoOf = () => (screen === 'tempur' && bt?.expo && bt.b && !bt.b.S.pick && !bt.b.S.over && !bt.b.auto && !sheetOpen() ? bt.b.S : null);
 const opTouch = () => !!$('.op.touch');
 const EXPO_GUIDE = [
   { k: '1/3', done: (S) => S.t > 2 && S.P.walk, el: () => (opTouch() ? $('.op-stick') : $('.op-me')), sec: 12, get text() { return opTouch() ? 'Geser <b>lingkaran</b> ini buat jalan.' : 'Jalan pakai <b>W A S D</b> atau panah.'; } },
@@ -4699,7 +5375,7 @@ function guideOutro() {
     'MANTAP, Komandan! Misi pertama beres. Sekarang gw jelasin <b>tujuan</b> lu di sini.',
     '<b>TUJUAN UTAMA:</b> menangin semua misi <b>KAMPANYE</b> (tiap bab makin susah) dan jadi komandan paling kuat di <b>LEADERBOARD</b>.',
     'Caranya: <b>RAKIT</b> lebih banyak mesin (skuad maks 5), <b>naikin level</b> lewat misi, dan pasang <b>aksesoris</b> dari GUDANG & TOKO biar POWER naik.',
-    'Kejar <b>GRADE</b> tinggi: SSS → EX → EX+ → GOD. Part makin langka (UNREAL, UNBOUND) = grade makin gede.',
+    'Kejar <b>GRADE</b> tinggi: SSS → EX → GOD → SOVEREIGN. Part makin langka (ASCENDANT, ETERNAL) = grade makin gede.',
     'Tiap hari: beresin <b>OPS HARIAN</b> (diamond), keroyok <b>WORLD BOSS</b> bareng pemain lain, dan pecahin rekor di <b>INFINITE</b>. Gas!',
   ]);
 }
@@ -4796,7 +5472,11 @@ const setLocal = (sv, at, owner) => { stale = true; localStorage.setItem(KNOWN, 
 // Line this device's save up with the account's. Returns false when the page is about to reload with another save.
 async function syncCloud(me, ask) {
   let cloud;
-  try { cloud = await cloudGet(); } catch { cloudOn = localStorage.getItem(OWNER) === me; return true; } // no connection: play on, upload later
+  try {
+    // the account's save is mostly the one this device sent last: then its time is all that has to come down
+    const mine = localStorage.getItem(OWNER) === me && state.units.length ? known() : [], when = mine.length ? await cloudAt() : 0;
+    cloud = when && mine.includes(when) ? { at: when, save: true } : await cloudGet();
+  } catch { cloudOn = localStorage.getItem(OWNER) === me; return true; } // no connection: play on, upload later
   const owner = localStorage.getItem(OWNER), at = bootAt, has = state.units.length > 0;
   if (owner && owner !== me) { // the save here belongs to another account: put it aside, never mix
     localStorage.setItem(`${KEY}.${owner}`, localStorage.getItem(KEY) || '');
@@ -4811,7 +5491,7 @@ async function syncCloud(me, ask) {
 async function loginScreen() {
   const el = $('#login'), body = $('#lg-body');
   const enter = () => {
-    sfx.click();
+    sfx.click(); sendLv(myLv());
     el.hidden = true;
     armBack();
     hangar?.cover(false);
@@ -4827,9 +5507,10 @@ async function loginScreen() {
   };
   const greet = () => {
     if (!state.seen.intro) { setTimeout(intro, 400); return; }
+    const prizes = () => clockQ.then(() => { if (loginReady()) warmKiriman(); }).then(() => setTimeout(() => { if (state.seen.tut && loginReady() && screen === 'hangar' && !sheetOpen()) questSheet('login', () => { if (screen === 'hangar') renderHangar(); setTimeout(checkPrizes, 300); }); else checkPrizes(); }, 600));
     const E = evState(), wk = weekId();
-    if (E.seen !== wk && state.seen.tut) { E.seen = wk; save(); eventIntro(eventNow(), () => setTimeout(checkPrizes, 600)); }
-    else setTimeout(checkPrizes, 600);
+    if (E.seen !== wk && state.seen.tut) { E.seen = wk; save(); eventIntro(eventNow(), prizes); }
+    else prizes();
   };
   const googleBtn = (label, note) => {
     body.innerHTML = `<button class="lg-google" data-g><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.5 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.2 13.7 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 2.9-2.2 5.4-4.7 7.1l7.6 5.9c4.4-4.1 6.9-10.2 6.9-17.5z"/><path fill="#FBBC05" d="M10.4 28.7A14.5 14.5 0 0 1 9.6 24c0-1.6.3-3.2.8-4.7l-7.8-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.4 0-11.8-4.2-13.6-9.9l-7.8 6.1C6.5 42.6 14.6 48 24 48z"/></svg>${label}</button><p class="note" data-msg>${note}</p>`;

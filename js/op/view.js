@@ -1,12 +1,13 @@
 // OPERASI: the picture. Rooms are baked once per front; machines come from the game's own art.
-import { drawMecha2D, artFor } from '../mecha2d.js?v=99';
-import { drawFoe, foeTop } from '../foe_art.js?v=4';
-import { drawEvent } from '../event_art.js?v=2';
-import { createFx, TONE } from './light.js?v=3';
-import { createAttacks } from './fx.js?v=3';
+import { drawMecha2D, artFor } from '../mecha2d.js?v=101';
+import { drawFoe, foeTop } from '../foe_art.js?v=5';
+import { drawEvent } from '../event_art.js?v=3';
+import { createFx, TONE } from './light.js?v=4';
+import { createAttacks } from './fx.js?v=5';
 import { createTekaView } from './teka-view.js?v=3';
-import { RW, RH, DOOR, LIFT } from './sim.js?v=3';
-import { TIERS, TIER_COL } from './rank.js?v=3';
+import { RW, RH, DOOR, LIFT } from './sim.js?v=5';
+import { TIERS, TIER_COL } from './rank.js?v=5';
+import { hemat } from '../perf.js?v=2';
 
 const TAU = Math.PI * 2, M = 60, TOP = 96, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // floor plates (3 shades), seam, wall face, wall top, glowing vein, second light
@@ -185,13 +186,25 @@ export function createView(cv, S, sfx, touch = () => false) {
     pg.fillStyle = '#c4ced9'; for (let i = 0; i < 8; i++) { const a = i * TAU / 8 + 0.4; pg.fillRect(Math.round(x + Math.cos(a) * (R + 7)) - 3, Math.round(y + Math.sin(a) * (R + 7)) - 3, 6, 6); } if (!dead) { pg.strokeStyle = '#ffffff'; pg.lineWidth = 3; for (let i = 0; i < 3; i++) { pg.beginPath(); pg.arc(x, y, R * 0.86, T * 2 + i * 2.1, T * 2 + i * 2.1 + 0.8); pg.stroke(); } }
   }
   const shadow = (x, y, w) => { pg.fillStyle = 'rgba(0,0,0,.4)'; pg.beginPath(); pg.ellipse(x, y + 1, w, w * 0.32, 0, 0, TAU); pg.fill(); };
-  const tag = (x, y, s, c, z = 1, edge = '#05070c') => { pg.font = `${8 * z}px Tiny5, monospace`; pg.textAlign = 'center'; pg.lineWidth = 3; pg.strokeStyle = edge; pg.strokeText(s, x, y); pg.fillStyle = c; pg.fillText(s, x, y); };
+  // words are painted once and kept as small pictures: drawing text is slow on weak phones
+  const words = new Map(), word = (id, make) => { let p = words.get(id); if (!p) { p = make(); if (words.size > 200) words.delete(words.keys().next().value); if (document.fonts.check('8px Tiny5')) words.set(id, p); } return p; };
+  const tag = (x, y, s, c, z = 1, edge = '#05070c') => {
+    const p = word(`${s}|${c}|${z}|${edge}`, () => {
+      const f = `${8 * z}px Tiny5, monospace`; pg.font = f; const q = mk(Math.ceil(pg.measureText(s).width / 2) * 2 + 8, Math.ceil(11 * z) + 6), g = q.getContext('2d'), X = q.width / 2, Y = Math.ceil(8 * z) + 3;
+      g.font = f; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = edge; g.strokeText(s, X, Y); g.fillStyle = c; g.fillText(s, X, Y); return q;
+    });
+    pg.drawImage(p, Math.round(x) - p.width / 2, Math.round(y) - Math.ceil(8 * z) - 3);
+  };
 
   const AIR = new Set(['drone', 'jet', 'heli']), rise = (f) => (AIR.has(f.k) ? 26 + Math.sin(f.t * 3) * 3 : 0), topOf = (f) => (f.ev ? 150 : foeTop(f.k));
   // every enemy carries its tier and level: that is what decides how hard it hits and how long it lasts
   function plate(f, x, Y, w) {
-    const n = TIERS[f.rank.g], c = TIER_COL[f.rank.g], lv = `LV ${f.rank.lv}`; pg.font = '10px Tiny5, monospace'; const a = Math.ceil(pg.measureText(n).width) + 6, b = Math.ceil(pg.measureText(lv).width) + 6, X = Math.round(x - (a + b) / 2); Y = Math.round(Y);
-    box(pg, X - 1, Y - 11, a + b + 2, 12, '#05070ce0'); box(pg, X, Y - 10, a, 10, c); pg.textAlign = 'center'; pg.fillStyle = '#0a0c12'; pg.fillText(n, X + a / 2, Y - 2); pg.fillStyle = '#ffffff'; pg.fillText(lv, X + a + b / 2, Y - 2);
+    Y = Math.round(Y);
+    const p = word(`${f.rank.g}|${f.rank.lv}`, () => {
+      const n = TIERS[f.rank.g], lv = `LV ${f.rank.lv}`, F1 = '10px Tiny5, monospace'; pg.font = F1; const a = Math.ceil(pg.measureText(n).width) + 6, b = Math.ceil(pg.measureText(lv).width) + 6, q = mk(a + b + 2, 12), g = q.getContext('2d');
+      box(g, 0, 0, a + b + 2, 12, '#05070ce0'); box(g, 1, 1, a, 10, TIER_COL[f.rank.g]); g.font = F1; g.textAlign = 'center'; g.fillStyle = '#0a0c12'; g.fillText(n, 1 + a / 2, 9); g.fillStyle = '#ffffff'; g.fillText(lv, 1 + a + b / 2, 9); return q;
+    });
+    pg.drawImage(p, Math.round(x - p.width / 2), Y - 11);
     if (w) { box(pg, x - w / 2 - 1, Y + 1, w + 2, 5, '#05070c'); box(pg, x - w / 2, Y + 2, w * Math.max(0, f.hp / f.max), 3, '#ff4a5a'); }
   }
   function foe(f, L) {
@@ -207,7 +220,7 @@ export function createView(cv, S, sfx, touch = () => false) {
     if ((P.dash > 0 || P.rush) && (!ghosts.length || ghosts.at(-1).t > 0.035)) ghosts.push({ x, y, dir: P.dir, t: 0 });
     for (const g of ghosts) { pg.globalAlpha = 0.4 * (1 - g.t / 0.25); drawMecha2D(pg, by, { x: g.x, y: g.y - up, scale: SC, flip: g.dir < 0, t: T, aura: false, shadow: false }); } pg.globalAlpha = 1;
     shadow(x, y, 26); pg.strokeStyle = '#45e3ff'; pg.globalAlpha = 0.55; pg.lineWidth = 1; pg.beginPath(); pg.ellipse(x, y + 1, 30, 11, 0, 0, TAU); pg.stroke(); pg.globalAlpha = 1;
-    F.lit(() => F.glow(x, y - 20, 120, '#9fd8ff', 0.16));
+    if (!hemat()) F.lit(() => F.glow(x, y - 20, 120, '#9fd8ff', 0.16));
     drawMecha2D(pg, by, { x, y: y - up + (P.walk && !P.fly ? Math.round(Math.abs(Math.sin(T * 11)) * -2) : 0), scale: SC, flip: P.dir < 0, t: T, state: P.walk ? 'walk' : 'idle', grade, aura: true, minimalAura: true, shadow: false, recoil: melee ? 0 : P.recoil, swing: melee ? P.swing : 0, hitFlash: P.flash });
     if (P.inv > 0 && P.dash <= 0 && !P.flash && !P.ult && !P.rush && !(P.bar > 0)) { pg.strokeStyle = '#9ff0ff'; pg.globalAlpha = 0.5; pg.lineWidth = 2; pg.beginPath(); pg.ellipse(x, y - 26 - up, 30, 36, 0, 0, TAU); pg.stroke(); pg.globalAlpha = 1; } A.aura(P, up);
     { const q = clamp(P.hp / P.max, 0, 1), w = 50, low = q < 0.3; box(pg, x - w / 2 - 2, y + 11, w + 4, 9, '#05070c'); box(pg, x - w / 2, y + 13, w * q, 5, low ? (Math.sin(T * 12) > 0 ? '#ffffff' : '#ff3a4a') : q < 0.6 ? '#ffc23a' : '#3fd873'); }
@@ -229,11 +242,11 @@ export function createView(cv, S, sfx, touch = () => false) {
     // mouse on the canvas -> angle from the machine
     aimAt(mx, my) { const P = S.P; return Math.atan2(my / k + cy - (P.y - LIFT), mx / k + cx - P.x); },
     frame(dt) {
-      size(); A.tick(T); events(); T += dt; stop -= dt; shake = Math.max(0, shake - dt * 26); fade = Math.max(0, fade - dt * 3.4); flash = Math.max(0, flash - dt * 2.6); const r = S.rooms[S.at], P = S.P, L = lookOf(r), B = art(r);
+      const low = hemat(); size(); A.tick(T); events(); T += dt; stop -= dt; shake = low ? 0 : Math.max(0, shake - dt * 26); fade = Math.max(0, fade - dt * 3.4); flash = Math.max(0, flash - dt * 2.6); const r = S.rooms[S.at], P = S.P, L = lookOf(r), B = art(r);
       const big = r.foes.find((f) => f.k === 'boss'), pad = touch() ? 70 : 0, look = 0.12, tx = P.x + (big ? clamp((big.x - P.x) * 0.45, -VW * 0.28, VW * 0.28) : P.lock ? (P.lock.x - P.x) * look : Math.cos(P.aim) * 24) - VW / 2, ty = P.y - 20 + (big ? clamp((big.y - 60 - P.y) * 0.5, -VH * 0.27, VH * 0.27) : P.lock ? (P.lock.y - P.y) * look : Math.sin(P.aim) * 16) - VH / 2, lim = (v, a, b) => (b < a ? (a + b) / 2 : clamp(v, a, b)), X = lim(tx, -M - pad, RW + M + pad - VW), Y = lim(ty, -TOP, RH + M + pad * 0.6 - VH);
       if (Number.isNaN(cx)) { cx = X; cy = Y; } const e = 1 - Math.exp(-dt * 7); cx += (X - cx) * e; cy += (Y - cy) * e; const sx = Math.round(-cx + (Math.random() - 0.5) * shake), sy = Math.round(-cy + (Math.random() - 0.5) * shake);
       pg.setTransform(1, 0, 0, 1, 0, 0); pg.imageSmoothingEnabled = false; pg.globalAlpha = 1; pg.fillStyle = L.top; pg.fillRect(0, 0, VW, VH); pg.translate(sx, sy); pg.drawImage(B.bg, -M, -TOP);
-      for (let i = 0; i < 7; i++) F.lit(() => F.glow(20 + i * 140, -30, 70 + Math.sin(T * 2 + i) * 8, i & 1 ? L.lamp : L.vein, 0.28)); F.lit(() => F.glow(RW / 2, RH / 2, 210, L.vein, 0.13 + Math.sin(T * 1.8) * 0.05, 0.75));
+      if (!low) for (let i = 0; i < 7; i++) F.lit(() => F.glow(20 + i * 140, -30, 70 + Math.sin(T * 2 + i) * 8, i & 1 ? L.lamp : L.vein, 0.28)); if (!low) F.lit(() => F.glow(RW / 2, RH / 2, 210, L.vein, 0.13 + Math.sin(T * 1.8) * 0.05, 0.75));
       if (r.kind === 'jantung') heart(r, L); floor(r, L); for (const w of r.pulse) F.lit(() => { pg.globalAlpha = 0.9; pg.strokeStyle = '#ff8a2a'; pg.lineWidth = 9; pg.beginPath(); pg.ellipse(w.x, w.y, w.R, w.R, 0, 0, TAU); pg.stroke(); pg.strokeStyle = '#fff0c0'; pg.lineWidth = 3; pg.stroke(); }); if (r.q) teka.floor(r.q, T);
       const list = [{ y: P.y, d: () => hero(P) }, ...r.foes.map((f) => ({ y: f.y, d: () => foe(f, L) })), ...r.fire.filter((q) => q.look === 'menara').map((q) => ({ y: q.y, d: () => tower(q) })), ...r.bar.map((b) => ({ y: b.y, d: () => barrel(b) })), ...r.items.map((b) => ({ y: b.y, d: () => item(b) })), ...(r.q ? teka.items(r.q) : []), ...r.walls.map(([x, y, , h], i) => ({ y: y + h, d: () => pg.drawImage(B.blocks[i], x - 3, y - BLOCK) }))].sort((a, b) => a.y - b.y); for (const o of list) o.d();
       for (const v of r.vents) if (v.on) { F.lit(() => { for (let i = 0; i < 6; i++) { const q = (T * 2.4 + i / 6) % 1; F.glow(v.x + Math.sin(i * 5 + T * 9) * 13, v.y - q * 62, 26 * (1 - q * 0.6), q < 0.35 ? '#ffd34a' : '#ff5a1a', 1 - q); } }); }
@@ -242,7 +255,7 @@ export function createView(cv, S, sfx, touch = () => false) {
       for (const f of r.foes) if (f.boss && f.act?.k === 'laser' && f.act.t > f.act.w) { pg.save(); pg.translate(f.x, f.y - LIFT); pg.rotate(f.act.a); F.lit(() => { const w = 12 + Math.sin(T * 40) * 2; for (const [k, c, a] of [[2, '#ff1a5a', 0.4], [1.1, '#ff5ad0', 0.8], [0.45, '#ffffff', 1]]) { pg.globalAlpha = a; pg.fillStyle = c; pg.fillRect(20, -w * k, 1000, w * 2 * k); } F.glow(22, 0, 60, '#ff5ad0', 1); }); pg.restore(); } if (P.lock && !P.lock.dead) { const f = P.lock, y = f.y - LIFT - (rise(f) ? 8 : 0), R = f.r + 9 + Math.sin(T * 7) * 2; pg.strokeStyle = '#ffd34a'; pg.lineWidth = 2; for (let i = 0; i < 4; i++) { pg.beginPath(); pg.arc(f.x, y, R, i * TAU / 4 + 0.5 + T, i * TAU / 4 + 1.1 + T); pg.stroke(); } }
       for (let i = ghosts.length - 1; i >= 0; i--) if ((ghosts[i].t += dt) > 0.25) ghosts.splice(i, 1); A.bits(dt); F.draw(T, dt);
       for (let i = nums.length - 1; i >= 0; i--) { const n = nums[i]; if ((n.t += dt) > 0.7) { nums.splice(i, 1); continue; } pg.globalAlpha = Math.min(1, (0.7 - n.t) * 4); tag(Math.round(n.x), Math.round(n.y - 26 * (1 - (1 - n.t / 0.7) ** 3)), n.n, n.c, n.big); } pg.globalAlpha = 1;
-      pg.setTransform(1, 0, 0, 1, 0, 0); pg.drawImage(vig[0], 0, 0);
+      pg.setTransform(1, 0, 0, 1, 0, 0); if (!low) pg.drawImage(vig[0], 0, 0);
       if (P.hp < P.max * 0.3 && !S.over) { pg.globalAlpha = 0.5 + Math.sin(T * 6) * 0.2; pg.drawImage(vig[1], 0, 0); pg.globalAlpha = 1; } guide(r); if (flash > 0) { pg.globalAlpha = flash * 0.6; pg.fillStyle = '#ffffff'; pg.fillRect(0, 0, VW, VH); } if (fade > 0) { pg.globalAlpha = fade; pg.fillStyle = '#05070c'; pg.fillRect(0, 0, VW, VH); } pg.globalAlpha = 1;
     },
   };

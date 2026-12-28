@@ -1,18 +1,18 @@
 // TURNAMEN ARENA (v15): 3 vs 3 against other players' guard teams, plus border, title and boards. Runs in turnamen.html,
 // a frame over the game; `host` (js/app.js, openArena) is its only way to the save and to the server.
 // The server decides every result: it plays the fight again from my choices (supabase/functions/turnamen).
-import { RANKS, summarize } from './data.js?v=10';
-import { GRADE_COL } from './mecha2d.js?v=99';
-import { ROLES, synergyOf } from './rules.js?v=94';
-import { portrait } from './portrait.js?v=99';
+import { RANKS, summarize } from './data.js?v=11';
+import { GRADE_COL } from './mecha2d.js?v=101';
+import { ROLES, synergyOf } from './rules.js?v=95';
+import { portrait } from './portrait.js?v=101';
 import { createMusic } from './music.js?v=2';
-import { combatStats } from './combat.js?v=94';
-import { newDuel, synText, gradeBonus } from './tn-duel.js?v=2';
-import { createLineup, PLACE } from './tn-lineup.js?v=3';
-import { createDuelView, icon } from './tn-duelview.js?v=4';
+import { combatStats } from './combat.js?v=95';
+import { newDuel, replay, synText, gradeBonus } from './tn-duel.js?v=3';
+import { createLineup, PLACE } from './tn-lineup.js?v=5';
+import { createDuelView, icon } from './tn-duelview.js?v=6';
 import { BORDERS } from './border-list.js?v=1';
-import { borderEl } from './border.js?v=1';
-import { badgeEl, borderNow, faceOf } from './flair.js?v=1';
+import { borderEl } from './border.js?v=2';
+import { badgeEl, borderNow, faceOf } from './flair.js?v=2';
 import { TITLES, titleBy, titleHtml } from './title.js?v=1';
 
 const host = parent !== window && parent.bmtArena;
@@ -63,6 +63,16 @@ const tierList = () => { const n = me().trophy, gem = S.season.prizes.tier; retu
 const prizeText = (t) => Object.entries(t).map(([k, n]) => `${n} ${k === 'EX' ? 'TIKET SUPER LUCKY' : `TIKET ${k}`}`).join(' + ');
 const prizeList = () => { let from = 1; return `<div class="prz">${S.season.prizes.rank.map((r) => { const a = from; from = r.to + 1; return `<span>PERINGKAT ${a === r.to ? a : `${a} - ${r.to}`}<b>${prizeText(r.tickets)}</b></span>`; }).join('')}</div>`; };
 const leftText = () => { const s = Math.max(0, S.season.left_s - (performance.now() - S.at) / 1000), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600); return s <= 0 ? 'UDAH SELESAI' : d ? `${d} HARI ${h} JAM` : h ? `${h} JAM ${Math.floor((s % 3600) / 60)} MENIT` : `${Math.max(1, Math.ceil(s / 60))} MENIT`; };
+// The Edge Function has 500,000 calls a month. supabase/turnamen-hemat.sql answers what needs no rules of the game; null = not sure, or not installed: the old way.
+const QUICK = 'bmt.tn.cepat', V = 2; // V: ENGINE in js/online.js
+async function quick(name, args = {}) {
+  let off = {}; try { off = JSON.parse(localStorage.getItem(QUICK)) || {}; } catch { /* nothing kept */ }
+  const rest = (k, h) => { off[k] = Date.now() + h * 36e5; try { localStorage.setItem(QUICK, JSON.stringify(off)); } catch { /* asked again */ } };
+  if (Date.now() < off.all || Date.now() < off[name]) return null;
+  try { const r = await host.rpc(name, { p_v: V, ...args }); if (name === 'tn_near' ? !r : args.p_next && r && !r.next) rest('tn_near', 6); return r; } // too few players near me: bots come from the old way
+  catch (e) { if (e.status === 404) rest('all', 24); if (e.code === 'P0001') throw e; return null; }
+}
+const spent = () => S?.me && !S.me.left; // no attacks left today
 const live = () => S?.season?.live && S.season.left_s - (performance.now() - S.at) / 1000 > 0;
 
 // ---- screens
@@ -70,32 +80,41 @@ function paintMe() { const p = me(); $('#me').replaceChildren(badge(p, 0.6), nam
 function go(t) { tab = t; document.querySelectorAll('#tabs button').forEach((b) => { b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', b.dataset.tab === t); }); view.className = `v-${t}`; view.innerHTML = ''; view.scrollTop = 0; ({ arena, border, title, rank })[t](); }
 const wall = (html, btn = '', fn = null) => { view.className = 'v-need'; view.innerHTML = `<div class="need"><p>${html}</p>${btn ? `<button class="btn">${btn}</button>` : ''}</div>`; if (fn) $('.need .btn').onclick = () => { sfx.click(); fn(); }; };
 
-async function refresh() { S = { ...await host.rpc('tn_home'), at: performance.now() }; if (S.flair) host.keepFlair(S.flair); }
+async function refresh(first) { S = { ...await (first || host.rpc('tn_home')), at: performance.now() }; if (S.flair) host.keepFlair(S.flair); }
+// Lists come without photos: the game fills them in from its own store (js/online.js). Slow or missing, then it stays a letter
+const faces = async (rows) => { try { const q = rows.filter((r) => r.id && !r.avatar); if (q.length && host.faces) await Promise.race([host.faces(q), new Promise((r) => setTimeout(r, 1500))]); } catch { /* letters this time */ } return rows; };
 let foeN = 0; // only the newest list counts: it is the one the server attacks from
-async function loadFoes() {
+async function loadFoes(got) { // got: a list that came along with a result
   const n = ++foeN; foes = null; foesErr = ''; paintList();
-  let l = null, err = ''; try { l = (await host.edge({ act: 'foes' })).foes; } catch (e) { err = errText(e); }
+  if (spent()) return; // nobody to attack today: the list is not asked for
+  let l = null, err = ''; try { l = await faces(got || await quick('tn_near') || (await host.edge({ act: 'foes' })).foes); } catch (e) { err = errText(e); }
   if (n !== foeN) return;
   foes = l; foesErr = err; paintList();
 }
 // the server's own titles only get onto the profile through this call
 const syncTitles = () => host.flair((S.titles || []).some((k) => !S.flair?.titles?.includes(k)) ? {} : null).catch(() => S.flair);
+// the team the server already has is not sent again: the arena opens a second sooner and one call is saved
+const SENT = 'bmt.arTeam', teamKey = () => `${S.season.id}|${host.id()}|${JSON.stringify(team)}`;
+const sameTeam = () => S.me && localStorage.getItem(SENT) === teamKey() && team.every((u, i) => S.me.team?.[i]?.id === u.id && S.me.team[i].lv === u.lv);
+const pushTeam = async () => { const k = teamKey(); await host.edge({ act: 'team', units: team }); try { localStorage.setItem(SENT, k); } catch { /* only a shortcut */ } };
 async function boot() {
   wall('MEMUAT ARENA...');
   try {
-    const late = await sendPending(); // a result that could not be sent last time goes first
-    await refresh();
+    const late = await sendPending(), first = host.first; host.first = null; // a result that could not be sent last time goes first
+    await refresh(late ? null : first);
     if (!S.season) return wall('Turnamen belum mulai.');
     host.season(S.season);
     const picked = host.team().map((id) => GARAGE.find((u) => u.id === id)).filter(Boolean);
     team = [...picked, ...GARAGE.filter((u) => !picked.includes(u))].slice(0, 3);
     let no = ''; // a team the server refuses must not keep the player out: another one can be picked inside
-    if (live() && team.length === 3) try { await host.edge({ act: 'team', units: team }); if (!S.me) await refresh(); } catch (e) { if (e.status !== 400) throw e; no = foesErr = errText(e); }
-    S.flair = await syncTitles();
-    const coin = S.me?.coin ? await host.take().catch(() => 0) : 0;
-    paintMe(); go(host.tab() || 'arena');
+    const show = () => { paintMe(); go(host.tab() || 'arena'); }, early = S.me || !live() || team.length < 3;
+    if (early) show(); // everything on the screen is known: the rest goes on behind it
+    if (live() && team.length === 3 && !sameTeam()) try { await pushTeam(); if (!S.me) await refresh(); } catch (e) { if (e.status !== 400) throw e; no = foesErr = errText(e); }
+    if (!early) show();
     if (live() && S.me) loadFoes();
-    const prize = S.season.final ? await host.claim().catch(() => null) : null;
+    const f0 = S.flair, [f, coin, prize] = await Promise.all([syncTitles(), S.me?.coin ? host.take(S.me.coin).catch(() => 0) : 0, S.season.final ? host.claim().catch(() => null) : null]);
+    if (S.flair === f0) { S.flair = f; paintMe(); } // a border picked meanwhile is newer
+    if (duel || busy) return;
     if (no) ask('TIM DITOLAK', `${esc(no)}<small>Ganti mesinnya dulu.</small>`, [['OKE', () => {}]]); else if (prize) prizePop(prize); else if (S.news) newsPop(coin); else if (late) ask('HASIL KEKIRIM', `Tarung lu yang tadi udah kecatat: <b class="${late.win ? 'up' : 'dn'}">${late.win ? 'MENANG' : 'KALAH'} ${signed(late.da)} TROFI</b>`, [['OKE', () => {}]]);
   } catch (e) { wall(esc(errText(e)), 'COBA LAGI', boot); }
 }
@@ -142,9 +161,9 @@ function paintList() {
     <div class="ar-list">${side === 'lawan'
     ? !on ? `<p class="load">${S.season.final ? 'Turnamen ini udah selesai. Hasil akhirnya ada di PERINGKAT.' : 'Turnamen udah ditutup. Hadiahnya dihitung sebentar lagi.'}</p>`
       : foes ? foes.map((r, i) => `<div class="foe-row"><span data-f="${i}"></span>${minis(r.team)}<button class="btn" data-go="${i}" ${left ? '' : 'disabled'}>SERANG<small>+${stake()[0]} TROFI</small></button></div>`).join('')
-        : `<p class="load">${foesErr ? esc(foesErr) : 'NYARI LAWAN...'}</p>`
+        : `<p class="load">${foesErr ? esc(foesErr) : spent() ? 'Jatah lu hari ini udah kepake semua. Lawan baru muncul lagi jam 00.00 WIB.' : 'NYARI LAWAN...'}</p>`
     : S.log.length ? S.log.map((h) => histRow(h).replace('</em></div>', `</em>${h.revenge && on ? `<button class="btn" data-pay="${h.id}" ${left ? '' : 'disabled'}>BALES</button>` : ''}</div>`)).join('') : '<p class="hint">Belum ada riwayat. Serang seseorang dulu.</p>'}</div>
-    ${side === 'lawan' && on ? `<button class="btn ghost" data-new ${foes || foesErr ? '' : 'disabled'}>CARI LAWAN ${rankOf(n)[1]} LAIN</button>` : ''}
+    ${side === 'lawan' && on ? `<button class="btn ghost" data-new ${foes || foesErr || spent() ? '' : 'disabled'}>${spent() ? 'CEK JATAH BARU' : `CARI LAWAN ${rankOf(n)[1]} LAIN`}</button>` : ''}
     <p class="hint">${left || !on ? `Tim ini juga yang <b>jaga trofi lu</b> pas lu pergi. Berhasil jaga: <b>+${GUARD.trophy} trofi, +${GUARD.coin} koin</b>.` : 'Jatah nyerang hari ini habis. Balik lagi besok, tim lu tetep jaga trofi.'}</p>`;
   box.querySelectorAll('[data-f]').forEach((e) => { const p = foes[e.dataset.f]; e.append(badge(p, 0.6), nameEls(p, true)); });
   box.querySelectorAll('[data-side]').forEach((b) => { b.onclick = () => { sfx.click(); side = b.dataset.side; if (side === 'riwayat') seen(); paintList(); }; });
@@ -161,18 +180,18 @@ function saveTeam() {
 }
 async function sendTeam() {
   teamT = 0;
-  try { await host.edge({ act: 'team', units: team }); if (!S.me) await refresh(); if (!busy && !duel && (!foes || foes.some((f) => f.bot))) loadFoes(); } // bots are made for the team
+  try { await pushTeam(); if (!S.me) await refresh(); if (!busy && !duel && (!foes || foes.some((f) => f.bot))) loadFoes(); } // bots are made for the team
   catch (e) { if (e.status === 400 && pop.hidden && !duel) ask('TIM DITOLAK', esc(errText(e)), [['OKE', () => {}]]); }
 }
 // the game calls this right before the arena closes
-window.flushTeam = () => { if (teamT) { clearTimeout(teamT); teamT = 0; host.edge({ act: 'team', units: team }).catch(() => {}); } };
+window.flushTeam = () => { if (teamT) { clearTimeout(teamT); teamT = 0; pushTeam().catch(() => {}); } };
 
 // ---- a fight
 const PEND = 'bmt.tn.pending';
 // 400 is an answer about the fight itself. Everything else (no connection, login, server busy) may still work later.
 async function send(body) {
   for (let i = 0; ; i++) {
-    try { return await host.edge(body); } catch (e) { if ((e.status >= 400 && e.status < 500) || i >= 3) throw e; await new Promise((r) => setTimeout(r, 1500 * (i + 1))); }
+    try { return await host.edge(body); } catch (e) { if ((e.status >= 400 && e.status < 500) || i >= 3) throw e; delete body.next; await new Promise((r) => setTimeout(r, 1500 * (i + 1))); }
   }
 }
 async function sendPending() {
@@ -189,7 +208,8 @@ async function attack(what) {
   let m; try {
     if (await sendPending()) await refresh(); // a new fight would turn an unsent win into a loss
     if (localStorage.getItem(PEND)) throw new TypeError();
-    m = await send({ act: 'start', ...what, key: tapKey, units: team }); tapKey = '';
+    const limit = foes?.[what.i]?.bot && 'pw' in foes[what.i]; // a bot that is only for teams up to some power
+    m = (!limit && sameTeam() && await quick('tn_go', { p_have: S.me.team, p_key: tapKey.slice(0, 40), ...(what.revenge == null ? { p_i: what.i } : { p_revenge: what.revenge }) })) || await send({ act: 'start', ...what, key: tapKey, units: team }); tapKey = ''; await faces([m.foe]);
   } catch (e) { busy = false; return ask('GAGAL MULAI', esc(errText(e)), [['OKE', async () => { try { await refresh(); } catch { /* shown on the next try */ } paintList(); if (live() && !busy) loadFoes(); }]]); }
   busy = false; modal(false); foes = null;
   if (S.me) S.me.left = m.left;
@@ -205,19 +225,21 @@ function fight(m) {
   const D = newDuel(m.a, m.b, m.seed), box = $('#duel'), old = me().trophy;
   $('#lobby').hidden = true; box.hidden = false; host.fighting(true); if (host.musicOn()) music.play('war');
   const close = () => { duel?.destroy(); duel = null; box.hidden = true; $('#lobby').hidden = false; music.play(null); host.fighting(false); };
-  const back = () => { close(); go('arena'); paintMe(); if (live()) loadFoes(); };
+  let next = null; // the next opponents, when they came along with the result
+  const back = () => { close(); go('arena'); paintMe(); if (live()) loadFoes(next); };
   const finish = async (mine, why) => {
     const r0 = rankOf(old);
     localStorage.setItem(PEND, JSON.stringify({ id: m.id, mine, who: host.id() }));
     ask('SEBENTAR', 'Hasilnya lagi dicek server...', []);
-    let r; try { r = await send({ act: 'finish', id: m.id, mine }); } catch (e) {
+    let won = false; try { won = replay(m.a, m.b, m.seed, mine).winner === 0; } catch { /* given up */ } // the same look the server takes
+    let r; try { r = (!won && await quick('tn_lose', { p_id: m.id, p_next: !spent() })) || await send({ act: 'finish', id: m.id, mine, next: !spent() }); } catch (e) {
       if (e.status === 400) localStorage.removeItem(PEND);
       return ask('HASIL BELUM KEKIRIM', `${esc(errText(e))}<small>Buka arena lagi dalam 30 menit biar hasilnya kekirim. Lewat dari itu dihitung kalah.</small>`, [['COBA LAGI', () => finish(mine, why)], ['LOBI', back]], 'lose');
     }
-    localStorage.removeItem(PEND);
+    localStorage.removeItem(PEND); next = r.next; tops = {};
     const had = new Set(S.titles || []);
-    await refresh().catch(() => {}); if (S.me) S.me.trophy = r.trophy;
-    const coin = r.win ? await host.take().catch(() => 0) : 0, r1 = rankOf(r.trophy), fresh = (S.titles || []).filter((k) => !had.has(k));
+    const now = await refresh().then(() => true, () => false); if (S.me) S.me.trophy = r.trophy;
+    const coin = r.win ? await host.take(now ? S.me?.coin : undefined).catch(() => 0) : 0, r1 = rankOf(r.trophy), fresh = (S.titles || []).filter((k) => !had.has(k));
     if (fresh.length) S.flair = await syncTitles();
     r.win ? sfx.win() : sfx.lose();
     ask(r.win ? 'MENANG!' : 'KALAH', `${why === 'waktu' ? 'Waktu habis, dihitung dari sisa HP.<br>' : ''}<span class="tro ${r.win ? 'up' : 'dn'}">${signed(r.da)} TROFI${coin ? ` · +${num(coin)} KOIN` : ''}</span>${rankBar(r.trophy)}${r1 !== r0 && r.win ? `<p class="up"><b>NAIK TIER: ${r1[1]}!</b></p>` : ''}<small>Sisa jatah hari ini: ${S.me?.left ?? 0}x</small>`,
@@ -249,8 +271,8 @@ function border() {
 // put it on right away, take it back when the server says no
 async function wear(set) {
   const was = S.flair; S.flair = { ...S.flair, ...set }; paintMe();
-  try { S.flair = await host.flair(set); } catch (e) { S.flair = was; ask('GAGAL DISIMPAN', esc(errText(e)), [['OKE', () => {}]]); }
-  paintMe(); if (tab === 'title' || tab === 'border') { const y = view.scrollTop; go(tab); view.scrollTop = y; }
+  try { S.flair = await host.flair(set); if (set.border && S.flair?.border !== set.border) ask('BORDER BELUM KEPASANG', `Power yang kecatat di server baru <b>${num(S.flair?.peak || 0)}</b>. Pasang tim terkuat lu di SKUAD, terus coba lagi.`, [['OKE', () => {}]]); } catch (e) { S.flair = was; ask('GAGAL DISIMPAN', esc(errText(e)), [['OKE', () => {}]]); }
+  tops = {}; paintMe(); if (tab === 'title' || tab === 'border') { const y = view.scrollTop; go(tab); view.scrollTop = y; }
 }
 
 // ---- titles
@@ -268,12 +290,13 @@ function unlocked(k) {
 
 // ---- boards: the top ten, and me
 const BOARDS = { trophy: ['TOP TROFI', 'TROFI', 'Yang udah nyerang minimal sekali'], power: ['TOP POWER', 'POWER', 'Power skuad tertinggi yang pernah dicapai'], titles: ['TOP KOLEKTOR', 'TITLE', 'Title terbanyak. Ngejarnya nggak harus kuat'] };
+let tops = {}; // kind -> { at, rows }, kept for two minutes; dropped when my own line may have changed
 async function rank() {
   const kind = board, unit = BOARDS[kind][1];
   view.innerHTML = `<div class="lb-tabs">${Object.entries(BOARDS).map(([k, b]) => `<button data-lb="${k}" aria-pressed="${k === kind}">${b[0]}</button>`).join('')}<small>${BOARDS[kind][2]}.</small></div><div data-lbx><p class="load">MEMUAT...</p></div>`;
   view.querySelectorAll('[data-lb]').forEach((b) => { b.onclick = () => { sfx.click(); board = b.dataset.lb; rank(); }; });
-  const box = $('[data-lbx]'); let rows;
-  try { rows = await host.rpc('tn_board', { p_kind: kind }); } catch (e) { if (box.isConnected) box.innerHTML = `<p class="load">${esc(errText(e))}</p>`; return; }
+  const box = $('[data-lbx]'), kept = tops; let rows;
+  try { if (!(Date.now() - kept[kind]?.at < 12e4)) kept[kind] = { rows: await faces(await host.rpc('tn_board', { p_kind: kind })), at: Date.now() }; rows = kept[kind].rows; } catch (e) { if (box.isConnected) box.innerHTML = `<p class="load">${esc(errText(e))}</p>`; return; }
   if (!box.isConnected) return;
   if (!rows.length) { box.innerHTML = '<p class="load">Belum ada yang masuk. Jadi yang pertama!</p>'; return; }
   box.innerHTML = '<div class="lb"><div class="pod"></div><ol class="rows"></ol></div>';

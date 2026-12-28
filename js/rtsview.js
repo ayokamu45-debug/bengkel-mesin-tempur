@@ -12,20 +12,31 @@ import {
   CARDS, takeCard, callOrbit, orbitCost,
   setStance, castSpell, spellSpot, takeOver, cycleControlled, exitTakeOver, getControlled,
   setManualInput, triggerManualDash, triggerManualAction, triggerManualUlt, setAutoLock,
-} from './rts.js?v=113';
-import { SPELLS, spellIcon } from './spells.js?v=2';
-import { drawMecha2D, artFor, GRADE_COL } from './mecha2d.js?v=99';
-import { guardOf } from './mecha_art.js?v=14';
-import { portrait } from './portrait.js?v=99';
+} from './rts.js?v=115';
+import { SPELLS, spellIcon } from './spells.js?v=3';
+import { drawMecha2D, artFor, GRADE_COL } from './mecha2d.js?v=101';
+import { gradeTag } from './grade.js?v=1';
+import { guardOf } from './mecha_art.js?v=16';
+import { portrait } from './portrait.js?v=101';
 import { lookOf } from './walk.js';
-import { drawText, measure } from './pixfont.js';
-import { frameDrawn } from './perf.js';
-import { drawArena } from './arena.js?v=3';
-import { drawFoe, foeTop } from './foe_art.js?v=4';
-import { drawScrapDrone, drawWasp, droneIcon } from './drone_art.js?v=2';
-import { drawEvent } from './event_art.js?v=2';
+import { GLYPH_H, drawText as drawLetters, measure } from './pixfont.js';
+// words as finished pictures: letter by letter they were half of everything painted in a battle
+const words = new Map();
+function drawText(g, text, x, y, s = 1, col = '#fff', shadow = null) {
+  const id = `${text}|${s}|${col}|${shadow || ''}`; let c = words.get(id);
+  if (!c) {
+    if (words.size > 220) words.delete(words.keys().next().value); // the oldest one goes
+    c = document.createElement('canvas'); c.width = Math.max(1, (measure(text) + 1) * s); c.height = (GLYPH_H + 3) * s; drawLetters(c.getContext('2d'), text, 0, 0, s, col, shadow); words.set(id, c);
+  }
+  g.drawImage(c, Math.round(x), Math.round(y));
+}
+import { frameDrawn, hemat, skip } from './perf.js?v=2';
+import { drawArena } from './arena.js?v=4';
+import { drawFoe, foeTop } from './foe_art.js?v=5';
+import { drawScrapDrone, drawWasp, droneIcon } from './drone_art.js?v=3';
+import { drawEvent } from './event_art.js?v=3';
 import { drawRelay, drawRift } from './fieldart.js?v=12';
-import { drawAllyBase, drawFoeBase, drawBaseBack } from './bases.js?v=3';
+import { drawAllyBase, drawFoeBase, drawBaseBack } from './bases.js?v=4';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -137,22 +148,19 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
   const $ = (s) => root.querySelector(s);
   const hudEl = $('.rh-top'), dockEl = $('.rh-dock');
   let groundY = 0;
-  const cv = $('.rts-cv'), g = cv.getContext('2d');
+  const cv = $('.rts-cv'), pg = cv.getContext('2d'); // painted at the size of the art, the page stretches it
   const mCv = $('.rts-mini'), mg = mCv.getContext('2d');
-  const pBuf = document.createElement('canvas');
-  const pg = pBuf.getContext('2d');
 
+  let hudAt = -1e9, hudPx = 0;
   function resize() {
     W = Math.max(320, host.clientWidth || window.innerWidth);
     H = Math.max(200, host.clientHeight || window.innerHeight);
-    cv.width = W;
-    cv.height = H;
     VH = Math.round(clamp(384 / camZoom, 290, 510));
     VW = Math.max(520, Math.round(VH * (W / H)));
     // the lowest lane (ground + 41) stays clear of the unit cards
     groundY = Math.round(Math.min(VH * 0.755, VH * (1 - (dockEl.offsetHeight ? (rectOf(host).bottom - rectOf(dockEl).top) / rectOf(host).height : 0)) - 44));
-    pBuf.width = VW;
-    pBuf.height = VH;
+    if (cv.width !== VW || cv.height !== VH) { cv.width = VW; cv.height = VH; }
+    hudAt = -1e9;
   }
   resize();
   const ro = new ResizeObserver(resize);
@@ -160,7 +168,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
 
   const worldViewW = () => VW * 1.78;
   const maxCamX = () => Math.max(0, WORLD_W - worldViewW());
-  const hudH = () => Math.round((rectOf(hudEl).height / rectOf(cv).height) * VH); // bottom of the top bar, in picture px
+  const hudH = () => { const n = performance.now(); if (n - hudAt > 500) { hudAt = n; hudPx = Math.round((rectOf(hudEl).height / rectOf(cv).height) * VH); } return hudPx; }; // bottom of the top bar, in picture px; asking the page every picture is slow
   const w2pX = (wx) => ((wx - camX) / worldViewW()) * VW;
   const p2wX = (px) => camX + (px / VW) * worldViewW();
   // 2.5D ground belt: depth spreads +/- 41px vertically around groundY (set in resize)
@@ -190,7 +198,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
         : sl.maxActive ? `Maks ${sl.maxActive}× aktif` : 'Bebas sesuai POP';
       return `<button class="rq-slot ${cls}" data-buy="${i}" style="--gc:${gCol}" title="Tombol ${i + 2}: ${esc(p.name)} (${p.grade}) · ${roleTip} · ⚙${p.cost} · POP ${p.pop}">
         <span class="rq-key">${sl.isLeader ? '★' : i + 2}</span>
-        <span class="rq-gr" style="color:${GRADE_COL[p.grade] || '#45e3ff'}">${p.grade}</span>
+        <span class="rq-gr" style="color:${GRADE_COL[p.grade] || '#45e3ff'}">${gradeTag(p.grade)}</span>
         <img src="${img}" alt="">
         <i class="rq-shut" data-shut="${i}"></i>
         <b class="rq-cost">${ico('gear')}${p.cost}</b>
@@ -544,7 +552,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
     const gTop = Math.round(w2pY(GROUND_Y_MIN, -10));
     // v11 whole-field backdrop (arena.js); its layers never depend on the zoom
     const k = VW / worldViewW();
-    drawArena(pg, { biome: r.biome || 'concrete', VW, VH, gTop, lip: 108, lane: 51, camX, k, W: Math.ceil(WORLD_W / 1.78), t: r.t });
+    drawArena(pg, { biome: r.biome || 'concrete', VW, VH, gTop, lip: 108, lane: 51, camX, k, W: Math.ceil(WORLD_W / 1.78), t: r.t, low: hemat() });
 
     // Ground scorch craters with glowing pixel embers!
     for (const dc of r.decals) {
@@ -734,7 +742,29 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
     }
   }
 
+  // marks of the KAMPANYE machines (js/musuh.js): what a tricky one is doing right now. Plain fills and lines only.
+  function drawTrick(u, x, y, gy) {
+    const ring = (rx, a, col, w = 1) => { pg.globalAlpha = a; pg.strokeStyle = col; pg.lineWidth = w; pg.beginPath(); pg.ellipse(x, gy + 2, rx, rx * 0.2, 0, 0, Math.PI * 2); pg.stroke(); };
+    pg.save();
+    if (u.wall > 0) { // the ground it covers
+      const w = Math.round(200 * VW / worldViewW()); pg.fillStyle = '#ffd652'; pg.globalAlpha = 0.16; pg.fillRect(x, gy - 3, w, 9); pg.globalAlpha = 0.6; for (let i = 0; i < w; i += 9) pg.fillRect(x + i, gy + 6, 5, 1);
+    } else if (u.k === 'pengacau') for (let i = 0; i < 2; i++) { const q = (r.t * 0.55 + i / 2) % 1; ring(20 + q * 120, (1 - q) * 0.75, '#c27dff', 2); }
+    else if (u.k === 'bola' && u.fuse != null) { ring(Math.round(94 * VW / worldViewW()), 0.35 + 0.5 * (Math.floor(r.t * 14) & 1), '#ff3b2a', 2); }
+    else if (u.under && u.upT != null) ring(Math.round(84 * VW / worldViewW()), 0.35 + 0.5 * (Math.floor(r.t * 12) & 1), '#ffb35c', 2);
+    else if (u.k === 'montir' && u.fix?.alive && !u.stunT) {
+      const x0 = x + u.dir * 37, y0 = y - 60, x1 = Math.round(w2pX(u.fix.x)), y1 = Math.round(w2pY(u.fix.y, 0)) - (u.fix.air ? 48 : 0) - Math.round(foeTop(u.fix.k) * 0.5);
+      for (const [w, c, a] of [[5, '#178a52', 0.45], [1.5, '#a8ffca', 0.95]]) { pg.globalAlpha = a; pg.strokeStyle = c; pg.lineWidth = w; pg.beginPath(); pg.moveTo(x0, y0); pg.quadraticCurveTo((x0 + x1) / 2, Math.min(y0, y1) - 16 + Math.sin(r.t * 9) * 4, x1, y1); pg.stroke(); }
+      pg.fillStyle = '#5bff9b'; for (let i = 0; i < 3; i++) { const q = (r.t * 1.1 + i / 3) % 1, px = x1 - 16 + i * 15, py = Math.round(y1 + 10 - q * 34); pg.globalAlpha = 1 - q; pg.fillRect(px - 3, py, 7, 1); pg.fillRect(px, py - 3, 1, 7); }
+    }
+    pg.restore();
+  }
+
   function drawUnit(u) {
+    if (u.under && u.alive) { // BOR TANAH on its way: only the heap of earth shows
+      const x = Math.round(w2pX(u.x)), gy = Math.round(w2pY(u.y, 0));
+      if (x > -90 && x < VW + 90) { drawTrick(u, x, gy, gy); drawFoe(pg, u, 'gundukan', r.biome, x, gy, gy); drawText(pg, '!', x - 2, gy - 48 + Math.round(Math.sin(r.t * 9) * 2), 2, '#ffb35c', '#000'); }
+      return;
+    }
     if (!u.alive || u.inBase) return;
     const x = Math.round(w2pX(u.x));
     if (x < -90 || x > VW + 90) return;
@@ -781,19 +811,19 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
     if (u.ev) {
       pg.fillStyle = 'rgba(0,0,0,0.42)'; pg.beginPath(); pg.ellipse(x, gy + 2, 62, 7, 0, 0, Math.PI * 2); pg.fill();
       drawEvent(pg, u.ev, x, y - 4, { k: 1.55, t: u.t, dir: u.dir, hit: u.flash || 0, recoil: u.recoil || 0, swing: u.swing || 0 });
-    } else if (!isAlly) drawFoe(pg, u, u.k, r.biome, x, y, gy);
+    } else if (!isAlly) { if (r.odd) drawTrick(u, x, y, gy); drawFoe(pg, u, u.k, r.biome, x, y, gy); }
     else {
     if (art && u.air) { pg.fillStyle = 'rgba(0,0,0,0.34)'; pg.beginPath(); pg.ellipse(x, gy + 1, 24 * sc, 4 * sc, 0, 0, Math.PI * 2); pg.fill(); }   // a plane's shadow stays on the ground
     drawMecha2D(pg, u.by, {
       x, y, scale: sc, flip: u.dir < 0, t: u.t, state: u.state || 'idle',
       grade: u.grade,
-      aura: !!(u.grade && (u.isLeader || u.isUnique || u.gradeIdx >= 6)),
+      aura: !!(u.grade && (u.isLeader || u.isUnique || (u.gradeIdx >= 6 && !hemat()))),
       minimalAura: !(u.isLeader || u.isUnique),
       flare: (u.buffT > 0 || u.ldrAura) ? 1 : 0,
       recoil: u.recoil || 0, swing: u.swing || 0, hitFlash: u.flash || 0,
       guard: art ? guardOf(u, r.t) : 0, guardCol: u.blocking && u.parryWin > 0 ? '#ffd652' : null,
       // v8.4 perf: no blur rim on foes (shadowBlur is very slow on laptop canvases; foes already read red)
-      rim: isCtrl ? '#ffd652' : isAlly ? (u.isLeader ? '#ffd652' : u.isUnique ? GRADE_COL[u.grade] : null) : null,
+      rim: hemat() ? null : isCtrl ? '#ffd652' : isAlly ? (u.isLeader ? '#ffd652' : u.isUnique ? GRADE_COL[u.grade] : null) : null,
       shadow: !(art && u.air),
     });
     }
@@ -823,6 +853,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
 
     if (u.stunT > 0) drawText(pg, 'STUN', x - 11, y - (art || !isAlly ? top + 9 : Math.round(50 * sc)), 1, '#ffd652');
     else if (u.slowT > 0) drawText(pg, 'SLOW', x - 11, y - (art || !isAlly ? top + 9 : Math.round(50 * sc)), 1, '#7cf6ff');
+    else if (u.jam) drawText(pg, 'JAM', x - 9, y - (art ? top + 9 : Math.round(50 * sc)), 1, '#c27dff');
 
     const bw = Math.round(28 * sc), by = y - top;
     const hpR = clamp(u.hp / u.hpMax, 0, 1);
@@ -833,6 +864,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
       pg.fillStyle = '#45e3ff';
       pg.fillRect(x - bw / 2, by, Math.round(bw * clamp(u.barrier / Math.max(1, u.barrierMax), 0, 1)), 1);
     }
+    if (u.wall > 0) { pg.fillStyle = '#090d14'; pg.fillRect(x - bw / 2 - 1, by - 5, bw + 2, 4); pg.fillStyle = '#ffd652'; pg.fillRect(x - bw / 2, by - 4, Math.ceil(bw * u.wall / u.wallMax), 2); }
     if (u.isLeader || u.isUnique || u.isBoss || u.isMini) {
       const col = u.isBoss ? '#ff4d6a' : u.isMini ? '#ff8a3a' : u.isLeader ? '#ffd652' : (GRADE_COL[u.grade] || '#ffd652');
       const tag = u.isBoss ? 'BOSS' : u.isMini ? 'ELIT' : u.isLeader ? 'LDR' : u.grade;
@@ -959,6 +991,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
 
     // Rising pixel smoke plumes (rocket trails, damaged mechas, supply flares)
     for (const sm of r.smoke) {
+      if (hemat() && sm.vx > 0) continue; // half of the puffs
       const x = Math.round(w2pX(sm.x)), y = Math.round(w2pY(sm.y || 0, sm.z));
       if (x < -12 || x > VW + 12) continue;
       const a = clamp(1 - sm.t / sm.dur, 0, 0.72);
@@ -1084,7 +1117,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
           pg.save(); pg.globalAlpha = Math.min(1, k * 1.6);
           ball(0.86, '#1a0f14'); ball(0.78, k < 0.35 ? '#4a3a3a' : f.col || '#e64224'); if (k > 0.25) ball(0.56, '#ffb03a'); if (k > 0.45) ball(0.32, '#fff6cc');
           for (let j = 0; j < 10; j++) { const a = j * 0.63 + f.x, q = rad * (1.35 - k * 0.7); pg.fillStyle = j & 1 ? '#ffd34a' : f.col || '#ff7a2a'; pg.fillRect(Math.round(x + Math.cos(a) * q), Math.round(y + Math.sin(a) * q * 0.8), 4, 4); }
-          pg.restore(); continue;
+          pg.restore(); pg.restore(); continue;
         }
         const puffs = [[0, 0, 1], [-0.55, -0.32, 0.68], [0.55, -0.25, 0.65], [-0.38, 0.42, 0.58], [0.42, 0.38, 0.62]];
         // 1. Dark ink & smoke outer puffs
@@ -1202,7 +1235,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
     if (orbBtn) { const c = orbitCost(r); orbBtn.classList.toggle('poor', r.scrap < c || r.orbitT > 0 || !r.foes.some((f) => f.alive)); setT(orbBtn.querySelector('small'), c >= 10000 ? `${(c / 1000).toFixed(1)}K` : `${c}`); }
     spBtns.forEach((b, i) => {
       const q = r.spells[i], s = SPELLS[q.key];
-      b.classList.toggle('wait', q.cd > 0); b.classList.toggle('arm', armed === i);
+      b.classList.toggle('wait', q.cd > 0); b.classList.toggle('arm', armed === i); b.classList.toggle('jam', q.cd > 0 && !!r.jams?.length);
       b.children[1].style.height = `${Math.ceil((q.cd / s.cd) * 100)}%`;
       setT(b.children[2], q.cd > 0 ? `${Math.ceil(q.cd)}` : armed === i ? 'TAP!' : '');
     });
@@ -1340,15 +1373,17 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
     }
   }
 
+  let hudTs = -1e9;
   function loop(ts) {
     raf = 0;
-    const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
+    if (skip(ts, lastTs, 33)) { raf = requestAnimationFrame(loop); return; }
+    const dt = Math.min(0.1, lastTs ? (ts - lastTs) / 1000 : 0.016); // a slow phone takes more steps per picture, so the fight does not run in slow motion
     lastTs = ts;
 
     cards(dt);
     if (!r.over && !r.offer) {
       const simDt = dt * spd;
-      const steps = simDt > 0.035 ? 2 : 1;
+      const steps = dt > 0.05 ? Math.ceil(simDt / 0.05) : simDt > 0.035 ? 2 : 1;
       for (let i = 0; i < steps; i++) stepRTS(r, simDt / steps);
       drainSfx();
     }
@@ -1369,6 +1404,9 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
     }
     camX += (targetCamX - camX) * Math.min(1, dt * 8);
 
+    const low = hemat(), shake = r.shake > 0.2 && !low, jolt = () => (shake ? Math.round((Math.random() - 0.5) * r.shake * 2) : 0);
+    pg.setTransform(1, 0, 0, 1, 0, 0);
+    if (shake) { pg.fillStyle = '#090d14'; pg.fillRect(0, 0, VW, VH); pg.translate(jolt(), jolt()); }
     pg.imageSmoothingEnabled = false;
     drawSkyAndTerrain();
     const baseY = Math.round(w2pY(-22, 0)), backY = Math.round(w2pY(GROUND_Y_MIN, -8)), biome = r.biome || 'concrete';
@@ -1411,17 +1449,9 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
       pg.fillRect(Math.round(x) - 1, Math.round(gy) - 9, 2, 18); pg.fillRect(Math.round(x) - 9, Math.round(gy) - 1, 18, 2);
       const tip = 'TAP TEMPATNYA · GESER BUAT LIHAT'; const tw = measure(tip) * 2, tx = Math.round((VW - tw) / 2), ty = Math.round(gy - 112); pg.fillStyle = 'rgba(5,7,12,0.82)'; pg.fillRect(tx - 10, ty - 7, tw + 20, 28); drawText(pg, tip, tx, ty, 2, '#ffffff'); pg.restore();
     }
-    drawBiomeWeather();
+    if (!low) drawBiomeWeather();
 
-    g.imageSmoothingEnabled = false;
-    const shX = r.shake > 0.2 ? Math.round((Math.random() - 0.5) * r.shake * 2) : 0;
-    const shY = r.shake > 0.2 ? Math.round((Math.random() - 0.5) * r.shake * 2) : 0;
-    g.fillStyle = '#090d14';
-    g.fillRect(0, 0, W, H);
-    g.drawImage(pBuf, shX, shY, W, H);
-
-    drawMinimap();
-    syncHud();
+    if (r.over || ts - hudTs > (low ? 160 : 80)) { hudTs = ts; drawMinimap(); syncHud(); } // the bars and numbers: 12 times a second are plenty
     frameDrawn();
 
     if (r.over && !ended) {

@@ -5,7 +5,7 @@
 // hundreds (the episode meshes give every mesh its own material instance).
 import * as THREE from '../vendor/three.module.js';
 import * as RP from './rparts.js';
-import { TIER } from './data.js?v=10';
+import { TIER } from './data.js?v=11';
 
 const REM_S = 2.2; // Remotion units -> game units
 const REM_RARITY = ['JUNK', 'COMMON', 'RARE', 'EPIC', 'LEGENDARY', 'MYTHIC', 'MYTHIC', 'MYTHIC'];
@@ -136,7 +136,7 @@ function luxMat(m, L, cat) {
   return m;
 }
 function luxPaint(g, cat) {
-  const L = cat?.tier ? LUX[TIER[cat.tier]?.rank] : null;
+  const L = cat?.tier ? LUX[Math.floor(TIER[cat.tier]?.rank)] : null;
   if (!L) return;
   const swap = new Map();
   g.traverse((o) => {

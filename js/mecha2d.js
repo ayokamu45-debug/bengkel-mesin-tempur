@@ -8,17 +8,19 @@
 //   Twin-Block Hydraulic Left Arm, and Massive Quad-Barrel Glowing Rotary Cannon (+ modular weapons!)
 // - Dynamic paint/reactor/trim re-paletting + offscreen sprite caching for crisp 60fps performance
 
-import { artReady, drawMechaArt, mechaTop, mechaFit, restShift, onShow, PER_SCALE } from './mecha_art.js?v=14';
-import { EVENT_ART } from './event_art.js?v=2';
-import { drawAcc, visibleAcc } from './acc_art.js?v=7';
-import { landReady, drawLandArt, landTop, landFit } from './land_art.js?v=11';
-import { hoverReady, drawHoverArt, hoverTop, hoverFit } from './hover_art.js?v=5';
-import { warReady, drawWarArt, warTop, warFit } from './war_art.js?v=4';
-import { airReady, drawAirArt, airTop, airFit } from './air_art.js?v=3';
-import { carReady, drawCarArt, carTop, carFit } from './car_art.js?v=2';
+import { artReady, drawMechaArt, mechaTop, mechaFit, restShift, onShow, PER_SCALE } from './mecha_art.js?v=16';
+import { EVENT_ART } from './event_art.js?v=3';
+import { drawAcc, visibleAcc } from './acc_art.js?v=8';
+import { landReady, drawLandArt, landTop, landFit } from './land_art.js?v=13';
+import { hoverReady, drawHoverArt, hoverTop, hoverFit } from './hover_art.js?v=7';
+import { warReady, drawWarArt, warTop, warFit } from './war_art.js?v=6';
+import { airReady, drawAirArt, airTop, airFit } from './air_art.js?v=5';
+import { carReady, drawCarArt, carTop, carFit } from './car_art.js?v=4';
 
 // Classes drawn from the new sprites: { draw, top (height in px), fit (portrait) }; undefined = older pixel matrices.
 const ART_OF = { ...(artReady && { MECHA: { draw: drawMechaArt, top: mechaTop, fit: mechaFit } }), ...(landReady && { LANDSHIP: { draw: drawLandArt, top: landTop, fit: landFit } }), ...(hoverReady && { HOVERCRAFT: { draw: drawHoverArt, top: hoverTop, fit: hoverFit } }), ...(warReady && { WARSHIP: { draw: drawWarArt, top: warTop, fit: warFit } }), ...(airReady && { AIRCRAFT: { draw: drawAirArt, top: airTop, fit: airFit } }), ...(carReady && { CARRIER: { draw: drawCarArt, top: carTop, fit: carFit } }) };
+// a class whose drawing comes from its own file (sub_art.js); the tournament page never loads it
+export function addClassArt(cls, art, element) { ART_OF[cls] = art; ELEMENT[cls] = element; CLASS_SPAN[cls] = 34; }
 export const artFor = (by) => by?.event ? EVENT_ART : ART_OF[by?.kelas?.key || 'MECHA'];
 
 export const RANK_NAME = ['REKRUT', 'VETERAN', 'ELIT', 'ACE', 'TITAN'];
@@ -28,21 +30,21 @@ export const ELEMENT = { MECHA: 'fire', LANDSHIP: 'earth', AIRCRAFT: 'electric',
 export const ELEMENTS = ['fire', 'electric', 'water', 'wind', 'earth', 'void'];
 export const ELEMENT_NAME = { fire: 'API', electric: 'PETIR', water: 'AIR', wind: 'ANGIN', earth: 'BUMI', void: 'VOID' };
 
-export const GRADE_ORDER = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'SSS+', 'EX', 'EX+', 'GOD', 'EVENT'];
+export const GRADE_ORDER = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'SSS+', 'EX', 'EX+', 'GOD', 'EVENT', 'SOVEREIGN'];
 export const GRADE_COL = {
   F: '#ff8a8a', E: '#e0926a', D: '#c9b38a', C: '#e6edf2', B: '#5bff9b', A: '#45c8ff',
-  S: '#ff8fd0', SS: '#ffcf5a', SSS: '#4f86ff', 'SSS+': '#ff4d6a', EX: '#2ff5d8', 'EX+': '#8afff0', GOD: '#f1ecff', EVENT: '#ff5cf0',
+  S: '#ff8fd0', SS: '#ffcf5a', SSS: '#4f86ff', 'SSS+': '#ff4d6a', EX: '#2ff5d8', 'EX+': '#8afff0', GOD: '#f1ecff', EVENT: '#ff5cf0', SOVEREIGN: '#ffc24a',
 };
 export const GRADE_ACC = {
   F: '#ffd0d0', E: '#ffd0a0', D: '#fff0c0', C: '#9fd8ff', B: '#d8ff6a', A: '#ffffff',
-  S: '#ffd0f0', SS: '#ff8a3a', SSS: '#cfeaff', 'SSS+': '#ffc83a', EX: '#ffffff', 'EX+': '#c27dff', GOD: '#ffc83a', EVENT: '#5cf7ff',
+  S: '#ffd0f0', SS: '#ff8a3a', SSS: '#cfeaff', 'SSS+': '#ffc83a', EX: '#ffffff', 'EX+': '#c27dff', GOD: '#ffc83a', EVENT: '#5cf7ff', SOVEREIGN: '#ff2444',
 };
 export const ACC_NAME = {
   F: 'BAUT MELAYANG', E: 'ASAP PANAS', D: 'SINYAL RADIO', C: 'DRONE PENGAWAL', B: 'LENCANA HOLO', A: 'BINTANG ORBIT',
-  S: 'CAKRAM SURYA', SS: 'MAHKOTA DURI', SSS: 'NAGA PETIR', 'SSS+': 'PEDANG + MAHKOTA ES', EX: 'SIGIL ORBIT', 'EX+': 'SAYAP IBLIS', GOD: 'SAYAP ARKANA + CAKRAM SURYA',
+  S: 'CAKRAM SURYA', SS: 'MAHKOTA DURI', SSS: 'NAGA PETIR', 'SSS+': 'PEDANG + MAHKOTA ES', EX: 'SIGIL ORBIT', 'EX+': 'SAYAP IBLIS', GOD: 'SAYAP ARKANA + CAKRAM SURYA', SOVEREIGN: 'SERAFIM BAJA',
 };
 
-const TIER_RANK = { RONGSOK: 0, BIASA: 1, LANGKA: 2, EPIK: 3, LEGENDA: 4, MITOS: 5, UNREAL: 6, UNBOUND: 7 };
+const TIER_RANK = { RONGSOK: 0, BIASA: 1, LANGKA: 2, EPIK: 3, LEGENDA: 4, MITOS: 5, OMEGA: 5, UNREAL: 6, UNBOUND: 7 };
 const gradeIdx = (g) => Math.max(0, GRADE_ORDER.indexOf(GRADE_COL[g] ? g : 'C'));
 
 // ---- HUE-SHIFTED WEATHERED INDUSTRIAL METALLIC PALETTE ----
@@ -998,7 +1000,7 @@ function drawBody(ctx, by, p, o) {
 // ---- RAKIT: the machine starts as an empty blueprint; every rolled part drops into its place ----
 // The slots each class really shows, in build order.
 export const partsShown = (by) => (by.kelas?.key === 'MECHA' ? ['rangka', 'lambung', ...(artFor(by) ? [] : ['turret']), 'kiri', 'kanan', ...(artFor(by) ? ['kepala'] : [])]
-  : ['LANDSHIP', 'HOVERCRAFT', 'WARSHIP', 'AIRCRAFT', 'CARRIER'].includes(by.kelas?.key) && artFor(by) ? ['rangka', 'lambung', 'turret']
+  : ['LANDSHIP', 'HOVERCRAFT', 'WARSHIP', 'SUBMARINE', 'AIRCRAFT', 'CARRIER'].includes(by.kelas?.key) && artFor(by) ? ['rangka', 'lambung', 'turret']
     : ['rangka', 'lambung', ...(by.kelas?.key === 'AIRCRAFT' ? [] : ['turret']), ...(by.kelas?.key === 'CARRIER' ? ['kiri'] : []), 'kanan']);
 const BW = 340, BH = 320, BX = 170, BY = 280;                 // work canvas and the ground point on it
 const wipCv = [], ghosts = new Map();
@@ -1111,7 +1113,7 @@ export function drawMecha2D(ctx, by, {
   if (shadow) {
     ctx.fillStyle = 'rgba(0,0,0,0.48)';
     ctx.beginPath();
-    ctx.ellipse(0, 1, (cls === 'LANDSHIP' || cls === 'WARSHIP' || cls === 'CARRIER') && artFor(by) ? 37 : (cls === 'HOVERCRAFT' || cls === 'AIRCRAFT') && artFor(by) ? 30 : cls === 'LANDSHIP' || cls === 'CARRIER' || cls === 'WARSHIP' ? 27 : 21, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 1, (cls === 'LANDSHIP' || cls === 'WARSHIP' || cls === 'SUBMARINE' || cls === 'CARRIER') && artFor(by) ? 37 : (cls === 'HOVERCRAFT' || cls === 'AIRCRAFT') && artFor(by) ? 30 : cls === 'LANDSHIP' || cls === 'CARRIER' || cls === 'WARSHIP' ? 27 : 21, 5, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -1152,7 +1154,7 @@ const pCache = new Map();
 export function renderPortrait2D(by, { size = 128, foe = false, grade = null, flip = false } = {}) {
   if (!by) return '';
   const key = Object.values(by).map((it) => it?.id || it?.key || '').join('|') + `|${size}|${foe ? 1 : 0}|${grade || ''}|${flip ? 1 : 0}`;
-  if (pCache.has(key)) return pCache.get(key);
+  if (pCache.has(key)) return pCache.get(key).url;
   const cv = document.createElement('canvas');
   cv.width = cv.height = size;
   const g = cv.getContext('2d');
@@ -1174,6 +1176,14 @@ export function renderPortrait2D(by, { size = 128, foe = false, grade = null, fl
   });
   const url = cv.toDataURL('image/png');
   if (pCache.size > 160) pCache.delete(pCache.keys().next().value);
-  pCache.set(key, url);
+  pCache.set(key, { url, by, o: { size, foe, grade, flip } });
   return url;
+}
+// New drawings of a class arrived (kelas_pix.js): forget what was made with the older ones, and swap the portraits that are on the page.
+export function freshArt(cls) {
+  ghosts.clear(); spots.clear();
+  for (const [key, p] of [...pCache]) if (key.includes(`-${cls[0].toLowerCase()}-px-`)) {
+    pCache.delete(key); const on = [...document.images].filter((im) => im.src === p.url);
+    if (on.length) { const url = renderPortrait2D(p.by, p.o); for (const im of on) im.src = url; }
+  }
 }

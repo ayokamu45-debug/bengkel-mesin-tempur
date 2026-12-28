@@ -1,7 +1,8 @@
 // v13 LIMITED EVENT machines: living war machines that fell from outer space. One drawing serves both the
 // floating EVENT BOSS and the player's own copy (built from 10 fragments), baked at any size.
 // Drawn facing right; origin = the ground point below the machine, one drawing unit = 1% of its height.
-import { forge, R, INK, METAL, DARK, hx } from './foe_art.js?v=4';
+import { forge, R, INK, METAL, DARK, hx } from './foe_art.js?v=5';
+import { hemat } from './perf.js?v=2';
 
 export const BONE = R('#2b2433', '#574c5e', '#8b7e8c', '#bdb0b4', '#e6dcd6', '#ffffff');
 const TEAL = R('#03121b', '#08293a', '#0f4b5e', '#1c7a88', '#45b8b6', '#c0fae8');
@@ -144,23 +145,34 @@ const BOX = { w: 172, h: 146, ox: 86, oy: 134 };
 const cache = new Map();
 function bake(key, k, fr) {
   const id = `${key}/${k}/${fr}`; let c = cache.get(id); if (c) return c;
-  if (cache.size > 160) cache.clear();
+  if (cache.size > 160) { cache.clear(); poses.clear(); }
   const F = forgeAt(BOX.w, BOX.h, BOX.ox, BOX.oy, k); DRAW[key](F, (fr / 8) * Math.PI * 2);
   cache.set(id, c = F.canvas()); return c;
 }
-// draw every pose ahead of time, one per breath, so the first seconds on screen do not stutter
-const warmed = new Set();
-export function warmEvent(key, ks) {
-  const jobs = ks.map((k) => Math.max(0.3, Math.round(k * 20) / 20)).filter((q) => !warmed.has(key + q) && warmed.add(key + q)).flatMap((q) => [0, 1, 2, 3, 4, 5, 6, 7].map((fr) => [q, fr]));
-  const step = () => { const j = jobs.shift(); if (!j) return; bake(key, ...j); setTimeout(step, 90); };
-  setTimeout(step, 200);
+// A pose takes a while to paint. The first one is painted at once; the others follow one by one with rests as long as the phone needs,
+// and until they are all there it holds still. MODE HP KENTANG leaves it at one.
+const poses = new Map(), todo = new Map(); // key/k -> how many are ready; the ones still to paint
+let busy = 0;
+const rest = (ms) => { if (!busy && todo.size) busy = setTimeout(work, ms); };
+function work() {
+  busy = 0; const [id, [key, q]] = todo.entries().next().value, n = poses.get(id) || 0, a = performance.now();
+  bake(key, q, n); poses.set(id, n + 1); if (n > 6) todo.delete(id);
+  rest(Math.max(90, (performance.now() - a) * 4));
 }
+const more = (key, q) => { const id = `${key}/${q}`; if (!hemat() && !todo.has(id) && !(poses.get(id) > 7)) { todo.set(id, [key, q]); rest(200); } };
+function pose(key, q, t, still) {
+  const id = `${key}/${q}`, n = poses.get(id) || 0;
+  if (!n) { bake(key, q, 0); poses.set(id, 1); } else if (n < 8 && !still) more(key, q); // asked for twice: it is on screen, not just in a picture
+  return bake(key, q, n > 7 ? Math.floor(t * 7) & 7 : 0);
+}
+// painted ahead of time, so the first seconds on screen do not stutter
+export function warmEvent(key, ks) { for (const k of ks) more(key, Math.max(0.3, Math.round(k * 20) / 20)); }
 const flash = new WeakMap();
 const white = (c) => { let w = flash.get(c); if (!w) { w = document.createElement('canvas'); w.width = c.width; w.height = c.height; const g = w.getContext('2d'); g.drawImage(c, 0, 0); g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, w.width, w.height); flash.set(c, w); } return w; };
 
 // k = pixels per drawing unit. It always floats, so the shadow is drawn apart from the body.
 export function drawEvent(g, key, x, y, { k = 1, f = 1, t = 0, dir = 1, hit = 0, recoil = 0, swing = 0, still = false } = {}) {
-  const q = Math.max(0.3, Math.round((k / f) * 20) / 20), c = bake(key, q, still ? 1 : Math.floor(t * 7) & 7), dx = Math.round((swing * 7 - recoil * 3) * q) * f, dy = Math.round(Math.sin(t * 1.9) * 2.5 * q) * f;
+  const q = Math.max(0.3, Math.round((k / f) * 20) / 20), c = pose(key, q, t, still), dx = Math.round((swing * 7 - recoil * 3) * q) * f, dy = Math.round(Math.sin(t * 1.9) * 2.5 * q) * f;
   g.save(); g.translate(Math.round(x), Math.round(y)); if (dir < 0) g.scale(-1, 1); g.imageSmoothingEnabled = false;
   const at = [dx - Math.round(BOX.ox * q) * f, dy - Math.round(BOX.oy * q) * f, c.width * f, c.height * f];
   g.drawImage(c, ...at);

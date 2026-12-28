@@ -16,22 +16,23 @@ const keep = (s) => { sess = s; if (s) localStorage.setItem(SKEY, JSON.stringify
 
 // CLAN (supabase/clan.sql): its columns are only asked for once the server has answered with a clan state, so the game also runs before that file is installed
 const CKEY = 'bmt.clan';
-const cc = () => (localStorage.getItem(CKEY) === '1' ? ',clan,juara' : '');
+const LKEY = 'bmt.lv'; // LEVEL PEMAIN (supabase/level.sql): the same for its column; holds whose level the server has
+const cc = () => (localStorage.getItem(CKEY) === '1' ? ',clan,juara' : '') + (localStorage.getItem(LKEY) ? ',lv' : '');
 // ---- photos ----
 // A photo weighs far more than the text around it, so lists come without photos: each one is fetched once, kept on this device
-// and looked at again after three days. FACES holds id -> { a: photo or null, t: when }.
-const FKEY = 'bmt.faces', FACE_MS = 3 * 864e5, FACE_MAX = 120;
+// and looked at again after a month, or after a week when there was none. FACES holds id -> { a: photo or null, t: when }.
+const FKEY = 'bmt.faces', DAY = 864e5, FACE_MAX = 200, BARE_MAX = 400; // BARE: people without a photo, they weigh next to nothing
 let faces = {};
 try { faces = JSON.parse(localStorage.getItem(FKEY)) || {}; } catch { faces = {}; }
 const keepFaces = () => {
-  const ids = Object.keys(faces);
-  if (ids.length > FACE_MAX) for (const id of ids.sort((a, b) => faces[a].t - faces[b].t).slice(0, ids.length - FACE_MAX)) delete faces[id];
+  const ids = Object.keys(faces).sort((a, b) => faces[b].t - faces[a].t); // newest first
+  for (const id of [...ids.filter((k) => faces[k].a).slice(FACE_MAX), ...ids.filter((k) => !faces[k].a).slice(BARE_MAX)]) delete faces[id];
   try { localStorage.setItem(FKEY, JSON.stringify(faces)); } catch { localStorage.removeItem(FKEY); } // storage full: the save goes first
 };
-// rows with user_id; the photo goes into row.profiles, or into the row itself
-export async function withFaces(rows) {
+// rows with user_id; the photo goes into row.profiles, or into the row itself. max: only the first so many may be asked for, the others show what is kept here
+export async function withFaces(rows, max = Infinity) {
   const now = Date.now(), put = (r) => { const p = r.profiles || r; if (r.user_id) p.avatar = faces[r.user_id]?.a || null; };
-  const ids = [...new Set(rows.map((r) => r.user_id))].filter((id) => id && !(now - faces[id]?.t < FACE_MS));
+  const ids = [...new Set(rows.slice(0, max).map((r) => r.user_id))].filter((id) => id && !(now - faces[id]?.t < (faces[id]?.a ? 30 : 7) * DAY));
   if (ids.length) {
     try {
       const got = await req(`/rest/v1/profiles?id=in.(${ids.join(',')})&select=id,avatar`, { auth: false });
@@ -101,7 +102,8 @@ export async function cloudSwap(data, seen, last = false) {
 }
 // ---- the weekly champion's video: weeks won but not answered yet, and the answer ----
 export async function videoWeeks() {
-  const [won, sent] = await Promise.all([req('/rest/v1/claims?rank=eq.1&select=week&order=week.desc'), req('/rest/v1/video_requests?select=week')]), done = new Set(sent.map((r) => r.week));
+  const won = await req('/rest/v1/claims?rank=eq.1&select=week&order=week.desc'); if (!won.length) return []; // nearly everybody
+  const done = new Set((await req('/rest/v1/video_requests?select=week')).map((r) => r.week));
   return won.map((r) => r.week).filter((w) => !done.has(w));
 }
 export async function videoSend(week, machine, note) { return req('/rest/v1/rpc/request_video', { method: 'POST', body: { p_week: week, p_machine: machine, p_note: note } }); }
@@ -116,18 +118,24 @@ async function req(path, { method = 'GET', body, auth = true, headers = {}, keep
   return data;
 }
 
+let fresh = null; // calls that start together share one refresh. One that hangs is only shared for 20 seconds: a later call tries again
+function refresh() {
+  if (fresh) return fresh;
+  const p = fresh = (async () => {
+    const now = Date.now() / 1000, s = await req('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: sess.refresh_token } });
+    keep({ ...s, expires_at: now + s.expires_in, profile: sess.profile || null });
+  })(), done = () => { if (fresh === p) fresh = null; };
+  p.then(done, done); setTimeout(done, 20000);
+  return p;
+}
 // A valid session: reuse, refresh when close to expiry, or sign up anonymously the first time.
 async function session() {
   if (!onlineReady()) throw new Error('offline');
   const now = Date.now() / 1000;
   if (sess?.access_token && sess.expires_at - 60 > now) return sess;
   if (sess?.refresh_token) {
-    try {
-      const s = await req('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: sess.refresh_token } });
-      keep({ ...s, expires_at: now + s.expires_in, profile: sess.profile || null });
-      return sess;
-    } catch (e) {
-      if (account().google && !(e.status >= 400 && e.status < 500)) throw e; // only offline: the account is still ours
+    try { await refresh(); return sess; } catch (e) {
+      if (account().google && !(e.status >= 400 && e.status < 500 && e.status !== 429)) throw e; // offline or too busy: the account is still ours
       if (account().google) keep(null);
     }
   }
@@ -155,7 +163,7 @@ export async function setName(name) {
     const rows = had
       ? await req(`/rest/v1/profiles?id=eq.${uid()}`, { method: 'PATCH', body: { name }, headers: { Prefer: 'return=representation' } })
       : await req('/rest/v1/profiles', { method: 'POST', body: { id: uid(), name }, headers: { Prefer: 'return=representation' } });
-    keep({ ...sess, profile: { ...(had || {}), ...rows[0] } });
+    keep({ ...sess, profile: { ...(had || {}), ...rows[0] } }); board = null;
     return sess.profile;
   } catch (e) {
     if (e.code === '23505') throw new Error('Nama itu udah dipakai.');
@@ -173,13 +181,24 @@ export async function setAvatar(avatar) {
 }
 
 // ---- weekly leaderboard ----
+let board = null; // the rows of the last answer { limit, at, rows (a promise) }: good for two minutes, 20 seconds while they are still on their way. Dropped when my own line may have changed
+const boardOk = (limit) => board?.limit === limit && Date.now() - board.at < 12e4;
 // returns this week's rank after the submit
 export async function submitScore({ score, wave, kills, power }) {
-  return req('/rest/v1/rpc/submit_score', { method: 'POST', body: { p_score: score, p_wave: wave, p_kills: kills, p_power: power } });
+  try { return await req('/rest/v1/rpc/submit_score', { method: 'POST', body: { p_score: score, p_wave: wave, p_kills: kills, p_power: power } }); } finally { board = null; }
 }
 export async function leaderboard(limit = 50, photos = true) {
-  const rows = await req(`/rest/v1/leaderboard?select=user_id,name,score,wave,power,peak,border,title${cc()}&limit=${limit}`, { auth: false });
+  if (!boardOk(limit)) {
+    const b = board = { limit, at: Date.now() - 1e5, rows: req(`/rest/v1/leaderboard?select=user_id,name,score,wave,peak,border,title${cc()}&limit=${limit}`, { auth: false }) };
+    b.rows.then(() => { b.at = Date.now(); }, () => { if (board === b) board = null; });
+  }
+  const rows = (await board.rows).map((r) => ({ ...r }));
   return photos ? withFaces(rows) : rows;
+}
+// my place in this week's top 50, 0 when I am not in it
+export async function weekRank() {
+  const rows = await (boardOk(50) ? board.rows : req('/rest/v1/leaderboard?select=user_id&limit=50', { auth: false }));
+  return rows.findIndex((r) => r.user_id === uid()) + 1;
 }
 export const myId = () => uid();
 // ---- TURNAMEN (v15, supabase/turnamen.sql): reading goes straight to the database, everything that counts through the Edge Function
@@ -188,7 +207,13 @@ const ENGINE = 2; // the same number as in supabase/functions/turnamen/index.js:
 const inTime = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('timeout'), { name: 'TimeoutError' })), 20000))]);
 export const arenaRpc = (name, args = {}) => inTime(req(`/rest/v1/rpc/${name}`, { method: 'POST', body: args }));
 export const arenaCall = (body) => inTime(req('/functions/v1/turnamen', { method: 'POST', body: { v: ENGINE, ...body } }));
-export const keepFlair = (f) => { if (sess?.profile) keep({ ...sess, profile: { ...sess.profile, ...f } }); };
+export const keepFlair = (f) => { board = null; if (sess?.profile) keep({ ...sess, profile: { ...sess.profile, ...f } }); };
+// the player's level for the others to see: only sent when it changed
+export async function sendLv(lv) {
+  const k = `${uid()}:${lv}`;
+  if (!sess?.profile || localStorage.getItem(LKEY) === k) return;
+  try { const got = await arenaRpc('set_lv', { p_lv: lv }); if (got) { localStorage.setItem(LKEY, k); keepFlair({ lv: got }); } } catch (e) { if (e.status === 404) localStorage.removeItem(LKEY); }
+}
 // TOP 30 prizes of finished weeks not claimed yet: [{ week, rank }], each returned only once
 export async function claimRewards() {
   return req('/rest/v1/rpc/claim_rewards', { method: 'POST', body: {} });
@@ -210,8 +235,9 @@ export const redeemPerks = () => req('/rest/v1/rpc/redeem_perks', { method: 'POS
 // ---- WORLD BOSS (v2.0, supabase/worldboss.sql): one shared HP pool per week ----
 // { week, max, dmg, mine, top: [{ user_id, name, avatar, dmg }] }
 const bossSaw = async (s) => { await withFaces(s.top); return s; };
-export async function bossState() {
-  return bossSaw(await req('/rest/v1/rpc/boss_state', { method: 'POST', body: {}, auth: !!sess?.access_token }));
+export async function bossState(photos = true) {
+  const s = await req('/rest/v1/rpc/boss_state', { method: 'POST', body: {}, auth: !!sess?.access_token });
+  return photos ? bossSaw(s) : s;
 }
 export async function bossHit(dmg, power) {
   return bossSaw(await req('/rest/v1/rpc/boss_hit', { method: 'POST', body: { p_dmg: Math.round(dmg), p_power: Math.max(1, Math.round(power)) } }));
@@ -221,9 +247,10 @@ export async function bossClaim() {
   return req('/rest/v1/rpc/boss_claim', { method: 'POST', body: {} });
 }
 // ---- CLAN: every rule is on the server, see supabase/clan.sql ----
-const clanSaw = async (s) => { await withFaces(s.top); localStorage.setItem(CKEY, '1'); keepFlair({ clan: s.me?.clan || null, juara: s.me?.juara || null }); return s; };
+// the photos of s.top are asked for by the screen that shows them: withFaces(s.top)
+const clanSaw = (s) => { localStorage.setItem(CKEY, '1'); keepFlair({ clan: s.me?.clan || null, juara: s.me?.juara || null }); return s; };
 export async function clanState() {
-  try { return await clanSaw(await arenaRpc('clan_state')); } catch (e) { if (e.status === 404) localStorage.removeItem(CKEY); throw e; }
+  try { return clanSaw(await arenaRpc('clan_state')); } catch (e) { if (e.status === 404) localStorage.removeItem(CKEY); throw e; }
 }
 export const clanJoin = async (clan) => clanSaw(await arenaRpc('clan_join', { p_clan: clan }));
 export const clanAim = (land) => arenaRpc('clan_aim', { p_land: land });
@@ -233,6 +260,23 @@ export async function clanHit(kind, n = 1) {
   const body = { p_kind: kind, p_n: Math.round(n), p_key: crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 12)}` };
   try { return await arenaRpc('clan_hit', body); } catch (e) { if (e.status) throw e; await new Promise((r) => setTimeout(r, 4000)); return arenaRpc('clan_hit', body); }
 }
+// SERBU MARKAS (supabase/serbu.sql)
+export const serbuState = () => arenaRpc('serbu_state');
+export const serbuGuard = (unit, power) => arenaRpc('serbu_guard', { p_unit: unit, p_power: Math.round(power) });
+export const serbuStart = (target, power) => arenaRpc('serbu_start', { p_target: target, p_power: Math.round(power) });
+// the guards of the clan { n, list }: the server sends the list only when it is not the one kept here (h: its fingerprint)
+const AKEY = 'bmt.pasukan';
+export async function pasukanState() {
+  const who = `${uid()}|${sess?.profile?.clan}`; let had = null;
+  try { had = JSON.parse(localStorage.getItem(AKEY)); } catch { /* asked for whole */ }
+  if (had?.who !== who) had = null;
+  const r = await arenaRpc('pasukan_state', { p_have: had?.h || null });
+  if (!r.list) return { n: r.n, list: had.list };
+  try { localStorage.setItem(AKEY, JSON.stringify({ who, h: r.h, list: r.list })); } catch { localStorage.removeItem(AKEY); } // storage full: the save goes first
+  return { n: r.n, list: r.list };
+}
+export const perangState = (have = null) => arenaRpc('perang_state', { p_have: have });
+export const serbuEnd = ({ id, dmg, res }) => arenaRpc('serbu_end', { p_id: id, p_dmg: Math.round(dmg), p_res: res || null });
 export async function clanChatFetch(afterId = 0) {
   const q = afterId ? `&id=gt.${afterId}&order=id.asc&limit=50` : '&order=id.desc&limit=40';
   const rows = await req(`/rest/v1/clan_messages?select=id,body,created_at,user_id,profiles(name,peak,border,title${cc()})${q}`);

@@ -1,8 +1,9 @@
 // OPERASI: how every attack and skill looks. Each weapon has its own swing, stab or bullet.
 // V = { pg, F, S, num(x, y, text, colour, size), quake(n) } from view.js. Melee follows the machine, so it is drawn around S.P.
-import { TONE } from './light.js?v=3';
-import { LIFT } from './sim.js?v=3';
+import { TONE } from './light.js?v=4';
+import { LIFT } from './sim.js?v=5';
 import { drone } from './drone.js?v=3';
+import { hemat } from '../perf.js?v=2';
 const TAU = Math.PI * 2, { cos, sin, min, max, random, PI } = Math, ease = (p) => 1 - (1 - p) ** 3, fade = (p, from = 0.4) => (p < from ? 1 : 1 - (p - from) / (1 - from));
 
 export function createAttacks({ pg, F, S, num, quake }) {
@@ -11,7 +12,7 @@ export function createAttacks({ pg, F, S, num, quake }) {
   const rect = (x, y, w, h, c) => { pg.fillStyle = c; pg.fillRect(x, y, w, h); };
   const poly = (c, ...pts) => { pg.fillStyle = c; pg.beginPath(); pts.forEach(([x, y], i) => pg[i ? 'lineTo' : 'moveTo'](x, y)); pg.fill(); };
   // bits: chips of metal that bounce on the floor, embers that rise, shards of light
-  const bits = [], add = (o) => { if (bits.length > 260) bits.shift(); bits.push(o); };
+  const bits = [], add = (o) => { if (hemat() && random() < 0.6) return; if (bits.length > (hemat() ? 80 : 260)) bits.shift(); bits.push(o); };
   const chips = (x, y, n, tone, v = 120, dir = null) => { for (let i = 0; i < n; i++) { const a = dir == null ? random() * TAU : dir + (random() - 0.5) * 1.8, s = v * (0.4 + random()); add({ k: 'c', x, y: y + LIFT, z: LIFT, vx: cos(a) * s, vy: sin(a) * s * 0.7, vz: 60 + random() * 130, r: random() * 6, w: 3 + random() * 4, t: 0, d: 0.7 + random() * 0.5, c: random() < 0.4 ? tone[1] : i % 2 ? '#8b95a8' : '#4a5468' }); } };
   const embers = (x, y, n, tone, R = 20) => { for (let i = 0; i < n; i++) add({ k: 'e', x: x + (random() - 0.5) * R * 2, y: y + (random() - 0.5) * R, vx: (random() - 0.5) * 50, vy: -30 - random() * 70, t: 0, d: 0.5 + random() * 0.7, w: 2 + random() * 2, c: tone[1 + i % 2] }); };
   const shards = (x, y, n, tone, v = 190, dir = null) => { for (let i = 0; i < n; i++) { const a = dir == null ? i * TAU / n + random() * 0.5 : dir + (random() - 0.5) * 1.5, s = v * (0.5 + random() * 0.8); add({ k: 's', x, y, vx: cos(a) * s, vy: sin(a) * s, a, t: 0, d: 0.22 + random() * 0.2, w: 8 + random() * 11, c: tone[i % 3] }); } };
@@ -19,9 +20,8 @@ export function createAttacks({ pg, F, S, num, quake }) {
     for (let i = bits.length - 1; i >= 0; i--) {
       const b = bits[i]; if ((b.t += dt) > b.d) { bits.splice(i, 1); continue; } const p = b.t / b.d; b.x += b.vx * dt; b.y += b.vy * dt;
       if (b.k === 'c') { b.vz -= 520 * dt; b.z += b.vz * dt; if (b.z < 0) { b.z = 0; b.vz *= -0.45; b.vx *= 0.6; b.vy *= 0.6; } b.r += dt * 14 * (b.z > 1 ? 1 : 0); pg.save(); pg.globalAlpha = p > 0.7 ? (1 - p) / 0.3 : 1; pg.translate(Math.round(b.x), Math.round(b.y - b.z)); pg.rotate(b.r); rect(-b.w / 2 - 1, -b.w / 2, b.w + 2, b.w, '#0a0c12'); rect(-b.w / 2, -b.w / 2 + 1, b.w, b.w - 2, b.c); pg.restore(); }
-      else if (b.k === 'e') F.lit(() => { pg.globalAlpha = 1 - p; rect(Math.round(b.x + sin(b.t * 9 + b.y * 0.1) * 3), Math.round(b.y), b.w, b.w, b.c); });
-      else F.lit(() => { pg.save(); pg.globalAlpha = 1 - p; pg.translate(b.x, b.y); pg.rotate(b.a); const w = b.w * (1 - p * 0.5); poly(b.c, [-w, 0], [0, -2.6], [w, 0], [0, 2.6]); pg.restore(); });
     }
+    F.lit(() => { for (const b of bits) { const p = b.t / b.d; if (b.k === 'e') { pg.globalAlpha = 1 - p; rect(Math.round(b.x + sin(b.t * 9 + b.y * 0.1) * 3), Math.round(b.y), b.w, b.w, b.c); } else if (b.k === 's') { pg.save(); pg.globalAlpha = 1 - p; pg.translate(b.x, b.y); pg.rotate(b.a); const w = b.w * (1 - p * 0.5); poly(b.c, [-w, 0], [0, -2.6], [w, 0], [0, 2.6]); pg.restore(); } } });
     pg.globalAlpha = 1;
   }
   const spikes = (x, y, a, r, tone, d = 0.1, n = 5) => F.lights(d, (p) => { pg.save(); pg.translate(x, y); pg.rotate(a); pg.globalAlpha = 1 - p; for (let i = 0; i < n; i++) { const q = (i - (n - 1) / 2) * 0.42, L = r * (1.5 - Math.abs(q) * 0.75) * (0.8 + p * 0.5), w = r * 0.17; poly(i % 2 ? tone[1] : tone[0], [cos(q + 1.57) * w, sin(q + 1.57) * w], [cos(q) * L, sin(q) * L], [cos(q - 1.57) * w, sin(q - 1.57) * w]); } pg.restore(); F.glow(x, y, r * 1.6, tone[2], (1 - p) * 0.9); });
@@ -145,12 +145,12 @@ export function createAttacks({ pg, F, S, num, quake }) {
     laser(s, c) { F.lit(() => { rect(-20, -5, 40, 10, `${c[2]}66`); rect(-18, -3, 36, 6, c[1]); rect(-15, -1, 30, 2, '#ffffff'); }); },
     rocket(s) { rocket(s.big ? 1.35 : 0.85); },
     ball(s, c) { const r = s.big > 1 ? 10 : 6; F.lit(() => { poly(`${c[2]}99`, [-r * 5, 0], [0, -r], [0, r]); F.glow(0, 0, r * 3.2, c[2], 0.9); }); pg.fillStyle = '#2a1a14'; pg.beginPath(); pg.arc(0, 0, r, 0, TAU); pg.fill(); pg.fillStyle = c[1]; pg.beginPath(); pg.arc(0, 0, r - 2, 0, TAU); pg.fill(); rect(-1, -r + 2, r - 2, r - 3, '#fff6d0'); },
-    '': (s, c) => F.lit(() => { rect(-20, -3, 20, 6, `${c[2]}99`); rect(-15, -2, 17, 4, c[1]); rect(-7, -1, 10, 2, '#ffffff'); F.glow(0, 0, 13, c[1], 0.7); }),
+    '': (s, c) => F.lit(() => { rect(-20, -3, 20, 6, `${c[2]}99`); rect(-15, -2, 17, 4, c[1]); rect(-7, -1, 10, 2, '#ffffff'); if (!hemat()) F.glow(0, 0, 13, c[1], 0.7); }),
   };
   function bullet(s) {
     const c = TONE[s.tone] || TONE.kin, y = s.y - LIFT;
     if (s.look === 'wasp') { const h = sin(T * 5 + (s.ph || 0)) * 3 - 14; pg.fillStyle = '#00000055'; pg.beginPath(); pg.ellipse(s.x, s.y, 13, 5, 0, 0, TAU); pg.fill(); F.lit(() => { F.glow(s.x, y + h + 12, 16, '#ff8a2a', 0.8); F.glow(s.x, y + h, 26, '#3fb0ff', 0.4); }); drone(pg, s.x, y + h, 1, cos(s.a) * 2.5, T); return; }
-    if (s.look !== 'fire') { const tr = (s.tr ||= []); tr.push([s.x, y]); if (tr.length > (s.look === 'rocket' || s.big ? 14 : 8)) tr.shift(); const w = s.look === 'orb' ? s.r * 0.9 : s.look === 'wave' || s.look === 'saw' ? s.r * 0.7 : s.big ? 9 : s.look === 'rocket' ? 6 : 4; if (tr.length > 2) F.lit(() => { for (const [k, col, al] of [[1.7, c[2], 0.4], [0.9, c[1], 0.7]]) { pg.globalAlpha = al; pg.fillStyle = col; pg.beginPath(); const L = [], R = []; tr.forEach(([x, z], i) => { const [a, b] = tr[min(i + 1, tr.length - 1)], [m, n] = tr[max(0, i - 1)], g = Math.atan2(b - n, a - m) + 1.57, q = w * k * (i / (tr.length - 1)); L.push([x + cos(g) * q, z + sin(g) * q]); R.unshift([x - cos(g) * q, z - sin(g) * q]); }); [...L, ...R].forEach((q) => pg.lineTo(...q)); pg.fill(); } }); }
+    if (s.look !== 'fire') { const tr = (s.tr ||= []); tr.push([s.x, y]); if (tr.length > (s.look === 'rocket' || s.big ? 14 : 8)) tr.shift(); const w = s.look === 'orb' ? s.r * 0.9 : s.look === 'wave' || s.look === 'saw' ? s.r * 0.7 : s.big ? 9 : s.look === 'rocket' ? 6 : 4; if (tr.length > 2) F.lit(() => { for (const [k, col, al] of hemat() ? [[1.2, c[1], 0.6]] : [[1.7, c[2], 0.4], [0.9, c[1], 0.7]]) { pg.globalAlpha = al; pg.fillStyle = col; pg.beginPath(); const L = [], R = []; tr.forEach(([x, z], i) => { const [a, b] = tr[min(i + 1, tr.length - 1)], [m, n] = tr[max(0, i - 1)], g = Math.atan2(b - n, a - m) + 1.57, q = w * k * (i / (tr.length - 1)); L.push([x + cos(g) * q, z + sin(g) * q]); R.unshift([x - cos(g) * q, z - sin(g) * q]); }); [...L, ...R].forEach((q) => pg.lineTo(...q)); pg.fill(); } }); }
     if (s.look === 'fire') { const q = 1 - s.life / s.all; F.lit(() => { F.glow(s.x, y, 11 + q * 28, q < 0.4 ? '#ffd34a' : '#ff5a1a', 0.75 * (1 - q)); if (q < 0.35) F.glow(s.x, y, 9, '#ffffff', 0.8); }); return; }
     if (s.look === 'orb') { F.lit(() => { const r = s.r + sin(T * 18) * s.r * 0.12; F.glow(s.x, y, r * 3.4, c[2], 0.9); F.glow(s.x, y, r * 1.9, c[1], 1); F.glow(s.x, y, r, '#ffffff', 1); pg.strokeStyle = '#ffffff'; pg.lineWidth = 1.5; for (let i = 0; i < 3; i++) { pg.globalAlpha = 0.9; pg.beginPath(); pg.ellipse(s.x, y, r * 1.5, r * 0.5, T * 5 + i * 1.05, 0, 4); pg.stroke(); } }); return; }
     pg.save(); pg.translate(s.x, y); pg.rotate(s.a); if (!['wave', 'saw'].includes(s.look)) pg.scale(1.3, 1.3); (BULLET[s.look || (s.big ? 'ball' : '')] || BULLET[''])(s, c); pg.restore(); pg.globalAlpha = 1;

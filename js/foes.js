@@ -1,6 +1,6 @@
 // Enemy machine looks: each enemy type is built from the same part kit as the player's machines,
 // in a hostile paint scheme (portrait.js renders them).
-import { WHEELS } from './data.js?v=10';
+import { WHEELS } from './data.js?v=11';
 
 const findItem = (slot, pred) => WHEELS.find((w) => w.key === slot).items.find(pred);
 

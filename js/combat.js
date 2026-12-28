@@ -1,7 +1,7 @@
 // Battle numbers of a saved machine (HP, attack, speed, skills...) plus the enemy power tuning.
 // The lane battle (front.js) runs on these; the card screens show them too.
-import { summarize, setPowerHook, lvMult, TIER } from './data.js?v=10';
-import { skillOf, pilotPassive, LEG_MOVE, roleOf, ARMS, RAM, isShield, CLASS_RT } from './rules.js?v=94';
+import { summarize, setPowerHook, lvMult, TIER } from './data.js?v=11';
+import { skillOf, pilotPassive, LEG_MOVE, roleOf, ARMS, RAM, isShield, CLASS_RT } from './rules.js?v=95';
 
 export const TUNE = { hp: 7.8, atk: 0.0655, ally: 1.3 };
 export const OD_MAX = 100;
@@ -40,7 +40,7 @@ function combatFromSummary(s) {
     range: basic.range + (kelas === 'WARSHIP' ? 1 : 0),
     move: LEG_MOVE[s.by.rangka?.kind] ?? 1.2,
     en: (1 + s.stats.energi / 120) * (1 + fx.en),
-    dodge: Math.min(0.4, 0.02 + s.stats.lincah * 0.0035 + (pp('dodge') + (kelas === 'HOVERCRAFT' ? tr : 0)) / 100 + fx.dodge),
+    dodge: Math.min(0.4, 0.02 + s.stats.lincah * 0.0035 + (pp('dodge') + (kelas === 'HOVERCRAFT' || kelas === 'SUBMARINE' ? tr : 0)) / 100 + fx.dodge),
     crit: 0.08 + pp('crit') / 100 + fx.crit,
     regen: pp('regen') / 100 / 3 + fx.regen / 5, // pilot: % per 3 seconds, accessory: % per 5 seconds
     cdmg: fx.cdmg, bossX: fx.boss, armor: Math.min(0.4, fx.armor), steal: fx.steal, cheap: Math.min(0.3, fx.cost),
@@ -95,7 +95,7 @@ export function combatStats(u, missionType = null) {
 }
 
 // ---- v5.2 HYBRID LEADER RTS PROFILE (Scrap curve, Pop Cap, Unique EX+/GOD, 4-Slot Modular Skills) ----
-const RTS_GRADE_IDX = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'SSS+', 'EX', 'EX+', 'GOD', 'EVENT'];
+const RTS_GRADE_IDX = ['F', 'E', 'D', 'C', 'B', 'A', 'S', 'SS', 'SSS', 'SSS+', 'EX', 'EX+', 'GOD', 'EVENT', 'SOVEREIGN'];
 // [scrapCost, cooldownSec, popCost, maxActive (0 = POP-limited only, N = max N alive per slot), bodyScale, isUnique]
 // v8.2: every non-unique grade costs 1 POP, so a higher grade is always worth more per POP
 // (the old 2-5 POP for S..EX made an A squad stronger than an S/SSS one). Scrap is the limiter
@@ -142,6 +142,7 @@ function chassisPassiveOf(kelas) {
     HOVERCRAFT: { key: 'hover',  name: 'HOVER GLIDE',   desc: 'Melayang gesit (+28% gerak & dodge tinggi)' },
     AIRCRAFT:   { key: 'fly',    name: 'SKY STRIKER',   desc: 'Terbang tinggi, kebal serangan jarak dekat darat' },
     WARSHIP:    { key: 'broad',  name: 'BROADSIDE',     desc: '+22% jarak tembak & lambung baja berat' },
+    SUBMARINE:  { key: 'silent', name: 'SILENT RUN',    desc: '+14% jarak tembak & susah kena' },
     CARRIER:    { key: 'hangar', name: 'DRONE BAY',     desc: 'Rutin luncurkan mini-drone tempur otomatis' },
   };
   return map[kelas] || map.MECHA;
@@ -174,7 +175,7 @@ export function rtsProfile(u) {
   const isMelee = !!(W?.melee || cs.basic.melee);
   // Side-view pixel world range (expanded 4400px battlefield) & deliberate tactical move speed
   const baseRange = isMelee ? 72 + ((W?.range || 1) - 1) * 32 : 210 + ((W?.range || 2) - 1) * 86;
-  const range = Math.round(baseRange * (cs.kelas === 'WARSHIP' ? 1.22 : 1));
+  const range = Math.round(baseRange * (cs.kelas === 'WARSHIP' ? 1.22 : cs.kelas === 'SUBMARINE' ? 1.14 : 1));
   const moveSpd = Math.round((34 + (cs.move || 1.2) * 19) * (cs.kelas === 'HOVERCRAFT' ? 1.24 : cs.kelas === 'AIRCRAFT' ? 1.26 : cs.kelas === 'LANDSHIP' ? 0.78 : 1));
 
   return {

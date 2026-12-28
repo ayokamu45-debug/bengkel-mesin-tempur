@@ -1,13 +1,15 @@
-// v10 MARKAS: the KRI-X05, a battle carrier in high orbit (2:1 isometric). The ship, its buildings, the sky and the
-// hangar interior are pre-rendered pixel art from one master palette (tools/build_base.py); this file moves the
-// camera and draws everything that lives on top: the squad, traffic, engines, lights, tags.
+// v10 MARKAS: the KRI-X, a battle carrier in high orbit (2:1 isometric) that grows from class 1 to 10. The ship and its buildings
+// (tools/build_ships.py), the sky and the hangar interior (tools/build_base.py) are pre-rendered pixel art from one master palette;
+// this file moves the camera and draws everything that lives on top: the squad, traffic, engines, lights, tags.
 
-import { drawMecha2D, WIP_DOCK, artFor, GRADE_COL } from './mecha2d.js?v=99';
-import { drawAura, drawSpirit } from './pad_aura.js?v=1';
+import { drawMecha2D, WIP_DOCK, artFor, GRADE_COL } from './mecha2d.js?v=101';
+import { gradeTag } from './grade.js?v=1';
+import { drawAura, drawSpirit } from './pad_aura.js?v=3';
 import { drawText, measure } from './pixfont.js';
-import { drawEvent, warmEvent } from './event_art.js?v=2';
-import { frameDrawn } from './perf.js';
+import { drawEvent, warmEvent } from './event_art.js?v=3';
+import { frameDrawn, hemat, onHemat, skip } from './perf.js?v=2';
 import { BASE, PARTS } from './base_art_data.js?v=7';
+import { SHIPS } from './ship_art_data.js?v=1';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const R = Math.random;
@@ -15,19 +17,17 @@ const C = BASE.pal; // colour ramps, dark -> light: iv bone armour, sl gun steel
 
 const art = {};
 const load = (n) => { const im = new Image(); im.src = new URL(`../assets/base/${n}.png?v=7`, import.meta.url).href; return im; };
-for (const n of ['deck', 'parts', 'sky', 'bay']) art[n] = load(n);
+for (const n of ['parts', 'sky', 'bay']) art[n] = load(n);
 const artReady = Promise.all(Object.values(art).map((im) => im.decode())).then(() => true, () => false);
 
 // world: u = along the ship (stern 0 -> bow), v = across (far edge 0 -> near edge 460), z = height above the deck
-const PW = 1200, PH = 800, MID = 230;
-const isoAt = (ax, ay) => (u, v, z = 0) => [Math.round(ax + u + v), Math.round(ay - u * 0.5 + v * 0.5 - z)];
-const iso = isoAt(BASE.ox, BASE.oy);
-const half = (u) => { const o = BASE.outline; for (let i = 1; i < o.length; i++) if (u <= o[i][0]) { const [a, b] = [o[i - 1], o[i]]; return a[1] + ((b[1] - a[1]) * (u - a[0])) / (b[0] - a[0]); } return 0; };
-const CAM0 = { x: 606, y: 396, z: 0.5 };
+const MID = 230;
+const isoAt = (ax, ay, k = 1) => (u, v, z = 0) => [Math.round(ax + (u + v) * k), Math.round(ay + (v * 0.5 - u * 0.5 - z) * k)];
+const half = (o, u) => { for (let i = 1; i < o.length; i++) if (u <= o[i][0]) { const [a, b] = [o[i - 1], o[i]]; return a[1] + ((b[1] - a[1]) * (u - a[0])) / (b[0] - a[0]); } return 0; };
 
 // h = height (the hit ellipse sits at mid-height); rx/ry = hit ellipse; tagZ = where the label points
 const BUILD_DEF = [
-  { id: 'comms', short: 'KOMANDO', label: 'MENARA KOMANDO', sub: 'PROFIL · RANK', h: 110, tagZ: 150, rx: 72, ry: 76, col: C.cy[4], action: { type: 'comms' } },
+  { id: 'comms', short: 'KOMANDO', label: 'MENARA KOMANDO', sub: 'NAIK KELAS · PROFIL', h: 110, tagZ: 150, rx: 72, ry: 76, col: C.cy[4], action: { type: 'comms' } },
   { id: 'armory', short: 'ARMORY', label: 'POS PERTAHANAN', sub: 'UPGRADE RTS', h: 34, tagZ: 64, rx: 54, ry: 40, col: C.rd[4], action: { type: 'armory' } },
   { id: 'foundry', short: 'RAKIT', label: 'BENGKEL RAKIT', sub: 'GACHA MESIN', h: 40, tagZ: 78, rx: 70, ry: 52, col: C.oc[4], action: { type: 'go', target: 'gacha' } },
   { id: 'bossbeacon', short: 'BOSS', label: 'RADAR BOSS', sub: 'WORLD BOSS', h: 72, tagZ: 106, rx: 42, ry: 60, col: C.rd[4], action: { type: 'go', target: 'boss' } },
@@ -37,26 +37,37 @@ const BUILD_DEF = [
   { id: 'launch', short: 'OPERASI', label: 'GERBANG OPERASI', sub: 'KAMPANYE', h: 84, tagZ: 114, rx: 40, ry: 62, col: C.cy[4], action: { type: 'go', target: 'misi' } },
   { id: 'airship', short: 'SUPLAI', label: 'KAPAL SUPLAI', sub: 'OPS HARIAN', h: 40, tagZ: 54, rx: 52, ry: 30, col: C.iv[4], action: { type: 'ops' } },
 ];
-export const BASE_BUILDINGS = BUILD_DEF.map((b) => {
-  const [u, v, z] = BASE.pos[b.id], [x, y] = iso(u, v, z + (b.id === 'airship' ? b.h : b.h * 0.5));
-  return { ...b, u, v, z, x, y };
-});
-const BY_ID = Object.fromEntries(BASE_BUILDINGS.map((b) => [b.id, b]));
-// nearest building first, so overlapping hit areas pick the one in front
-const HIT_ORDER = BASE_BUILDINGS.slice().sort((a, b) => (b.v - b.u) - (a.v - a.u));
-const LEAD_OK = new Set(['S', 'SS', 'SSS', 'SSS+', 'EX', 'EX+', 'GOD', 'EVENT']);
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+const LEAD_OK = new Set(['S', 'SS', 'SSS', 'SSS+', 'EX', 'EX+', 'GOD', 'SOVEREIGN', 'EVENT']);
 // how much ceremony a machine gets on the stage: 0 plain ring .. 5 prismatic
-const RANK = { F: 0, E: 0, D: 0, C: 1, B: 1, A: 1, S: 2, SS: 2, SSS: 3, 'SSS+': 3, EX: 4, 'EX+': 4, GOD: 5, EVENT: 5 };
+const RANK = { F: 0, E: 0, D: 0, C: 1, B: 1, A: 1, S: 2, SS: 2, SSS: 3, 'SSS+': 3, EX: 4, 'EX+': 4, GOD: 5, SOVEREIGN: 5, EVENT: 5 };
+// SOVEREIGN: a golden machine would drown in its golden wheels, so it gets the crimson ones
+const golden = (hex) => { if (!hex) return false; const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)); return r > 130 && g > r * 0.5 && b < r * 0.55 && g <= r * 1.05; };
+const auraKey = (grade, by) => (grade === 'SOVEREIGN' && golden(by?.cat?.color) ? 'SOVEREIGN-R' : grade);
 GRADE_COL.SSS = '#ff8a3a'; // the orange of its label (it was blue); set here because the tournament shares mecha2d.js
 // how tall the aura stands: as tall as the machine, a little less for the low and wide ones
-const isWide = (by) => ['LANDSHIP', 'HOVERCRAFT', 'WARSHIP', 'CARRIER', 'AIRCRAFT'].includes(by.kelas?.key);
+const isWide = (by) => ['LANDSHIP', 'HOVERCRAFT', 'WARSHIP', 'SUBMARINE', 'CARRIER', 'AIRCRAFT'].includes(by.kelas?.key);
 const ghostArt = (by) => (g, x, y, scale) => drawMecha2D(g, by, { x, y, scale, state: 'idle', aura: false, shadow: false });
 const auraH = (by, scale) => scale * (by.event ? 80 : 66);
 const PAD_COL = [C.oc[4], C.oc[4], C.oc[4], C.oc[4], C.oc[4]];
-const DECK_PADS = BASE.pads.map(([u, v, z]) => { const [x, y] = iso(u, v, z); return { u, v, z, x, y }; });
-const ENGINES = [[-31, 118, 1.35], [-31, 230, 1.8], [-31, 342, 1.35]];
 const FLEET = Object.fromEntries(PARTS.filter((p) => p[1] === null).map((p) => [p[0], p]));
-const STATIC = PARTS.filter((p) => p[1] !== null);
+// everything whose place depends on the class of the ship. q = how much more world this ship needs than the class 5 one
+function layout(n) {
+  const S = SHIPS[n], iso = isoAt(S.ox, S.oy), [u0, k] = S.stage || [S.pads[0][0] - 129, 1];
+  const pads = S.pads.map(([u, v, z]) => { const [x, y] = iso(u, v, z); return { u, v, z, x, y }; });
+  const zones = BUILD_DEF.filter((b) => S.pos[b.id]).map((b) => {
+    const [u, v, z, s] = S.pos[b.id], [x, y] = iso(u, v, z + b.h * (b.id === 'airship' ? 1 : 0.5) * s);
+    return { ...b, u, v, z, x, y, tagZ: b.tagZ * s, rx: b.rx * s, ry: b.ry * s };
+  });
+  return {
+    n, ...S, iso, pads, zones, k, u0, end: S.outline.at(-1)[0], q: Math.max(0.94, S.view[0] / 1236), // a small ship stays small on the screen: there is something to grow into
+     cam: { x: S.cam[0], y: S.cam[1] },
+    byId: Object.fromEntries(zones.map((z) => [z.id, z])),
+    hit: zones.slice().sort((a, b) => (b.v - b.u) - (a.v - a.u)), // nearest building first, so overlapping hit areas pick the one in front
+    drones: [['foundry', 2], ['depot', 2], ['depot', 4], ['launch', 1]].filter(([id]) => S.pos[id]).map(([id, p], i) => ({ a: S.pos[id], b: S.pads[p], ph: i * 0.21, spd: 0.045 + i * 0.006, cargo: i % 2 === 0 })),
+    squads: (S.road ? [[175, 230, 46], [300, 229, 40], [408, 308, 0], [60, 330, 0]] : [[S.pads[0][0] - 130, 262, 34], [S.pads[0][0] - 190, 206, 24]]).map(([u, v, du], i) => ({ u, v, du, ph: i * 1.9, spd: 0.09 })),
+  };
+}
 
 function mkPix(g) {
   const rect = (x, y, w, h, col) => {
@@ -202,36 +213,48 @@ function bakeCloud(w, h, ramp, seed) {
   return c;
 }
 
-export function createBaseView(canvas) {
+export function createBaseView(canvas, shipClass = 5) {
   const ctx = canvas.getContext('2d');
   const newBuf = () => { const c = document.createElement('canvas'); c.width = c.height = 1; return c; };
   // buf = the visible slice of the world at 1:1; big = the same picture enlarged to whole pixels before the final fit
-  const buf = newBuf(), big = newBuf(), bayBuf = newBuf(), dark = newBuf();
+  const buf = newBuf(), big = newBuf(), bayBuf = newBuf(), dark = newBuf(), doll = newBuf();
   const bg = buf.getContext('2d'), bigG = big.getContext('2d'), bayG = bayBuf.getContext('2d');
   const D = mkPix(bg), S = mkPix(ctx);
   const BAY_H = 160;
   let BAY_W = 280;
   let ready = false;
-  artReady.then((ok) => {
-    ready = ok;
-    if (!ok) return;
-    // dimmed copy of the building sprites for locked buildings
-    dark.width = art.parts.width; dark.height = art.parts.height;
-    const g = dark.getContext('2d');
-    g.drawImage(art.parts, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.62; g.fillStyle = C.sl[1]; g.fillRect(0, 0, dark.width, dark.height);
+  // the ship: where everything stands (at once) and its two pictures (once they are here)
+  let ship = layout(shipClass), hull = null, stuff = null, asked = 0;
+  const dim = (im, c) => { c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0); g.globalCompositeOperation = 'source-atop'; g.globalAlpha = 0.62; g.fillStyle = C.sl[1]; g.fillRect(0, 0, c.width, c.height); return c; };
+  function takeShip(n) {
+    asked = n; const a = load(`kapal${n}`), b = load(`kapal${n}p`);
+    return Promise.all([a.decode(), b.decode()]).then(() => {
+      if (asked !== n) return; // a newer class was asked for meanwhile
+      const moved = ship.n !== n; ship = layout(n); hull = a; stuff = b;
+      dim(b, dark); // dimmed copy of the building sprites for locked buildings
+      if (moved) { hovered = null; smoke.length = 0; rest(); cam.x = cam.tx; cam.y = cam.ty; cam.zoom = cam.tzoom; }
+    });
+  }
+  const darkFleet = newBuf();
+  Promise.all([artReady, takeShip(shipClass).then(() => true, () => false)]).then(([a, b]) => {
+    ready = a && b;
+    if (!ready) return;
+    dim(art.parts, darkFleet);
     wake();
   });
 
   let W = 1, H = 1, dpr = 1;
   let viewName = 'hangar';
-  let focus = null;
+  let focus = null, fine = null;
   let paused = false, covered = false, still = false;
   let raf = 0, lastTs = 0, t = 0;
 
-  const cam = { x: CAM0.x, y: CAM0.y, zoom: CAM0.z, tx: CAM0.x, ty: CAM0.y, tzoom: CAM0.z };
+  const cam = { x: 0, y: 0, zoom: 0.5, tx: 0, ty: 0, tzoom: 0.5 };
   const bay = { by: null, grade: 'C', label: '', banner: C.rd[3], flare: 0, revealT: 0, revealCol: C.oc[4], wip: null };
 
   let squad = [];
+  let parked = [];                                    // machines in the garage bays, each kept as a finished little picture
+  const parkArt = new Map();
   let unlockedSlots = 5;
   let clan = null;
   let badges = { ops: false, boss: false, gacha: false };
@@ -244,7 +267,7 @@ export function createBaseView(canvas) {
   // the tournament arena on its own floating rock, left of the ship under the event strips
   const ISL = { id: 'arena', x: 0, y: 0, rx: 62, ry: 62, col: C.oc[4], action: { type: 'go', target: 'arena' } };
   const isle = bakeIsle();
-  const TOW = { id: 'expo', x: 1146, y: 440, rx: 74, ry: 190, short: 'EXPEDITION', label: 'MENARA EXPEDITION', sub: 'DUNGEON', col: EM[2], action: { type: 'go', target: 'expo' } };
+  const TOW = { id: 'expo', x: 0, y: 0, rx: 74, ry: 190, short: 'EXPEDITION', label: 'MENARA EXPEDITION', sub: 'DUNGEON', col: EM[2], action: { type: 'go', target: 'expo' } };
   const tower = bakeTower(), islets = ISLETS.map(([x, y, r, k, chain], i) => ({ x, y, chain, ph: i * 1.7, ...bakeIslet(r, k) }));
   const clouds = [[190, 58, 60, 5], [130, 40, 330, 8], [240, 74, 700, 6], [110, 34, 150, 11]].map(([w, h, y, spd], i) => ({ c: bakeCloud(w, h, FAIR, 3 + i * 9), y, spd, ph: i * 430 })), storm = [0, 1, 2].map((i) => bakeCloud(96 + i * 14, 46 + i * 5, STORM, 5 + i * 11));
   let actionCb = null;
@@ -253,9 +276,7 @@ export function createBaseView(canvas) {
   const sparks = [];
 
   // traffic: squads marching along the runway, trucks on the service road, supply drones, an escort fleet
-  const squads = [{ u: 175, v: 230, du: 46 }, { u: 300, v: 229, du: 40 }, { u: 408, v: 308, du: 0 }, { u: 60, v: 330, du: 0 }].map((q, i) => ({ ...q, ph: i * 1.9, spd: 0.09 }));
   const trucks = Array.from({ length: 7 }, (_, i) => ({ v: i % 2 ? 317 : 325, dir: i % 2 ? -1 : 1, ph: i / 7, spd: 0.022 + (i % 3) * 0.004, ramp: ['ol', 'nv', 'bz'][i % 3] }));
-  const drones = [['foundry', 2], ['depot', 2], ['depot', 4], ['launch', 1]].map(([id, p], i) => ({ a: BASE.pos[id], b: BASE.pads[p], ph: i * 0.21, spd: 0.045 + i * 0.006, cargo: i % 2 === 0 }));
   const escorts = [
     { x: 150, y0: 250, spd: 6, kind: 'cruiser' }, { x: 900, y0: 520, spd: 9, kind: 'escort' },
     { x: 330, y0: 300, spd: 11, kind: 'corvette' }, { x: 372, y0: 318, spd: 11, kind: 'corvette' },
@@ -267,7 +288,7 @@ export function createBaseView(canvas) {
     const r = document.body.classList.contains('forced') ? { width: canvas.clientWidth, height: canvas.clientHeight } : canvas.getBoundingClientRect();
     W = Math.max(1, Math.round(r.width || window.innerWidth));
     H = Math.max(1, Math.round(r.height || window.innerHeight));
-    dpr = Math.min(2, window.devicePixelRatio || 1);
+    dpr = hemat() ? 1 : Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(W * dpr);
     canvas.height = Math.round(H * dpr);
     // the hangar close-up keeps square pixels: its width follows the screen shape
@@ -275,16 +296,18 @@ export function createBaseView(canvas) {
     bayBuf.width = BAY_W; bayBuf.height = BAY_H;
   }
   // resting camera; short phone screens slide over so the leader stands clear of the top-right buttons
-  const homeX = () => CAM0.x + (H < 500 ? 40 : 14), homeY = () => CAM0.y - (H < 500 ? 62 : 36);
-  resize();
-  cam.zoom = cam.tzoom = fitZoom(); cam.x = cam.tx = homeX(); cam.y = cam.ty = homeY();
+  const homeX = () => ship.cam.x + (H < 500 ? 72 : 38) * ship.q - (ship.road ? 0 : 52), homeY = () => ship.cam.y - (H < 500 ? 62 : 14) * ship.q;
+  const rest = () => { cam.tzoom = fitZoom(); cam.tx = homeX(); cam.ty = homeY(); };
+  resize(); rest();
+  cam.zoom = cam.tzoom; cam.x = cam.tx; cam.y = cam.ty;
   const ro = new ResizeObserver(() => { resize(); wake(); });
   ro.observe(canvas);
+  onHemat(() => { resize(); wake(); });
 
-  // zoom that frames the carrier, the tower beside it and the boss behind it (~1290x800 world px); short phone screens stay closer
+  // zoom that frames the carrier, the tower beside it and the boss behind it (class 5: ~1370x800 world px); short phone screens stay closer
   function fitZoom() {
     const baseSc = Math.max(W / 468, H / 270);
-    return clamp(Math.min(W / (baseSc * 1290), H / (baseSc * 800)), H < 500 ? 0.36 : 0.2, 0.75);
+    return clamp(Math.min(W / (baseSc * 1370), H / (baseSc * 800)), H < 500 ? 0.35 : 0.2, 0.75) / ship.q;
   }
   function mapTransform() {
     const sc = Math.max(W / 468, H / 270) * cam.zoom;
@@ -301,10 +324,10 @@ export function createBaseView(canvas) {
   }
   function clampCam() {
     const { sc } = mapTransform();
-    const padX = Math.max(24, PW * 0.5 - (W * 0.5) / sc + 90);
-    const padY = Math.max(18, PH * 0.5 - (H * 0.5) / sc + 22);
-    cam.tx = clamp(cam.tx, CAM0.x - padX, CAM0.x + padX);
-    cam.ty = clamp(cam.ty, CAM0.y - padY, CAM0.y + padY);
+    const padX = Math.max(24, 600 * ship.q - (W * 0.5) / sc + 90);
+    const padY = Math.max(18, 400 * ship.q - (H * 0.5) / sc + 22);
+    cam.tx = clamp(cam.tx, ship.cam.x - padX, ship.cam.x + padX);
+    cam.ty = clamp(cam.ty, ship.cam.y - padY, ship.cam.y + padY);
   }
 
   const isLocked = (id) => !!locks[id]?.locked;
@@ -318,12 +341,12 @@ export function createBaseView(canvas) {
     if (inside(ISL, ISL.y - 12)) return { kind: 'zone', zone: ISL };
     if (event && inside(EVZ, EVZ.y)) return { kind: 'zone', zone: EVZ };
     if (inside(TOW, TOW.y - 120)) return { kind: 'zone', zone: TOW };
-    if (inside(BY_ID.airship, BY_ID.airship.y + airY())) return { kind: 'zone', zone: BY_ID.airship };
-    for (let i = 0; i < DECK_PADS.length; i++) {
-      const pd = DECK_PADS[i];
-      if (((p.x - pd.x) / (i ? 30 : 38)) ** 2 + ((p.y - (pd.y - (i ? 28 : 40) + bob)) / (i ? 40 : 54)) ** 2 <= 1) return { kind: 'pad', idx: i, unit: squad[i] || null, locked: i >= unlockedSlots, x: pd.x, y: pd.y + bob };
+    if (inside(ship.byId.airship, ship.byId.airship.y + airY())) return { kind: 'zone', zone: ship.byId.airship };
+    for (let i = 0; i < ship.pads.length; i++) {
+      const pd = ship.pads[i], k = ship.k;
+      if (((p.x - pd.x) / (i ? 30 * k : 38 * k)) ** 2 + ((p.y - (pd.y - (i ? 28 : 40) * k + bob)) / (i ? 40 * k : 54 * k)) ** 2 <= 1) return { kind: 'pad', idx: i, unit: squad[i] || null, locked: i >= unlockedSlots, x: pd.x, y: pd.y + bob };
     }
-    for (const z of HIT_ORDER) if (z.id !== 'airship' && inside(z, z.y + bob)) return { kind: 'zone', zone: z };
+    for (const z of ship.hit) if (z.id !== 'airship' && inside(z, z.y + bob)) return { kind: 'zone', zone: z };
     return null;
   }
 
@@ -380,7 +403,7 @@ export function createBaseView(canvas) {
 
   function drawShip(e) {
     const [, , ox, oy, sx, sy, w, h] = FLEET[e.kind];
-    const x = Math.round(e.x), y = Math.round(e.y0 - e.x * 0.5);
+    const x = Math.round(e.x), y = Math.round(e.y0 * ship.q - e.x * 0.5);
     bg.drawImage(art.parts, sx, sy, w, h, x + ox, y + oy, w, h);
     const tl = 6 + Math.round((Math.sin(t * 15 + e.x) + 1) * 2); // short engine trail
     for (let k = 0; k < tl; k++) D.rect(x + ox - k * 2, y + oy + Math.round(h * 0.72) + k, 2, k < 3 ? 2 : 1, k < 3 ? C.cy[4] : C.cy[2]);
@@ -429,7 +452,7 @@ export function createBaseView(canvas) {
   function drawLair() {
     const low = H < 500, x = EVZ.x, y = EVZ.foot, k = EVZ.k;
     const gr = bg.createRadialGradient(x, y - 50, 8, x, y - 50, 190); gr.addColorStop(0, 'rgba(22, 20, 44, 0.85)'); gr.addColorStop(0.6, 'rgba(30, 32, 62, 0.45)'); gr.addColorStop(1, 'rgba(30, 40, 80, 0)'); bg.fillStyle = gr; bg.fillRect(x - 190, y - 240, 380, 380);
-    const N = 15, puff = Array.from({ length: N }, (_, i) => { const a = t * 0.16 + (i / N) * Math.PI * 2; return { i, s: Math.sin(a), x: x + Math.cos(a) * 118 * (low ? 0.9 : 1) }; }).sort((a, b) => a.s - b.s);
+    const N = hemat() ? 7 : 15, puff = Array.from({ length: N }, (_, i) => { const a = t * 0.16 + (i / N) * Math.PI * 2; return { i, s: Math.sin(a), x: x + Math.cos(a) * 118 * (low ? 0.9 : 1) }; }).sort((a, b) => a.s - b.s);
     const put = (q) => { const c = storm[q.i % 3]; bg.drawImage(c, Math.round(q.x - c.width / 2), Math.round(y - 14 + q.s * 20 - c.height / 2 + Math.sin(t + q.i) * 2)); };
     const bolt = (n, dy) => { const q = t * 0.9 + n * 0.37, f = q % 1, h = Math.floor(q) * 13 + n * 7; if (f > 0.16 || (f > 0.05 && f < 0.09)) return; let bx = x + (hash(h) - 0.5) * 220, by = y + dy; for (let i = 0; i < 7; i++) { const nx = bx + (hash(h + i * 3) - 0.5) * 26, ny = by + 7 + hash(h + i) * 7; D.line(bx - 1, by, nx - 1, ny, event.col); D.line(bx, by, nx, ny, '#ffffff'); D.line(bx + 1, by, nx + 1, ny, event.col); bx = nx; by = ny; } };
     puff.filter((q) => q.s < 0).forEach(put); bolt(0, -90); bolt(1, -110);
@@ -481,24 +504,37 @@ export function createBaseView(canvas) {
   };
 
   // squad machine on the stage; the better its grade, the bigger the show
-  const auraOf = (u, i) => ({ H: auraH(u.by, i ? 0.95 : 1.25), wide: isWide(u.by), tilt: 0.5, t: t + i * 0.37, still });
+  const sized = (i) => (i ? 0.95 : 1.25) * ship.k; // machines grow with the stage they stand on
+  const auraOf = (u, i) => ({ H: auraH(u.by, sized(i)), wide: isWide(u.by), tilt: 0.5, t: hemat() ? i * 0.37 : t + i * 0.37, still: still && !hemat() }); // MODE HP KENTANG: one picture of the loop
   // every aura goes down before the first machine, so no aura ever covers a neighbour
   function drawPadAura(i, bob) {
-    const pd = DECK_PADS[i], x = pd.x, y = pd.y + bob, u = squad[i];
+    const pd = ship.pads[i], x = pd.x, y = pd.y + bob, u = squad[i];
     if (i >= unlockedSlots || !u?.by) return;
-    drawAura(bg, u.grade, x, y, auraOf(u, i));
-    if (u.grade === 'GOD') drawSpirit(bg, u.by, x, y, { scale: i ? 0.95 : 1.25, t, draw: ghostArt(u.by) });
+    drawAura(bg, auraKey(u.grade, u.by), x, y, auraOf(u, i));
+    if (u.grade === 'GOD') drawSpirit(bg, u.by, x, y, { scale: sized(i), t, draw: ghostArt(u.by) });
   }
   function drawPad(i, bob) {
-    const pd = DECK_PADS[i], x = pd.x, y = pd.y + bob, u = squad[i] || null, lk = i >= unlockedSlots, r = i ? 15 : 21;
+    const pd = ship.pads[i], x = pd.x, y = pd.y + bob, u = squad[i] || null, lk = i >= unlockedSlots, r = (i ? 15 : 21) * ship.k;
     if (lk) return;
     const hov = hovered?.kind === 'pad' && hovered.idx === i, lv = u?.by ? RANK[u.grade] ?? 0 : -1, col = (lv >= 0 && GRADE_COL[u.grade]) || PAD_COL[i], H0 = (i ? 88 : 116) * (!u?.by || artFor(u.by) ? 1 : 0.66), cy = y - Math.round(H0 * 0.52);
     const f = (t * 0.7 + i * 0.2) % 1;
     bg.globalAlpha = 0.8 * (1 - f); ringAt([x, y], r * (0.5 + f) * 1.3, col); bg.globalAlpha = 1;
     if (hov) { ringAt([x, y], r * 1.9, C.iv[5]); ringAt([x, y], r * 1.9 - 1, C.iv[5]); }
     if (!u) for (let k = 0; k < 8; k++) { const a = t * 0.6 * (i % 2 ? -1 : 1) + (k / 8) * Math.PI * 2; D.rect(Math.round(x + Math.cos(a) * r * 1.42), Math.round(y + Math.sin(a) * r * 0.71), 2, 1, k % 2 ? C.iv[5] : col); }
-    if (u?.by) { drawMecha2D(bg, u.by, { x, y: y + 1, scale: i ? 0.95 : 1.25, t: t + i * 1.7, state: 'pajang', grade: u.grade, aura: false, shadow: true }); drawAura(bg, u.grade, x, y, { ...auraOf(u, i), front: true }); }
+    // MODE HP KENTANG shrinks the whole deck, but machines only come in a few ready sizes: painted at full size first, then shrunk with the rest
+    const low = hemat(), body = (g, a, b) => drawMecha2D(g, u.by, { x: a, y: b, scale: sized(i), t: t + i * 1.7, state: low ? 'idle' : 'pajang', grade: u.grade, aura: false, shadow: true });
+    if (u?.by) { if (low && !u.by.event) { doll.width = 440; doll.height = 340; body(doll.getContext('2d'), 220, 290); bg.drawImage(doll, x - 220, y + 1 - 290); } else body(bg, x, y + 1); drawAura(bg, auraKey(u.grade, u.by), x, y, { ...auraOf(u, i), front: true }); }
     else for (let k = 0; k < 9; k++) { const h = ((t * 14 + k * 5) % 45); D.rect(x - 14 + ((k * 13) % 29), y - Math.round(h), 1, 3, h > 32 ? C.cy[2] : col); } // empty: a call beam
+    if (!i && u?.koin && !still) for (let q = 0; q < 3; q++) { // the leader earns: coins hopping off the throne
+      const f = (t * 0.45 + q / 3) % 1, a = q * 2.1 + Math.floor(t * 0.45 + q / 3) * 1.7, cx = Math.round(x + Math.cos(a) * r * (0.9 + f * 0.7)), cy = Math.round(y + Math.sin(a) * r * 0.3 - Math.sin(f * Math.PI) * 30 * ship.k), w = [3, 2, 1, 2][Math.floor(t * 9 + q) % 4];
+      bg.globalAlpha = f > 0.8 ? (1 - f) * 5 : 1; D.rect(cx - w - 1, cy - 4, w * 2 + 2, 8, C.oc[1]); D.rect(cx - w, cy - 3, w * 2, 6, C.oc[4]); D.rect(cx - w, cy - 3, Math.max(1, w - 1), 6, C.oc[5]); bg.globalAlpha = 1;
+    }
+  }
+  // a machine waiting in the garage: drawn once, then only copied
+  function parkPic(u) {
+    const id = `${u.id}|${u.key}`; let c = parkArt.get(id); if (c) return c;
+    if (parkArt.size > 60) parkArt.clear();
+    c = newBuf(); c.width = 120; c.height = 96; drawMecha2D(c.getContext('2d'), u.by, { x: 60, y: 84, scale: 0.55, t: 0, state: 'idle', grade: u.grade, aura: false, shadow: false }); parkArt.set(id, c); return c;
   }
 
   // ---- labels: drawn on the display canvas at a whole-pixel scale, so they stay sharp at any zoom ----
@@ -538,20 +574,20 @@ export function createBaseView(canvas) {
     const s = sc * dpr, k = Math.round(clamp(s * 1.3, H < 500 ? dpr : 1.5, 5));
     const at = (x, y) => [(ox + x * sc) * dpr, (oy + y * sc) * dpr];
     ctx.save();
-    for (let i = 0; i < DECK_PADS.length; i++) {
-      const pd = DECK_PADS[i], u = squad[i], lk = i >= unlockedSlots, [x, y] = at(pd.x + (i === 2 ? 30 : 0), pd.y + bob + (i ? 20 : 26));
+    for (let i = 0; i < ship.pads.length; i++) {
+      const pd = ship.pads[i], u = squad[i], lk = i >= unlockedSlots, [x, y] = at(pd.x, pd.y + bob + (i ? 20 : 26) * ship.k);
       const lead = i === 0 && (!u || LEAD_OK.has(u.grade)); // leader seat needs grade S+ (matches rts.js canLead)
       if (lk) plateTag(x, y, k, [['', C.iv[3]]], C.dk[3], { lockIcon: true, point: '' });
-      else plateTag(x, y, k, [[u ? `${u.grade} ${u.lv}` : '+', C.iv[5]]], u ? GRADE_COL[u.grade] || PAD_COL[i] : PAD_COL[i], { star: lead, point: '', up: u?.up });
+      else plateTag(x, y, k, [[u ? `${gradeTag(u.grade)} ${u.lv}` : '+', C.iv[5]], ...(!i && u?.koin ? [[`+${u.koin}/JAM`, C.oc[4]]] : [])], u ? GRADE_COL[u.grade] || PAD_COL[i] : PAD_COL[i], { star: lead, point: '', up: u?.up });
     }
     const tag = (z, active) => {
-      const lk = locks[z.id] || {}, air = z.id === 'airship', p = iso(z.u, z.v, z.tagZ), [x, y] = at(p[0], p[1] + (air ? airY() - 10 : bob));
-      const alert = !lk.locked && ((air && badges.ops) || (z.id === 'bossbeacon' && badges.boss) || (z.id === 'foundry' && badges.gacha));
+      const lk = locks[z.id] || {}, air = z.id === 'airship', p = ship.iso(z.u, z.v, z.z + z.tagZ), [x, y] = at(p[0] - (ship.road ? { foundry: 40, comms: -34 }[z.id] || 0 : 0) * ship.q, p[1] + (air ? airY() - 10 : bob) + (ship.road && z.id === 'comms' ? 52 * ship.q : 0)); // two words that would touch their neighbour's
+      const alert = !lk.locked && ((air && badges.ops) || (z.id === 'bossbeacon' && badges.boss) || (z.id === 'foundry' && badges.gacha) || (z.id === 'comms' && badges.kapal));
       const col = lk.locked ? C.oc[3] : z.col;
-      plateTag(x, y, k, active ? [[z.label, C.iv[5]], [lk.locked ? lk.reqShort || 'TERKUNCI' : z.sub, col]] : [[z.short, lk.locked ? C.iv[3] : C.iv[5]]], col, { lockIcon: !!lk.locked, alert, fill: active ? C.sl[1] : C.sl[0] });
+      plateTag(x, y, k, active ? [[z.label, C.iv[5]], [lk.locked ? lk.reqShort || 'TERKUNCI' : z.sub, col]] : [[z.id === 'comms' ? `KAPAL ${ROMAN[ship.n]}` : z.short, lk.locked ? C.iv[3] : C.iv[5]]], col, { lockIcon: !!lk.locked, alert, fill: active ? C.sl[1] : C.sl[0] });
     };
     const words = (s, wx, wy, z, col) => { // no plate, just words hanging in the air
-      const [x, y] = at(wx, wy), X = Math.round(x - (measure(s) * z) / 2), Y = Math.round(y - 9 * z);
+      const [x, y] = at(wx, wy), X = Math.max(z * 3, Math.min(canvas.width - measure(s) * z - z * 3, Math.round(x - (measure(s) * z) / 2))), Y = Math.round(y - 9 * z);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(ink(s, z, col, true), X - z, Y - z);
     };
@@ -561,7 +597,7 @@ export function createBaseView(canvas) {
     words('EXPEDITION', TOW.x, TOW.y + (H < 500 ? 78 : 128) + towY(), wz, isLocked('expo') ? ST[4] : shine ? EM[2] : C.iv[5]);
     words(isLocked('expo') ? 'TERKUNCI' : `LANTAI ${locks.expo?.floor || 1}`, TOW.x, TOW.y + (H < 500 ? 78 : 128) + towY() + (11 * wz) / (sc * dpr), Math.max(1, wz - 1), C.iv[5]);
     const hot = hovered?.kind === 'zone' && hovered.zone !== EVZ && hovered.zone !== ISL && hovered.zone !== TOW ? hovered.zone : null;
-    for (const z of BASE_BUILDINGS) if (z !== hot) tag(z, false);
+    for (const z of ship.zones) if (z !== hot) tag(z, false);
     if (hot) tag(hot, true);
     ctx.restore();
   }
@@ -570,16 +606,17 @@ export function createBaseView(canvas) {
   function drawWarshipScene() {
     const { sc, ox, oy } = mapTransform();
     const x0 = Math.floor(-ox / sc), y0 = Math.floor(-oy / sc), vw = Math.ceil(W / sc) + 2, vh = Math.ceil(H / sc) + 2;
-    if (buf.width !== vw || buf.height !== vh) { buf.width = vw; buf.height = vh; }
+    const low = hemat(), bw = low ? canvas.width : vw, bh = low ? canvas.height : vh; // MODE HP KENTANG paints straight at screen size: a sixth of the pixels, edges a little softer
+    if (buf.width !== bw || buf.height !== bh) { buf.width = bw; buf.height = bh; }
     bg.setTransform(1, 0, 0, 1, 0, 0);
-    bg.imageSmoothingEnabled = false;
+    bg.imageSmoothingEnabled = low;
     // sky: slower than the ship when the camera pans
     const SW = sky.naturalWidth, SH = sky.naturalHeight, ks = Math.max(1, Math.ceil(Math.max(vw / SW, vh / SH)));
     const pan = (c, c0, S0, v) => Math.round(clamp(S0 / 2 + (c - c0) * 0.2 - v / ks / 2, 0, S0 - v / ks));
-    bg.drawImage(sky, pan(cam.x, CAM0.x, SW, vw), pan(cam.y, CAM0.y, SH, vh), vw / ks, vh / ks, 0, 0, vw, vh);
-    bg.setTransform(1, 0, 0, 1, -x0, -y0);
-    if (earth) {
-      for (const q of clouds) { const x = ((q.ph + t * q.spd) % 2000) - 420; bg.drawImage(q.c, Math.round(x), q.y); }
+    bg.drawImage(sky, pan(cam.x, ship.cam.x, SW, vw), pan(cam.y, ship.cam.y, SH, vh), vw / ks, vh / ks, 0, 0, bw, bh);
+    if (low) bg.setTransform(sc * dpr, 0, 0, sc * dpr, ox * dpr, oy * dpr); else bg.setTransform(1, 0, 0, 1, -x0, -y0);
+    if (low) { /* no far-off life */ } else if (earth) {
+      for (const q of clouds) { const x = ((q.ph + t * q.spd) % 2000) - 420; bg.drawImage(q.c, Math.round(x * ship.q), Math.round(q.y * ship.q)); }
       for (let f = 0; f < 2; f++) { // birds in formation
         const x = ((t * (15 + f * 4) + f * 800) % 1900) - 300, y = (f ? 640 : 60) + Math.sin(t * 0.4 + f * 2) * 14;
         for (let i = 0; i < 7; i++) { const k = Math.ceil(i / 2), bx = Math.round(x - k * 11), by = Math.round(y + (i % 2 ? -k : k) * 6), w = Math.floor(t * 7 + i * 1.7) % 4, up = w === 0 ? -2 : w === 2 ? 1 : -1; D.rect(bx - 1, by, 3, 1, '#f4f1e4'); D.line(bx - 2, by, bx - 4, by + up, '#dfe4e2'); D.line(bx + 2, by, bx + 4, by + up, '#dfe4e2'); }
@@ -595,57 +632,60 @@ export function createBaseView(canvas) {
     }
     for (const e of escorts) if (!e.near) drawShip(e);
 
-    TOW.y = H < 500 ? 418 : 440; drawTower();
-    const bob = bobY(), P = isoAt(BASE.ox, BASE.oy + bob);
-    bg.drawImage(art.deck, 0, bob);
-    for (const [u, v, k] of ENGINES) { const [x, y] = P(u, v, -72); drawExhaust(x, y, k); }
+    TOW.x = ship.tow[0]; TOW.y = ship.tow[1] + (H < 500 ? 0 : 22); drawTower();
+    const bob = bobY(), P = isoAt(ship.ox, ship.oy + bob);
+    bg.drawImage(hull, 0, bob);
+    for (const [u, v, z, k] of ship.engines) { const [x, y] = P(u, v, z); drawExhaust(x, y, k); }
 
     // running lights: rim lamps chasing to the bow
     const chase = Math.floor(t * 9);
-    for (let i = 0; i < 24; i++) for (const sg of [-1, 1]) if ((i + 24 - (chase % 24)) % 8 === 0) { const u = 30 + i * 30; if (u < 740) { const p = P(u, MID + sg * (half(u) - 3), 6); D.rect(p[0] - 2, p[1] - 2, 4, 3, C.iv[5]); } }
+    for (let i = 0; i < 32; i++) for (const sg of [-1, 1]) if ((i + 32 - (chase % 32)) % 8 === 0) { const u = 30 + i * 30; if (u < ship.end - 38) { const p = P(u, MID + sg * (half(ship.outline, u) - 3), 6); D.rect(p[0] - 2, p[1] - 2, 4, 3, C.iv[5]); } }
     // stage of honour: energy running along the moat
-    for (const sg of [-1, 1]) for (let k = 0; k < 4; k++) { const p = P(462, MID + sg * (26 + ((t * 60 + k * 44) % 170))); D.rect(p[0] - 2, p[1] - 1, 5, 2, C.oc[5]); }
-    if (!earth) { // searchlights behind the gate, only against the dark
+    const su = (u) => ship.u0 + (u - 471) * ship.k; // along the stage
+    if (ship.stage) for (const sg of [-1, 1]) for (let k = 0; k < 4; k++) { const p = P(su(462), MID + sg * (26 + ((t * 60 + k * 44) % 170)) * ship.k); D.rect(p[0] - 2, p[1] - 1, 5, 2, C.oc[5]); }
+    if (!earth && !low && ship.stage) { // searchlights behind the gate, only against the dark
       bg.fillStyle = C.oc[5];
       for (const sg of [-1, 1]) {
-        const p = P(690, MID + sg * 52, 4), a = Math.sin(t * 0.35 + sg) * 0.3 + sg * 0.16;
+        const p = P(su(690), MID + sg * 52 * ship.k, 4), a = Math.sin(t * 0.35 + sg) * 0.3 + sg * 0.16;
         for (const [w, al] of [[26, 0.07], [12, 0.09]]) { bg.globalAlpha = al; const ex = p[0] + Math.sin(a) * 330, ey = p[1] - Math.cos(a) * 330; bg.beginPath(); bg.moveTo(p[0] - 2, p[1]); bg.lineTo(ex - w, ey); bg.lineTo(ex + w, ey); bg.lineTo(p[0] + 2, p[1]); bg.fill(); }
       }
       bg.globalAlpha = 1;
     }
     // supply freighter on its tractor beam
     {
-      const z = BY_ID.airship, ax = z.x + Math.round(Math.cos(t) * 2), ay = z.y + airY(), g = P(z.u - 20, MID - half(z.u) + 14), lk = isLocked('airship');
+      const z = ship.byId.airship, ax = z.x + Math.round(Math.cos(t) * 2), ay = z.y + airY(), g = P(z.u - 20, ship.far + (ship.n > 5 ? 14 : 0), z.z), lk = isLocked('airship');
       bg.fillStyle = C.oc[4]; bg.globalAlpha = 0.2;
       bg.beginPath(); bg.moveTo(ax - 6, ay + 6); bg.lineTo(ax + 6, ay + 6); bg.lineTo(g[0] + 13, g[1]); bg.lineTo(g[0] - 13, g[1]); bg.fill();
       bg.globalAlpha = 1;
       const k = (t * 0.22) % 1, bx = Math.round(ax + (g[0] - ax) * k), by = Math.round(ay + 8 + (g[1] - ay - 12) * k);
       D.rect(bx - 5, by - 5, 10, 8, C.sl[0]); D.rect(bx - 4, by - 4, 8, 6, C.oc[2]); D.rect(bx - 4, by - 4, 8, 2, C.oc[4]);
       const [, , fx, fy, sx, sy, w, h] = FLEET.airship;
-      bg.drawImage(lk ? dark : art.parts, sx, sy, w, h, ax + fx, ay + fy, w, h);
+      bg.drawImage(lk ? darkFleet : art.parts, sx, sy, w, h, ax + fx, ay + fy, w, h);
       lamp([ax + 42, ay - 10], blink(4), 'rd');
     }
 
     // everything standing on the deck, far to near (depth = v - u)
     const items = [];
     const add = (d, fn) => items.push({ d, fn });
-    STATIC.forEach(([id, d, x, y, sx, sy, w, h, u0, v0, z0], n) => add(d, () => {
-      const z = BY_ID[id], lk = z && isLocked(id);
-      bg.drawImage(lk ? dark : art.parts, sx, sy, w, h, x, y + bob, w, h);
+    ship.parts.forEach(([id, d, x, y, sx, sy, w, h, u0, v0, z0, k0], n) => add(d, () => {
+      const z = ship.byId[id], lk = z && isLocked(id);
+      bg.drawImage(lk ? dark : stuff, sx, sy, w, h, x, y + bob, w, h);
       if (clan && id === 'crest') { // the clan's emblem lit up in the halo gate; the gate stands along v, so the picture leans with it
-        const [cx, cy] = P(u0 + 5, v0, z0 + 98), q = 0.75 + 0.25 * Math.sin(t * 1.6);
-        bg.save(); bg.transform(1, 0.5, 0, 1, cx, cy);
+        const [cx, cy] = P(u0 + 5 * k0, v0, z0 + 98 * k0), q = 0.75 + 0.25 * Math.sin(t * 1.6);
+        bg.save(); bg.transform(k0, 0.5 * k0, 0, k0, cx, cy);
         bg.globalAlpha = 0.82; bg.fillStyle = '#070a12'; bg.beginPath(); bg.arc(0, 0, 49, 0, 7); bg.fill();
         bg.globalAlpha = 0.34 * q; bg.fillStyle = clan.col; bg.beginPath(); bg.arc(0, 0, 49, 0, 7); bg.fill(); bg.globalAlpha = 0.3 * q; bg.beginPath(); bg.arc(0, 0, 36, 0, 7); bg.fill();
         bg.globalAlpha = 0.9 * q; bg.strokeStyle = clan.col; bg.lineWidth = 2; bg.beginPath(); bg.arc(0, 0, 48, 0, 7); bg.stroke();
         bg.globalAlpha = 1; if (clan.img.complete && clan.img.naturalWidth) bg.drawImage(clan.img, -40, -40, 80, 80);
         bg.restore();
       }
-      if (LIVE[id] && !lk) { const o = P(u0, v0, z0); LIVE[id](isoAt(o[0], o[1]), n); }
+      if (LIVE[id] && !lk) { const o = P(u0, v0, z0); LIVE[id](isoAt(o[0], o[1], k0), n); }
     }));
-    for (let i = 0; i < DECK_PADS.length; i++) add(Math.max(-471, DECK_PADS[i].v - DECK_PADS[i].u), () => drawPad(i, bob)); // the halo gate behind the throne is at -472
-    add(-471.5, () => DECK_PADS.forEach((_, i) => drawPadAura(i, bob)));
-    for (const c of trucks) {
+    const gate = Math.max(-1e4, ...ship.parts.filter((q) => q[0] === 'crest').map((q) => q[1])); // the halo gate behind the throne
+    ship.pads.forEach((pd, i) => add(Math.max(gate + 1, pd.v - pd.u), () => drawPad(i, bob)));
+    add(gate + 0.5, () => ship.pads.forEach((_, i) => drawPadAura(i, bob)));
+    ship.bays.forEach(([u, v, z], i) => { const m = parked[i]; if (m) add(v - u + 400, () => { const [x, y] = P(u, v, z); bg.drawImage(parkPic(m), x - 60, y - 84); }); });
+    if (!low && ship.road) for (const c of trucks) {
       const k = (c.ph + t * c.spd * c.dir + 10) % 1, u = 22 + k * 412;
       add(c.v - u, () => {
         const [x, y] = P(u, c.v), R0 = C[c.ramp], f = c.dir;
@@ -654,7 +694,7 @@ export function createBaseView(canvas) {
       });
     }
     // squads in formation: marching ones pace the runway edge, the others stand guard
-    for (const q of squads) {
+    if (!low) for (const q of ship.squads) {
       const cu = q.u + Math.sin(t * q.spd * Math.PI + q.ph) * q.du;
       for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) {
         const u = cu + i * 5, v = q.v + j * 4;
@@ -662,20 +702,20 @@ export function createBaseView(canvas) {
       }
     }
     // honour guard: two ranks at attention along the front terrace, rifles lit
-    for (const sg of [-1, 1]) for (let k = 0; k < 7; k++) {
-      const v = MID + sg * (k < 4 ? 34 + k * 14 : 102 + k * 14); // gap where the front lifts stand
-      add(v - 484, () => { const [x, y] = P(484, v, 12.5); D.rect(x - 2, y, 5, 1, C.sl[0]); D.rect(x - 1, y - 6, 3, 6, k ? C.sl[4] : C.rd[3]); D.rect(x - 1, y - 8, 3, 2, C.iv[5]); D.rect(x + 2, y - 9, 1, 8, C.sl[2]); D.rect(x + 2, y - 10, 1, 1, Math.floor(t * 6) % 14 === k ? C.iv[5] : C.cy[3]); });
+    if (!low && ship.stage) for (const sg of [-1, 1]) for (let k = 0; k < 7; k++) {
+      const v = MID + sg * (k < 4 ? 34 + k * 14 : 102 + k * 14) * ship.k, u = su(484); // gap where the front lifts stand
+      add(v - u, () => { const [x, y] = P(u, v, 12.5 * ship.k); D.rect(x - 2, y, 5, 1, C.sl[0]); D.rect(x - 1, y - 6, 3, 6, k ? C.sl[4] : C.rd[3]); D.rect(x - 1, y - 8, 3, 2, C.iv[5]); D.rect(x + 2, y - 9, 1, 8, C.sl[2]); D.rect(x + 2, y - 10, 1, 1, Math.floor(t * 6) % 14 === k ? C.iv[5] : C.cy[3]); });
     }
     items.sort((a, b) => a.d - b.d);
     for (const it of items) it.fn();
-    for (const d of drones) {
+    if (!low) for (const d of ship.drones) {
       const k = (Math.sin((t * d.spd + d.ph) * Math.PI * 2) + 1) / 2, [x, y] = P(d.a[0] + (d.b[0] - 60 - d.a[0]) * k, d.a[1] + (d.b[1] - d.a[1]) * k, 62 + Math.sin(t * 3 + d.ph * 9) * 2);
       D.rect(x - 6, y - 3, 12, 1, blink(40, d.ph) ? C.iv[4] : C.dk[4]); D.rect(x - 4, y - 2, 8, 4, C.sl[0]); D.rect(x - 3, y - 2, 6, 3, C.sl[4]); D.rect(x + 1, y - 1, 2, 1, C.rd[4]);
       if (d.cargo) { D.rect(x - 3, y + 2, 6, 4, C.sl[0]); D.rect(x - 2, y + 2, 4, 3, C.tl[3]); }
     }
     for (const sm of smoke) D.disc(sm.x, sm.y + bob, sm.r, sm.a > 0.4 ? C.sl[4] : sm.a > 0.2 ? C.sl[3] : C.sl[2]);
     // interceptor pair: rolls out of the rift gate, down the runway and up over the show gates
-    {
+    if (!low && ship.road) {
       const k = (t % 11) / 3.2;
       if (k < 1) for (const o of [0, 1]) {
         const d = Math.max(0, k * k * 900 - o * 34), u = 66 + d, up = Math.max(0, d - 230), [x, y] = P(u, 256 + o * 16, 4 + up * 0.62);
@@ -697,7 +737,9 @@ export function createBaseView(canvas) {
     // enlarge by a whole factor first, then fit: every art pixel ends up the same size at any zoom
     const s = sc * dpr, dx = (ox + x0 * sc) * dpr, dy = (oy + y0 * sc) * dpr, n = Math.ceil(s - 0.02);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (Math.abs(s - n) < 0.03 || n > 3) { ctx.imageSmoothingEnabled = false; ctx.drawImage(buf, dx, dy, vw * s, vh * s); }
+    if (low) ctx.drawImage(buf, 0, 0);
+    else if (n === 1) { ctx.imageSmoothingEnabled = true; ctx.drawImage(buf, dx, dy, vw * s, vh * s); }
+    else if (Math.abs(s - n) < 0.03 || n > 3) { ctx.imageSmoothingEnabled = false; ctx.drawImage(buf, dx, dy, vw * s, vh * s); }
     else {
       if (big.width !== vw * n || big.height !== vh * n) { big.width = vw * n; big.height = vh * n; }
       bigG.imageSmoothingEnabled = false; bigG.drawImage(buf, 0, 0, vw * n, vh * n);
@@ -764,7 +806,9 @@ export function createBaseView(canvas) {
     for (const x of [door - 74, door + 62]) { const sw = Math.round(Math.sin(t * 1.4 + x) * 1); B.rect(x - 1, 21, 14, 2, C.oc[3]); B.rect(x, 23, 12, 26, bay.banner || C.rd[3]); B.rect(x, 23, 2, 26, 'rgba(255,255,255,0.25)'); B.rect(x + 3, 30, 6, 6, C.iv[5]); B.rect(x + 4, 31, 4, 4, bay.banner || C.rd[3]); B.rect(x + sw, 49, 12, 2, C.oc[4]); }
 
     // turntable: gilded steps, light ring in the machine's grade colour, soft light from above
-    const pr = Math.round((bay.wip ? 1 : 0.84) * clamp(fitH * 0.42, 26, 66)), ry = Math.round(pr * 0.24), gc = GRADE_COL[bay.grade] || C.cy[4];
+    const wide = !!bay.by && isWide(bay.by), tall = wide ? 72 : 66, k0 = 0.76 * clamp(fitH / 64, 0.8, 1.9);
+    const q = viewName === 'card' && bay.by && !bay.wip ? clamp(Math.min(fitH * (wide ? 0.5 : 0.57), (((focus?.w || W) / W) * BAY_W) * (wide ? 0.62 : 0.8)) / (k0 * tall * (bay.grade === 'SOVEREIGN' ? (wide ? 0.95 : 1.15) : 1)), 0.4, 1) : 1; // machine card: small enough that the whole aura fits between the item slots
+    const pr = Math.round(q * (bay.wip ? 1 : 0.84) * clamp(fitH * 0.42, 26, 66)), ry = Math.round(pr * 0.24), gc = GRADE_COL[bay.grade] || C.cy[4];
     g.fillStyle = C.oc[5]; g.globalAlpha = 0.1;
     for (const k of [0.62, 1]) { g.beginPath(); g.moveTo(cx - 10 * k, 0); g.lineTo(cx + 10 * k, 0); g.lineTo(cx + pr * k, cy); g.lineTo(cx - pr * k, cy); g.fill(); }
     g.globalAlpha = 1;
@@ -774,17 +818,25 @@ export function createBaseView(canvas) {
     B.ellipse(cx, cy, Math.round(pr * 0.66), Math.round(ry * 0.66), gc); B.ellipse(cx, cy, Math.round(pr * 0.66) - 2, Math.round(ry * 0.66) - 1, C.sl[2]);
     for (let k = 0; k < 14; k++) { const a = t * 0.5 + (k / 14) * Math.PI * 2; B.rect(Math.round(cx + Math.cos(a) * pr * 0.75), Math.round(cy + Math.sin(a) * ry * 0.75), 2, 1, k % 2 ? gc : C.iv[5]); }
 
-    const mech = (bay.wip ? 1 : 0.76) * clamp((fitH / 64), 0.8, 1.9) * (bay.by?.event ? 0.74 : ['LANDSHIP', 'HOVERCRAFT', 'WARSHIP', 'CARRIER'].includes(bay.by?.kelas?.key) ? 0.75 : bay.by?.kelas?.key === 'AIRCRAFT' ? 0.62 : 1);
-    const au = bay.by && !bay.wip && bay.grade && { H: 0.76 * clamp(fitH / 64, 0.8, 1.9) * (isWide(bay.by) ? 72 : 66), wide: isWide(bay.by), tilt: 0.26, t, still };
-    if (au) { drawAura(g, bay.grade, cx, cy, au); if (bay.grade === 'GOD') drawSpirit(g, bay.by, cx, cy, { scale: mech, t, draw: ghostArt(bay.by) }); }
+    let mech = (q < 1 ? q * (wide ? 0.82 : 0.9) : 1) * (bay.wip ? 1 : 0.76) * Math.min(clamp((fitH / 64), 0.8, 1.9), bay.wip ? Math.max(0.8, (cy - 18) / 80) : 9) * /* in RAKIT the head stays under the top bar */ (bay.by?.event ? 0.74 : ['LANDSHIP', 'HOVERCRAFT', 'WARSHIP', 'SUBMARINE', 'CARRIER'].includes(bay.by?.kelas?.key) ? 0.75 : bay.by?.kelas?.key === 'AIRCRAFT' ? 0.62 : 1);
+    const au = bay.by && !bay.wip && bay.grade && { H: q * k0 * tall, wide, tilt: 0.26, t: hemat() ? 0 : t, still };
+    // SOVEREIGN on its card: machine and aura on a layer of their own with pixels half as big, so the machine can be small enough to leave the aura free and stay sharp
+    const top = au && viewName === 'card' && bay.grade === 'SOVEREIGN' && artFor(bay.by)?.top, z = top ? 2 : 1;
+    if (top) {
+      if (!fine) fine = document.createElement('canvas');
+      if (fine.width !== BAY_W * 2 || fine.height !== BAY_H * 2) { fine.width = BAY_W * 2; fine.height = BAY_H * 2; }
+      au.H *= 2; mech = 4; for (let i = 0; i < 40 && top(bay.by, mech) > au.H * (wide ? 1.55 : 1.35); i++) mech *= 0.95;
+    }
+    const L = top ? fine.getContext('2d') : g; if (top) { L.clearRect(0, 0, fine.width, fine.height); L.imageSmoothingEnabled = false; }
+    if (au) { drawAura(L, auraKey(bay.grade, bay.by), cx * z, cy * z, au); if (bay.grade === 'GOD') drawSpirit(g, bay.by, cx, cy, { scale: mech, t, draw: ghostArt(bay.by) }); }
     if (bay.wip) bay.wip.from = [cx + bay.wip.side * 84, 44];
     if (bay.by && (!bay.wip || bay.by.kelas)) {      // RAKIT before the CLASS spin: an empty pad
-      drawMecha2D(g, bay.by, {
-        x: cx, y: cy + 2, scale: mech, t, state: bay.wip ? 'idle' : 'garasi',
+      drawMecha2D(L, bay.by, {
+        x: cx * z, y: (cy + 2) * z, scale: mech, t, state: bay.wip || hemat() ? 'idle' : 'garasi',
         grade: bay.grade || 'C', aura: !!bay.wip && !!bay.by.reaktor, minimalAura: false, flare: bay.flare, shadow: true, wip: bay.wip,
       });
     }
-    if (au) drawAura(g, bay.grade, cx, cy, { ...au, front: true });
+    if (au) drawAura(L, auraKey(bay.grade, bay.by), cx * z, cy * z, { ...au, front: true });
     if (bay.wip) drawArms(B, cx, cy, mech);
     for (let k = 0; k < 12; k++) { const f = (t * 0.07 + k * 0.083) % 1; B.rect(Math.round(cx + Math.sin(k * 7.1 + t * 0.4) * pr), Math.round(cy - 8 - f * (cy - 12)), 1, 1, C.oc[4]); } // dust in the light
     if (bay.revealT > 0) for (let k = 0; k < 48; k++) { const a = k * 0.1309, r = 12 + (1 - bay.revealT) * 70; B.rect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r * 0.3), 2, 2, bay.revealCol); }   // ring on the floor, never over the machine
@@ -793,6 +845,7 @@ export function createBaseView(canvas) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(bayBuf, 0, 0, canvas.width, canvas.height);
+    if (top) ctx.drawImage(fine, 0, 0, canvas.width, canvas.height);
   }
 
   // the part is in place: ring on the floor, sparks off the joint
@@ -816,6 +869,7 @@ export function createBaseView(canvas) {
       raf = setTimeout(() => { raf = requestAnimationFrame(tick); }, 500);
       return;
     }
+    if (skip(ts, lastTs, 50)) { raf = requestAnimationFrame(tick); return; }
     const dt = Math.min(0.05, lastTs ? (ts - lastTs) / 1000 : 0.016);
     lastTs = ts;
     t += dt;
@@ -826,13 +880,13 @@ export function createBaseView(canvas) {
 
     for (const e of escorts) {
       e.x += e.spd * dt;
-      if (e.x > 1480) e.x = -240;
+      if (e.x > 1480 * ship.q) e.x = -240;
     }
 
     smokeTimer += dt;
     if (smokeTimer > 0.34 && viewName === 'hangar') {
       smokeTimer = 0;
-      const f = BY_ID.foundry, p = iso(f.u - (R() < 0.5 ? 46 : 34), f.v - 30, 78); // the works' two stacks
+      const f = ship.byId.foundry, s = ship.pos.foundry[3], p = ship.iso(f.u - (R() < 0.5 ? 46 : 34) * s, f.v - 30 * s, 78 * s); // the works' two stacks
       smoke.push({ x: p[0], y: p[1], vx: 5.5, vy: -8.5, r: 3, a: 0.65 });
       if (smoke.length > 20) smoke.splice(0, smoke.length - 20);
     }
@@ -861,7 +915,7 @@ export function createBaseView(canvas) {
 
     if (viewName === 'hangar') drawWarshipScene();
     else drawBayScene();
-    frameDrawn();
+    if (!still) frameDrawn(); // single pictures behind a window say nothing about speed
 
     if (!still) raf = requestAnimationFrame(tick);
   }
@@ -874,16 +928,14 @@ export function createBaseView(canvas) {
 
   return {
     setPhoto() { // clean screen: straight to the stage of honour, words off
-      photo = true; hovered = null; viewName = 'hangar'; cam.tx = 790; cam.ty = 222; cam.tzoom = clamp(Math.min(W / 640, H / 400) / Math.max(W / 468, H / 270), 0.4, 2.1); wake();
+      photo = true; hovered = null; viewName = 'hangar'; cam.tx = ship.pads[0].x - 132 * ship.k; cam.ty = ship.pads[0].y + 35 * ship.k; cam.tzoom = clamp(Math.min(W / 640, H / 400) / ship.k / Math.max(W / 468, H / 270), 0.4, 2.1); wake();
     },
     setView(name, f) {
       photo = false;
       viewName = name || 'hangar';
       focus = f || null;
       if (viewName === 'hangar') {
-        cam.tzoom = fitZoom();
-        cam.tx = homeX();
-        cam.ty = homeY();
+        rest();
       }
       wake();
     },
@@ -899,8 +951,10 @@ export function createBaseView(canvas) {
       else if (by && !aura) bay.grade = bay.grade || 'C';
       wake();
     },
-    setSquad(units = [], unlocked = 5, b = {}, lockMap = null) {
+    setShip(n) { if (n !== asked) takeShip(n).then(() => wake(), () => { asked = 0; }); }, // the player's class; a picture that did not come is asked for again
+    setSquad(units = [], unlocked = 5, b = {}, lockMap = null, bench = []) {
       squad = units;
+      parked = bench;
       unlockedSlots = unlocked;
       badges = { ...badges, ...b };
       if (lockMap) locks = lockMap;

@@ -1,9 +1,9 @@
 // TURNAMEN: draws a duel and lets the player choose. All rules live in duel.js; this file only shows the events.
-import { drawMecha2D, artFor, GRADE_COL } from './mecha2d.js?v=99';
-import { portrait } from './portrait.js?v=99';
+import { drawMecha2D, artFor, GRADE_COL } from './mecha2d.js?v=101';
+import { portrait } from './portrait.js?v=101';
 import { drawText, measure } from './pixfont.js';
-import { DMG, ROLES, typeMult } from './rules.js?v=94';
-import { act, choices, current, think, guess, open } from './tn-duel.js?v=2';
+import { DMG, ROLES, typeMult } from './rules.js?v=95';
+import { act, choices, current, think, guess, open } from './tn-duel.js?v=3';
 import { createStage, SIDE } from './tn-stage.js?v=1';
 import { createFx, TONE } from './tn-fx.js?v=1';
 

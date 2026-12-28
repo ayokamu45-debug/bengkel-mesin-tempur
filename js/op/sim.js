@@ -3,7 +3,7 @@
 // Positions are floor positions in px; everything that happens for the eye or ear goes into S.ev.
 import { ARM, LEFT, TURRET, MODUL, CHIP, ROLE, partOf } from './parts.js?v=3';
 import { makeTeka, stepTeka, solids } from './teka.js?v=3';
-import { rankOf, rankPower, TIERS } from './rank.js?v=3';
+import { rankOf, rankPower, TIERS } from './rank.js?v=5';
 export const RW = 880, RH = 500, DOOR = 52, LIFT = 24; // room size, half a door, height bullets fly above the floor
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const turn = (a, b, k) => a + clamp(Math.atan2(Math.sin(b - a), Math.cos(b - a)), -k, k);
@@ -14,6 +14,7 @@ export const CLASS = {
   HOVERCRAFT: { hp: 95, spd: 245, dash: 700, ult: 'GELOMBANG KEJUT', info: 'Paling ngebut. Dash ninggalin api.' },
   AIRCRAFT: { hp: 80, spd: 235, dash: 640, fly: 1, ult: 'BOM KARPET', info: 'Terbang ngelewatin tembok dan jebakan.' },
   WARSHIP: { hp: 140, spd: 168, dash: 480, ult: 'LASER UTAMA', info: 'Ultinya laser yang nembus seruangan.' },
+  SUBMARINE: { hp: 115, spd: 196, dash: 620, ult: 'TORPEDO SETAN', info: 'Ultinya 8 torpedo yang ngejar musuh sampai kena.' },
   CARRIER: { hp: 130, spd: 172, dash: 480, ult: 'SKUADRON', info: 'Ultinya ngelepas 5 drone pemburu.' },
 };
 // numbers for an enemy of power 100. want = distance it likes, wind = warning before the attack, cd = pause between attacks, see = needs a clear line, big = hard to push, cost = room it takes in a wave
@@ -218,6 +219,7 @@ export function createRun(team, o, rnd = Math.random) {
     else if (u.k === 'HOVERCRAFT') { beat(1, 1, () => { say('wave2'); for (const s of r.shots) if (s.foe) s.life = 0; for (const f of r.foes) if (dist(P, f) < 320) hurtF(r, f, 95, { a: Math.atan2(f.y - P.y, f.x - P.x), knock: 520, tone: 'eng', ult: 1 }); }); end(0.3); }
     else if (u.k === 'AIRCRAFT') { beat(0.09, 11, (i) => { const L = 50 + i * 42, x = P.x + Math.cos(u.a) * L, y = P.y + Math.sin(u.a) * L; if (x > 10 && y > 10 && x < RW - 10 && y < RH - 10) blast(r, x, y, 66, 34, true); }); end(1.1); }
     else if (u.k === 'WARSHIP') { P.inv = 0.2; u.a = turn(u.a, P.aim, 1.6 * dt); beat(0.1, 14, () => { const c = Math.cos(u.a), s = Math.sin(u.a); say('laser', { x: P.x + c * 24, y: P.y + s * 16, X: P.x + c * 900, Y: P.y + s * 900, w: 24 }); for (const f of r.foes) { const dx = f.x - P.x, dy = f.y - P.y; if (dx * c + dy * s > 0 && Math.abs(-dx * s + dy * c) < f.r + 24) hurtF(r, f, 15, { a: u.a, tone: 'eng', ult: 1 }); } }); end(1.5); }
+    else if (u.k === 'SUBMARINE') { P.inv = 0.2; beat(0.09, 8, (i) => { K.fire({ a: u.a + (i - 3.5) * 0.28, v: 360, life: 2.6, dmg: 40, tone: 'eng', area: 58, look: 'rocket', big: 1, home: 7, quiet: 1, ult: 1 }); say('shot', { a: u.a, g: 'cannon', tone: 'eng', big: 1 }); }); end(0.9); }
     else { beat(0.12, 5, (i) => { K.fire({ a: i * 1.26, v: 270, life: 7, dmg: 13, tone: 'eng', home: 9, look: 'wasp', r: 9, ghost: 1, again: 0.3, quiet: 1, ult: 1 }); say('shot', { a: 0, g: 'plasma', tone: 'eng' }); }); end(0.8); }
   }
 

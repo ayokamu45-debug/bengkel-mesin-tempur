@@ -1,8 +1,8 @@
 // v12 WAR BASES (js/bases.js): our citadel and the Gerhana skull fortress, up to 180 x 165 px each.
 // The building is forged once per look (lit per pixel, like the enemy machines); gates, guns, lights, reactor
 // and damage are drawn over it every frame. Origin = the base point on the ground, y up is negative.
-import { forge, R, hx, INK, METAL, DARK, BRASS, BLACK, ARMOR, EYE } from './foe_art.js?v=4';
-import { BIO } from './arena.js?v=3';
+import { forge, R, hx, INK, METAL, DARK, BRASS, BLACK, ARMOR, EYE } from './foe_art.js?v=5';
+import { BIO } from './arena.js?v=4';
 import { box, dither, disc, flame, hpBar } from './fieldart.js?v=12';
 
 const STEEL = R('#0e1622', '#1d2c3e', '#31475f', '#4c6885', '#7a97b1', '#b7cbdb', '#eaf2f8');

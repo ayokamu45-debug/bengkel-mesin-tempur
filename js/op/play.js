@@ -1,14 +1,15 @@
 // OPERASI: the screen of one run. Builds the HUD inside `host`, reads keys, mouse and touch, plays the sounds and runs the loop.
 // The rules live in sim.js, the picture in view.js. Everything about rewards stays in app.js.
-import { createRun } from './sim.js?v=3';
-import { createView, warm } from './view.js?v=3';
-import { createAuto } from './auto.js?v=3';
+import { createRun } from './sim.js?v=5';
+import { createView, warm } from './view.js?v=5';
+import { createAuto } from './auto.js?v=5';
 import { CHIP } from './parts.js?v=3';
 import { TEKA } from './teka.js?v=3';
-import { drawIcon } from './icons.js?v=3';
-import { TIERS, TIER_COL } from './rank.js?v=3';
-import { portrait } from '../portrait.js?v=99';
-import { spellIcon } from '../spells.js?v=2';
+import { drawIcon } from './icons.js?v=4';
+import { TIERS, TIER_COL } from './rank.js?v=5';
+import { portrait } from '../portrait.js?v=101';
+import { spellIcon } from '../spells.js?v=3';
+import { frameDrawn, hemat, skip } from '../perf.js?v=2';
 
 // ---- sound: small synth
 let ac, out, noise, loud = () => true; const near = {};
@@ -30,7 +31,7 @@ const SND = {
   clear: () => [520, 660, 880].forEach((f, i) => setTimeout(() => tone(f, f, 0.16, 0.3), i * 90)), plate: (e) => tone(440 + e.n * 140, 440 + e.n * 140, 0.2, 0.35, 'triangle'), wrong: () => tone(170, 90, 0.3, 0.4), chest: () => [660, 880, 1320].forEach((f, i) => setTimeout(() => tone(f, f, 0.2, 0.3, 'triangle'), i * 80)), fix: () => tone(400, 1100, 0.4, 0.35, 'triangle'), land: (e) => { tone(e.big ? 80 : 150, 30, e.big ? 0.6 : 0.2, e.big ? 1 : 0.4, 'sine'); if (e.big) hiss(500, 0.6, 1); }, mad: () => tone(70, 300, 0.7, 0.6, 'sawtooth'), slam: () => { hiss(600, 0.4, 1); tone(90, 28, 0.4, 0.9, 'sine'); }, tell: () => tone(260, 380, 0.25, 0.3, 'sawtooth'), aim: () => tone(1100, 1100, 0.05, 0.1), dead: () => tone(300, 30, 1, 0.7, 'sawtooth'), wave: () => tone(330, 330, 0.12, 0.25), boss: () => tone(55, 90, 1.2, 0.7, 'sawtooth'),
   swap: () => { hiss(2200, 0.2, 0.6, 'bandpass'); tone(300, 900, 0.2, 0.35, 'triangle'); }, role: () => tone(700, 1400, 0.16, 0.25), spell: () => { tone(300, 1300, 0.3, 0.4, 'sawtooth'); hiss(2600, 0.25, 0.4, 'bandpass'); }, call: () => [700, 700].forEach((f, i) => setTimeout(() => tone(f, f * 1.3, 0.16, 0.25), i * 200)), fly: () => hiss(1200, 0.7, 0.7, 'bandpass'), beam: () => tone(110, 90, 0.17, 0.5, 'sawtooth'), late: () => tone(500, 250, 0.7, 0.35, 'square'), won: () => [523, 659, 784, 1046, 1318].forEach((f, i) => setTimeout(() => tone(f, f, 0.3, 0.35, 'triangle'), i * 110)), timeup: () => tone(400, 90, 0.8, 0.4, 'sawtooth'),
 };
-const sfx = (k, e) => { if (!ac || !loud() || !SND[k]) return; const t = performance.now(); if (t - (near[k] || 0) < (k === 'hit' ? 45 : 25)) return; near[k] = t; SND[k](e); };
+const sfx = (k, e) => { if (!ac || !loud() || !SND[k]) return; const t = performance.now(); if (t - (near[k] || 0) < (k === 'hit' ? 45 : 25) * (hemat() ? 3 : 1)) return; near[k] = t; SND[k](e); };
 
 const KEY = { ' ': 'dash', shift: 'dash', q: 'sk0', e: 'sk1', f: 'sk2', c: 'sk3', r: 'ult', z: 'sp0', x: 'sp1', v: 'sp2', 1: 'tm0', 2: 'tm1', 3: 'tm2', 4: 'tm3', 5: 'tm4' };
 const GOAL = { boss: 'HANCURKAN BOSNYA', tahan: 'TAHAN SAMPAI WAKTU HABIS', cmdr: 'BUNUH KOMANDANNYA', gen: 'LEDAKIN GENERATORNYA' };
@@ -90,12 +91,13 @@ export function createPlay(host, team, run, ui) {
     if (run.mode !== 'misi') return; const c = $('.op-map'), g = c.getContext('2d'), R = S.rooms, xs = R.map((r) => r.gx), ys = R.map((r) => r.gy), w = 20, h = 12, ox = 60 - (Math.min(...xs) + Math.max(...xs)) / 2 * 24, oy = 38 - (Math.min(...ys) + Math.max(...ys)) / 2 * 16; g.clearRect(0, 0, 120, 76);
     for (const r of R) { const known = r.seen || Object.values(r.doors).some((i) => R[i].seen); if (!known) continue; const x = Math.round(ox + r.gx * 24), y = Math.round(oy + r.gy * 16); for (const d in r.doors) if (r.seen) { g.fillStyle = '#5a6a7a'; const q = { e: [w / 2, -1, 4, 2], w: [-w / 2 - 4, -1, 4, 2], n: [-1, -h / 2 - 4, 2, 4], s: [-1, h / 2, 2, 4] }[d]; g.fillRect(x + q[0], y + q[1], q[2], q[3]); } g.fillStyle = r.i === S.at ? '#ffd36b' : r.i === S.goalAt ? '#c42a5a' : r.kind === 'bengkel' ? '#2f8a5a' : r.kind === 'teka' ? (r.clear ? '#5a4aa0' : '#8a7aff') : r.seen ? '#4a6a80' : '#26343f'; g.fillRect(x - w / 2, y - h / 2, w, h); }
   }
+  let hudAt = 0;
   function hudDraw() {
     const P = S.P, set = (k, v, fn) => { if (shown[k] !== v) { shown[k] = v; fn(v); } }, big = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}JT` : n >= 1e4 ? `${Math.round(n / 1e3)}RB` : Math.round(n));
     set('hp', Math.ceil(P.hp), (v) => { $('.hp i').style.transform = `scaleX(${v / P.max})`; $('.hp span').textContent = `HP ${v}/${P.max}`; const q = v / P.max; $('.hp').classList.toggle('low', q < 0.3); $('.hp').classList.toggle('mid', q >= 0.3 && q < 0.6); if (q < 0.3 && v > 0 && !warned) { warned = true; say('HP TINGGAL DIKIT', 'Mundur dulu, hindarin peluru', 1.6); } else if (q > 0.5) warned = false; }); set('ar', Math.round(P.ar / P.arMax * 100), (v) => { $('.ar i').style.transform = `scaleX(${v / 100})`; });
     set('en', Math.floor(P.en), (v) => { const f = v >= 100, b = $('[data-act=ult]'); $('.en i').style.transform = `scaleX(${v / 100})`; $('.en').classList.toggle('full', f); $('.en span').textContent = f ? `${isTouch() ? '' : 'R: '}${P.C.ult}` : ''; b.classList.toggle('full', f); b.style.setProperty('--c', 1 - v / 100); });
     const wheel = (b, left, all) => { b.classList.toggle('wait', left > 0); b.style.setProperty('--c', Math.min(1, left / all)); b.querySelector('em').textContent = left > 0 && all > 1 ? Math.ceil(left) : ''; };
-    P.sk.forEach((q, i) => set('sk' + i, Math.ceil(q.cd * 10), () => wheel($(`[data-act=sk${i}]`), q.cd, q.all * P.cdK))); set('more', S.spells.filter((q) => q.cd <= 0).length, (v) => { const b = $('[data-more]'); if (b) { b.querySelector('i').textContent = v || ''; b.classList.toggle('off', !v); } }); S.spells.forEach((q, i) => set('sp' + i, Math.ceil(q.cd * 5), () => wheel($(`[data-act=sp${i}]`), q.cd, q.all))); set('dash', Math.max(0, Math.ceil(P.dashCd * 20)), () => wheel($('[data-act=dash]'), Math.max(0, P.dashCd), 0.75 * P.dashK));
+    P.sk.forEach((q, i) => set('sk' + i, Math.ceil(q.cd * (hemat() ? 2 : 10)), () => wheel($(`[data-act=sk${i}]`), q.cd, q.all * P.cdK))); set('more', S.spells.filter((q) => q.cd <= 0).length, (v) => { const b = $('[data-more]'); if (b) { b.querySelector('i').textContent = v || ''; b.classList.toggle('off', !v); } }); S.spells.forEach((q, i) => set('sp' + i, Math.ceil(q.cd * (hemat() ? 2 : 5)), () => wheel($(`[data-act=sp${i}]`), q.cd, q.all))); set('dash', Math.max(0, Math.ceil(P.dashCd * (hemat() ? 4 : 20))), () => wheel($('[data-act=dash]'), Math.max(0, P.dashCd), 0.75 * P.dashK));
     S.team.forEach((m, i) => set('tm' + i, `${Math.ceil(m.hp / m.max * 40)}|${m === P}|${m.dead}|${S.swapCd > 0}|${m.roleCd <= 0}`, () => { const b = $(`[data-act=tm${i}]`); b.className = `${m === P ? 'on' : ''} ${m.dead ? 'dead' : S.swapCd > 0 && m !== P ? 'wait' : ''} ${m.roleCd <= 0 ? 'ready' : ''}`; b.querySelector('i').style.transform = `scaleX(${m.hp / m.max})`; }));
     const r = S.rooms[S.at], q = r.q, live = q && !q.done, c = S.clock; set('tip', live ? (auto ? `AUTO lagi ngebobol pintu... ${Math.min(99, Math.round(S.hack / 4.5 * 100))}%` : TEKA[q.type].tip(q)) : r.kind === 'bengkel' && !r.items[0].open ? `Buka peti: injek lempengan nomor ${r.step + 1} · ${r.step}/3` : '', (v) => { hud.classList.toggle('teka', !!live || !!v); $('.op-tip').hidden = !v; $('.op-tip').textContent = v; });
     set('do', live && q.near ? TEKA[q.type].act : 'TEMBAK', (v) => { const b = $('[data-act=fire]'); b.textContent = v; b.classList.toggle('use', v !== 'TEMBAK'); });
@@ -138,10 +140,10 @@ export function createPlay(host, team, run, ui) {
     if (!auto) return I; const b = bot(S), hand = I.x || I.y || I.fire; return { ...b, x: hand ? I.x : b.x, y: hand ? I.y : b.y, aim: I.fire ? I.aim : null, fire: I.fire || b.fire, dash: I.dash || (!hand && b.dash), ult: I.ult || b.ult, sk: I.sk ?? b.sk, sp: I.sp ?? b.sp, swap: I.swap ?? b.swap };
   }
   function frame(now) {
-    if (dead) return; raf = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (document.hidden || (ui.blocked() && !S.over)) { off = true; keys.clear(); hold = touchFire = false; return; } if (off) { off = false; return; }
+    if (dead) return; raf = requestAnimationFrame(frame); if (skip(now, last, 33)) return; const dt = Math.min(0.1, (now - last) / 1000); last = now; if (document.hidden || (ui.blocked() && !S.over)) { off = true; keys.clear(); hold = touchFire = false; return; } if (off) { off = false; return; }
     if (!hold) mouseT -= dt; else mouseT = 3; if ((sayT -= dt) <= 0) sayEl.classList.remove('on'); const k = S.over ? 0.45 : speed;
     if (S.pick) { acc = 0; if (!picking && (wait += dt) > 0.7) choose(); } else if (!V.hold) acc += dt * k; let q = null, n = 0; while (acc >= 1 / 60) { if (!q || auto) q = input(); S.step(1 / 60, n++ && !auto ? { ...q, dash: false, sk: null, ult: false, sp: null, swap: null } : q); acc -= 1 / 60; if (V.hold || S.pick) break; }
-    V.frame(dt * k); hudDraw(); if (S.over && (ended += dt) > 1.9) { dead = true; ac1.abort(); hud.hidden = true; ui.onEnd(S); }
+    V.frame(dt * k); frameDrawn(now); if (S.over || !skip(now, hudAt, 160)) { hudAt = now; hudDraw(); } if (S.over && (ended += dt) > 1.9) { dead = true; ac1.abort(); hud.hidden = true; ui.onEnd(S); }
   }
   (async () => {
     pop.innerHTML = '<h1>BENTAR</h1><p>Lagi nurunin skuad ke medan... <span></span></p>'; await new Promise((r) => setTimeout(r, 30)); await warm(S, (p) => { pop.querySelector('span').textContent = `${Math.round(p * 100)}%`; }); if (dead) return;

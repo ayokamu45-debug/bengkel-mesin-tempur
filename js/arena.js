@@ -349,21 +349,22 @@ const box = (pg, x, y, w, h, c) => { pg.fillStyle = c; pg.fillRect(Math.round(x)
 
 const puff = (pg, x, y, r, c) => { pg.fillStyle = c; for (let j = -r; j <= r; j += 2) { const w = Math.round(Math.sqrt(r * r - j * j)); pg.fillRect(x - w, y + j, w * 2, 2); } };
 
+// low = MODE HP KENTANG: only the layers that carry the picture
 // o: { biome, VW, VH, gTop, lip (field height), lane, camX, k (world -> pixel), W (field width in px), t }
 export function drawArena(pg, o) {
   const L = layers(o.biome, o.W, o.lane, o.lip), t = o.t, cam = o.camX * o.k, G = o.gTop, P = L.P;
   pg.drawImage(L.sky, Math.round((o.VW - SW) / 2), G - SH + 2);
   if (G > SH) box(pg, 0, 0, o.VW, G - SH + 2, P.sky[0]);
-  slide(pg, L.cl, cam * 0.05 + t * 2.2, G - 244, o.VW);
+  if (!o.low) slide(pg, L.cl, cam * 0.05 + t * 2.2, G - 244, o.VW);
   // the war beyond the horizon: flashes, tracers, a smoke column
-  for (let i = 0; i < 3; i++) {
+  if (!o.low) for (let i = 0; i < 3; i++) {
     const c = Math.floor(t / 2.3 + i * 0.37), f = (t / 2.3 + i * 0.37) % 1, hx = ((c * 197 + i * 331) % (o.VW + 80)) - 40, hy = G - 74 - ((c * 53) % 40);
     if (f < 0.09) { const q = f < 0.04 ? 5 : 3; box(pg, hx - q, hy - q, q * 2, q * 2, P.lit[1]); box(pg, hx - q - 3, hy - 1, q * 2 + 6, 2, '#fff3c0'); box(pg, hx - 1, hy - q - 3, 2, q * 2 + 6, '#fff3c0'); }
     if (f > 0.4 && f < 0.75) for (let k = 0; k < 4; k++) box(pg, hx + (f - 0.4) * 300 + k * 9, hy - 10 - (f - 0.4) * 90 - k * 3, 4, 1, i & 1 ? '#ff6a5a' : '#ffe07a');
   }
-  slide(pg, L.f1, cam * 0.07, G - L.f1.height + 2, o.VW);
+  if (!o.low) slide(pg, L.f1, cam * 0.07, G - L.f1.height + 2, o.VW);
   slide(pg, L.f2, cam * 0.14, G - L.f2.height + 2, o.VW);
-  for (let n = 0; n < 2; n++) { // burning wrecks far behind the line
+  if (!o.low) for (let n = 0; n < 2; n++) { // burning wrecks far behind the line
     const sx = Math.round(260 + n * 620 - cam * 0.2);
     if (sx > -60 && sx < o.VW + 60) for (let i = 0; i < 9; i++) { const q = (t * 0.16 + i / 9) % 1, R = Math.round(3 + q * 10); pg.globalAlpha = 0.5 * (1 - q); puff(pg, Math.round(sx + q * 34 + Math.sin(i * 3 + t) * 2), Math.round(G - 24 - q * 120), R, P.st[i & 1]); }
     pg.globalAlpha = 1;
@@ -374,7 +375,7 @@ export function drawArena(pg, o) {
   pg.drawImage(L.gr, cx, 0, w, GH, 0, G, w, GH);
   box(pg, 0, G + GH, o.VW, Math.max(0, o.VH - G - GH), '#07090d');
   pg.drawImage(L.pr.c, cx, 0, w, PH, 0, G - PH + 9, w, PH);
-  for (const [x, h, foe] of L.pr.lamps) {
+  if (!o.low) for (const [x, h, foe] of L.pr.lamps) {
     const sx = x - cx, y = G + 6 - h; if (sx < -90 || sx > o.VW + 90) continue;
     if (foe) { pg.globalAlpha = 0.16 + 0.1 * Math.sin(t * 4 + x); pg.fillStyle = '#ff3a4a'; for (const R of [18, 11]) puff(pg, sx, y, R, '#ff3a4a'); }
     else { pg.globalAlpha = 0.07; pg.fillStyle = '#fff3c0'; for (let k = 0; k < 2; k++) { pg.beginPath(); pg.moveTo(sx - 6, y); pg.lineTo(sx + 8, y); pg.lineTo(sx + 44 - k * 14, G + 52); pg.lineTo(sx - 36 + k * 14, G + 52); pg.fill(); } }

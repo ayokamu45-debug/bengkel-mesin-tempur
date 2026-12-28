@@ -458,7 +458,7 @@ function buildClassPool(slot, k, legacy) {
 }
 
 // The new MECHA / LANDSHIP / HOVERCRAFT / WARSHIP / AIRCRAFT / CARRIER parts of one slot, from a table of designs per tier. `art` names the drawing.
-function mechaItems(slot, focus, share, rowOf, table = MECHA_SERIES, cls = 'MECHA') {
+export function mechaItems(slot, focus, share, rowOf, table = MECHA_SERIES, cls = 'MECHA') {
   return Object.entries(table).flatMap(([tier, rows]) => rows.map((r) => {
     const [name, f, more] = rowOf(r, r[0].split('-').map((s) => s[0].toUpperCase() + s.slice(1)).join(' ')), id = `${slot}-${cls[0].toLowerCase()}-${r[0]}`;
     return { id, slot, short: r[1], name, tier, stats: makeStats(id, tier, f, focus, share), w: TIER[tier].pct / rows.length, cls, art: r[0], ...more, ...(share < 1 && { share }) };
@@ -608,7 +608,7 @@ export const wheelCount = (cls) => WHEELS.length - (cls === 'MECHA' ? 0 : 1);
 // Retired tiers never come up.
 const live = (items) => items.filter((it) => it.tier !== 'RONGSOK');
 const DRAW = new Map(WHEELS.map((w) => [w, w.pools ? Object.fromEntries(Object.entries(w.pools).map(([k, p]) => [k, live(p)])) : live(w.items)]));
-export const poolOf = (wheel, cls) => { const d = DRAW.get(wheel); return wheel.pools ? d[cls] || d.MECHA : d; };
+export const poolOf = (wheel, cls) => { const d = DRAW.get(wheel); return wheel.pools ? d[cls] || wheel.pools[cls] || d.MECHA : d; };
 
 export const ITEM = Object.fromEntries(WHEELS.flatMap((w) => w.items.map((it) => [it.id, it])));
 export const SLOT_TITLE = Object.fromEntries(WHEELS.map((w) => [w.key, w.title]));
@@ -740,6 +740,7 @@ const TRAIT = {
   HOVERCRAFT: { name: 'BANTALAN GRAVITASI', base: 8, step: 1.5, desc: (p) => `Menghindar +${p}%. Bisa melintas petak air.` },
   AIRCRAFT: { name: 'DOMINASI UDARA', base: 6, step: 2, desc: (p) => `Terbang: kebal serangan jarak dekat, hantaman dan artileri darat. Damage +${p}%, HP lebih tipis.` },
   WARSHIP: { name: 'MERIAM LAUT', base: 5, step: 2, desc: (p) => `Cuma di petak air. Jangkauan +1 petak, damage +${p}%.` },
+  SUBMARINE: { name: 'MODE SENYAP', base: 8, step: 2, desc: (p) => `Menghindar +${p}%, torpedonya menjangkau lebih jauh.` },
   CARRIER: { name: 'DEK PELUNCUR', base: 14, step: -0.7, desc: (p) => `Luncurkan drone tempur tiap ${p} dtk (maks 2 sekaligus).` },
 };
 export function passiveOf(by) {

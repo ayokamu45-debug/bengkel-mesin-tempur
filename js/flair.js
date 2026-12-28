@@ -1,6 +1,6 @@
 // What a player looks like next to their name: photo (or first letter) inside a border. p: { name, avatar, peak, border }
 import { borderOf } from './border-list.js?v=1';
-import { borderEl } from './border.js?v=1';
+import { borderEl } from './border.js?v=2';
 
 const PHOTO = /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/;
 const letter = (name) => ({ src: `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><text x="20" y="29" text-anchor="middle" font-family="monospace" font-weight="900" font-size="26" fill="#ffd36b">${(/[A-Za-z0-9]/.exec(name) || ['?'])[0].toUpperCase()}</text></svg>`)}`, bg: '#1b2c40' });

@@ -3,6 +3,8 @@
 // aim: the player picks a spot (true) or it works on the whole army (false). cd in battle seconds, r = half width.
 // damage = ATK of the squad (average of its machines, so tier, level and parts all count) x HIT x the spell's own level
 export const HIT = { bom: 4, lubang: 20, satelit: 14, meteor: 11, beku: 2 };
+// one cast takes at most this share of the enemy base's HP, however strong the squad is: the machines have to win the battle
+export const SIEGE = { bom: 0.06, satelit: 0.12, meteor: 0.16 };
 const pc = (x) => `${Math.round(x * 100)}% ATK`;
 const S = (key, name, tier, cd, aim, r, col, text, art) => ({ key, name, tier, cd, aim, r, col, text, art });
 export const SPELLS = Object.fromEntries([

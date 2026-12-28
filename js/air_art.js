@@ -1,8 +1,8 @@
 // AIRCRAFT class drawing: airframe, engine and belly gun are pre-cut pixel sprites joined at the engine plate and
 // the weapon ring (tools/build_aircraft.py). Same method as hover_art.js; the engine covers the plate, the gun hangs below.
 import { AIR } from './air_art_data.js';
-import { airArtOf } from './data.js?v=10';
-import { loadSheets, zoned, recolor, separate, sizeFor, shieldFx, blit, onShow, scan, driftX, PER_SCALE } from './mecha_art.js?v=14';
+import { airArtOf } from './data.js?v=11';
+import { loadSheets, zoned, recolor, separate, sizeFor, shieldFx, blit, onShow, scan, driftX, PER_SCALE } from './mecha_art.js?v=16';
 
 const [SHEETS, ZONES] = await loadSheets('aircraft', 'air', AIR.sizes, 1);
 const ZONED = zoned(SHEETS, ZONES);
@@ -33,6 +33,7 @@ function pulse(g, w, h) {
 
 // One finished pose: { cv, x, y } with x, y = its corner measured from the ground point under the plane.
 const poses = new Map();
+export const airFresh = () => poses.clear();      // new drawings arrived (kelas_pix.js)
 function compose(look, s, { push = 0, kick = 0, glow = 0, show } = {}) {      // show = the slots to draw (RAKIT), all when left out
   const id = `${look.key}/${s}/${push},${kick},${glow}/${show ? [...show] : ''}`;
   let p = poses.get(id);
@@ -49,12 +50,12 @@ function compose(look, s, { push = 0, kick = 0, glow = 0, show } = {}) {      //
     return cv;
   };
   const cv = sheet(), g = cv.getContext('2d', { willReadFrequently: true });
-  for (const [q, cx, cy] of cells) g.drawImage(SHEETS[s], q[0], q[1], q[2], q[3], cx - x, cy - y, q[2], q[3]);
+  for (const [q, cx, cy] of cells) g.drawImage(q.sheet || SHEETS[s], q[0], q[1], q[2], q[3], cx - x, cy - y, q[2], q[3]);
   if (look.main) {
     let zg = null;
     if (ZONED[s]) {
       zg = sheet().getContext('2d', { willReadFrequently: true });
-      for (const [q, cx, cy] of cells) zg.drawImage(ZONED[s], q[0], q[1], q[2], q[3], cx - x, cy - y, q[2], q[3]);
+      for (const [q, cx, cy] of cells) zg.drawImage(q.zone || ZONED[s], q[0], q[1], q[2], q[3], cx - x, cy - y, q[2], q[3]);
     }
     recolor(g, cv.width, cv.height, look, zg);
   }

@@ -88,6 +88,7 @@ const ICON = {
   'ult-HOVERCRAFT': ['ice', () => { for (const [r, w] of [[21, 3], [15, 4], [8, 4]]) hoop(24, 24, r, w, '#b0f4ff'); disc(24, 24, 5, '#ffffff'); }],
   'ult-AIRCRAFT': ['fire', () => { poly('#05070c', [24, 2], [44, 18], [30, 16], [24, 24], [18, 16], [4, 18]); poly('#e4ebf2', [24, 5], [38, 15], [28, 13], [24, 19], [20, 13], [10, 15]); for (const x of [10, 24, 38]) boom(x, 38, 8); }],
   'ult-WARSHIP': ['blue', () => { ray(2, 46, 46, 2, 14, '#3fb0ff'); star(9, 39, 12, '#ffffff', 8, 0.5); }],
+  'ult-SUBMARINE': ['blue', () => { for (const [x, y] of [[8, 12], [14, 25], [8, 38]]) { ray(0, y, x, y, 5, '#3fb0ff'); poly('#05070c', [x - 2, y - 6], [x + 20, y - 6], [x + 30, y], [x + 20, y + 6], [x - 2, y + 6]); poly('#e4ebf2', [x, y - 4], [x + 19, y - 4], [x + 26, y], [x + 19, y + 4], [x, y + 4]); poly('#ff5a3a', [x + 18, y - 4], [x + 27, y], [x + 18, y + 4]); } }],
   'ult-CARRIER': ['blue', () => { for (const [x, y, z] of [[24, 10, 0.55], [10, 21, 0.5], [38, 21, 0.5], [15, 37, 0.62], [34, 37, 0.62]]) drone(x, y, z, '#ff8a2a'); }],
   'chip-atk': ['fire', () => { tracer(18, 34, -0.8, 1.3, '#ffb03a'); tracer(30, 24, -0.8, 1.7, '#ffd34a'); star(39, 11, 8, '#ffffff'); }],
   'chip-cd': ['ice', () => { for (let i = 0; i < 6; i++) { const a = i * PI / 3 + PI / 6, p = (r, o = 0) => [24 + cos(a + o) * r, 24 + sin(a + o) * r]; line('#05070c', 7, [24, 24], p(19)); line('#eafcff', 3.4, [24, 24], p(19)); line('#eafcff', 2.4, p(16, 0.4), p(10), p(16, -0.4)); } disc(24, 24, 4, '#ffffff'); }],

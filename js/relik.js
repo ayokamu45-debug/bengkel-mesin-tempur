@@ -1,7 +1,7 @@
 // CELESTIAL: five accessories that only EXPEDITION gives. They live outside data.js on purpose: the tournament server has its own copy of
 // data.js and would refuse a machine that wears something it does not know, so arenaTeam() in app.js leaves them out.
-import { ACC, ACC_FX, ITEM, TIER } from './data.js?v=10';
-import { SCRAP } from './rules.js?v=94';
+import { ACC, ACC_FX, ITEM, TIER } from './data.js?v=11';
+import { SCRAP } from './rules.js?v=95';
 
 const KEY = 'CELESTIAL';
 TIER[KEY] = { ...TIER.UNBOUND, key: KEY, label: KEY, pct: 0, count: 0, weight: 0, fill: '#3a2606', ink: '#fff3c4', color: '#ffd977' };

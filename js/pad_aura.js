@@ -20,6 +20,8 @@ const T = {
   'EX+': { p: ['#4a1c9a', '#9a5cff', '#8afff0', '#ffffff', '#ff7ae0', '#e8d0ff', '#05040e', '#1c1040', '#5cc8ff'], glow: 0.62 },
   GOD: { p: ['#a86c14', '#ffc83a', '#fff0b0', '#ffffff', '#5a6cf0', '#c4d0ff', '#0a0c28', '#1c2470', '#8a5ce8'], glow: 0.72, ring: 3 },
   EVENT: { p: ['#6a1290', '#ff5cf0', '#ffd8ff', '#ffffff', '#5cf7ff', '#d0fdff', '#12041e', '#38105c', '#28a8c0'], glow: 0.6, ring: 2 },
+  SOVEREIGN: { p: ['#8a4a12', '#e8a02c', '#ffe08c', '#ffffff', '#ff2444', '#dfe8ff', '#0c0a20', '#34437e', '#8ea4de'], glow: 0.85 },
+  'SOVEREIGN-R': { p: ['#4a061c', '#a00f2c', '#f23a48', '#ffffff', '#ff2444', '#dfe8ff', '#0c0a20', '#34437e', '#8ea4de'], glow: 0.85 }, // the same for a golden machine: crimson wheels
 };
 const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const rnd = (i, j = 0) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -35,7 +37,7 @@ const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => 
 
 // One picture: `ink` holds solid pixels (palette above), `mist` see-through light. Lengths are parts of the machine's height H.
 function paint(tier, H, wide, tilt, f, front) {
-  const K = T[tier], ph = f / N, X = Math.ceil(H * 1.3), up = Math.ceil(H * 1.55), dn = Math.ceil(H * (0.12 + tilt * 0.55)), w = X * 2 + 1, h = up + dn + 1;
+  const K = T[tier]; tier = tier.replace('-R', ''); const ph = f / N, X = Math.ceil(H * 1.3), up = Math.ceil(H * 1.55), dn = Math.ceil(H * (0.12 + tilt * 0.55)), w = X * 2 + 1, h = up + dn + 1;
   const ink = new Uint8Array(w * h), mist = new Float32Array(w * h), tint = new Uint8Array(w * h);
   const R = H * (wide ? 0.6 : 0.46), S = Math.max(1, H / 75), sin = (v) => Math.sin(v * TAU), cos = (v) => Math.cos(v * TAU);
   const set = (x, y, c) => { x = Math.round(x) + X; y = up - Math.round(y); if (x >= 0 && y >= 0 && x < w && y < h) ink[y * w + x] = c; };
@@ -170,6 +172,38 @@ function paint(tier, H, wide, tilt, f, front) {
     for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + 0.1; if (!mine(a)) continue; const [x, y] = spot(a, R * 1.5), l = H * (0.16 + 0.2 * (0.5 + 0.5 * sin(ph + i * 0.37))); for (let q = 0; q < l; q++) { const k = 1 - q / l; for (let e = -Math.round(2 * S * k); e <= 2 * S * k; e++) fog(x + e, y + q, 0.95 * k, 3); } line(x, y, x, y + l * 0.5, 4); }
     floor(R * 1.5, 4, Math.ceil(S)); embers(30, 1.4, 4, 2, 1.4);
   }
+  if (tier === 'SOVEREIGN') { // SERAFIM BAJA: six wings of steel blades open behind it, and great wheels full of eyes turn around it, behind and in front
+    // behind the machine's body everything lies in shadow, so the machine stands free of it whatever its colour
+    const shade = (x, y) => { const d = Math.hypot(x / (wide ? 0.58 : 0.36), (y - 0.42) / 0.5); return d > 1 ? 1 : 0.3 + 0.7 * d * d; };
+    const STEEL = [7, 8, 9, 6, 4], GOLD = [7, 1, 2, 3, 4], ink2 = (x, y, v, ramp) => { x = Math.round(x); y = Math.round(y); if (!front) v *= shade(x / H, y / H); const k = Math.max(0, Math.min(0.999, v)) * (ramp.length - 1), i = Math.floor(k); set(x, y, ramp[i + (k - i > BAYER[(y & 3) * 4 + (x & 3)] ? 1 : 0)]); };
+    // one blade: bent, pointed, with a bright spine, fine cuts and a dark lower edge
+    const blade = (x0, y0, a, l, w, bend, lit, hot) => { const n = Math.ceil(l * H * 1.15), m = Math.ceil(w * H * 1.3), c = Math.cos(a), s = Math.sin(a);
+      for (let i = 0; i <= n; i++) { const u = i / n, hw = w * Math.min(1, 0.4 + u * 1.7) * Math.pow(1 - u, 0.7) * 1.22 + 0.002, bx = x0 + c * l * u - s * bend * u * u, by = y0 + s * l * u + c * bend * u * u;
+        for (let j = -m; j <= m; j++) { const v = j / m, x = (bx - s * v * hw) * H, y = (by + c * v * hw) * H; if (y < 0) continue; const cut = ((u * 13 - Math.abs(v) * 1.6) % 1 + 1) % 1 < 0.14 && Math.abs(v) > 0.3;
+          ink2(x, y, Math.abs(v) > 0.86 ? (v * c > 0 ? 0.95 : 0.04) : Math.abs(v) < 0.1 ? 1 : lit * (0.42 + 0.5 * u) + (v * c > 0 ? 0.24 : -0.1) - (cut ? 0.22 : 0) + hot * (0.3 + 0.5 * u), STEEL); } } };
+    // a wing: blades along an arm, long ones first, two rows of short ones over them, then the golden arm itself
+    const wing = (s, A, a0, a1, l0, l1, n, w, lit, ofs) => { const beat = sin(ph + ofs) * 0.045, arm = (k) => { const [x, y] = curve(A, Math.min(0.999, k)); return [x * s, y + beat * k * 0.7]; }, ang = (k) => { const a = a0 + (a1 - a0) * Math.pow(k, 0.85) + beat * (1 + k); return s > 0 ? a : Math.PI - a; };
+      for (const [row, L, W] of [[0, 1, 1], [1, 0.56, 0.95], [2, 0.3, 0.85]]) for (let i = 0; i < n; i++) { const k = (i + row * 0.33) / (n - 0.2); if (k > 1) continue; const [x, y] = arm(0.12 + k * 0.88), g = (((k * 0.8 + row * 0.12 - ph + ofs) % 1) + 1) % 1; blade(x, y, ang(k), (l0 + (l1 - l0) * Math.sin(k * 1.9) / 0.95) * L, w * W, s * -0.07 * L, lit + row * 0.07, g < 0.16 ? 1 - g / 0.16 : 0); }
+      const q = Math.ceil(H * 0.8); for (const rim of [1, 0]) for (let i = 0; i <= q; i++) { const k = i / q, [x, y] = arm(k), r = H * 0.028 * (1.15 - k * 0.6); for (let b = -r - 1; b <= r + 1; b++) for (let a = -r - 1; a <= r + 1; a++) { const d = Math.hypot(a, b); if (d <= r + rim) ink2(x * H + a, y * H + b, rim ? 0 : 0.55 + (b / r) * 0.4 - (((k * 9) % 1) < 0.12 ? 0.4 : 0), GOLD); } } };
+    // an eye that looks out of the wheel
+    const eye = (x, y, r, sq, rot) => { const c = Math.cos(rot), s = Math.sin(rot), q = Math.ceil(r * 1.9); glow(x, y, r * 2.4, 0.3, 5); for (let b = -q; b <= q; b++) for (let a = -q; a <= q; a++) { const u = (a * c + b * s) / (r * 1.6 * Math.max(0.25, sq)), v = (b * c - a * s) / r, d = Math.abs(v) + u * u * 0.95; if (d > 1.12) continue; const p = Math.hypot(u * 1.6 * Math.max(0.25, sq), v); set(x + a, y + b, d > 0.86 ? 7 : p < 0.2 ? 7 : p < 0.5 ? 5 : p < 0.6 ? 1 : 4); } if (r > 3) set(x - r * 0.2, y + r * 0.3, 4); };
+    // a wheel in real space: `inc` how far it lies down, `roll` how it leans; the near half belongs to the front picture
+    const wheel = (cy, r, inc, roll, bw, eyes, turn) => { const n = Math.ceil(r * H * 7.4), m = Math.ceil(bw * H * 1.3), ci = Math.cos(inc), si = Math.sin(inc), c = Math.cos(roll), s = Math.sin(roll), pt = (a, q) => { const X0 = Math.cos(a) * r, Y0 = Math.sin(a) * r * ci + q * si, z = -Math.sin(a) * r * si; return [(X0 * c - Y0 * s) * H, (cy + X0 * s + Y0 * c) * H, z]; };
+      for (let i = 0; i < n; i++) { const a = (i / n) * TAU; if (front !== Math.sin(a) < 0) continue; const e = (((i / n - turn / eyes) * eyes * 3) % 1 + 1) % 1; for (let j = -m; j <= m; j++) { const v = j / m, [x, y] = pt(a, v * bw), out = Math.abs(v) > 0.72; ink2(x, y, Math.abs(v) > 0.93 ? 0 : (front ? 0.5 : 0.24) + 0.32 * Math.cos(a - 2.1) * (front ? -1 : 1) + v * 0.2 + (out ? 0.22 : e < 0.08 ? -0.4 : 0), GOLD); } }
+      for (let i = 0; i < eyes; i++) { const a = ((i + turn) / eyes) * TAU; if (front !== Math.sin(a) < 0) continue; const [x, y] = pt(a, 0); eye(x, y, bw * H * 0.98, Math.abs(Math.sin(a)), roll); } };
+    const sw = 0.05 * sin(ph);
+    if (!front) { const cy = 0.8;
+      each(-1.3, 1.3, 0, 1.55, (x, y, a, b) => { const d = Math.hypot(x / 1.26, (y - cy) / (y > cy ? 0.74 : 0.95)); if (d >= 1) return; const an = Math.atan2(y - cy, x) / TAU + 1, ray = noise(an * 40 % 40, 3 + ph * 4, 4); fog(a, b, (1 - d) * (0.6 + ray * 1.1) * shade(x, y), 2); });
+      for (const s of [-1, 1]) wing(s, [[0.06, 0.62], [0.2, 0.56], [0.36, 0.5], [0.46, 0.4]], -1.45, -0.28, 0.34, 0.62, 8, 0.045, 0.46, 0.3); // low pair
+      for (const s of [-1, 1]) wing(s, [[0.04, 0.9], [0.1, 1.02], [0.17, 1.1], [0.2, 1.16]], 0.35, 1.36, 0.28, 0.36, 6, 0.036, 0.56, 0.6); // the pair over its head
+      // the sun wheel behind the head
+      const R0 = 0.47; for (let i = 0; i < 24; i++) { const a = ((i + ph * 2) / 24) * TAU, l = i % 2 ? 0.1 : 0.17, c = Math.cos(a), s = Math.sin(a), P = (r, e) => [(c * r - s * e) * H, (cy + s * r + c * e) * H]; fill([P(R0, 0.026), P(R0 + l, 0), P(R0, -0.026)], 2); fill([P(R0, 0.026), P(R0 + l, 0), P(R0, 0)], 3); line(...P(R0, -0.026), ...P(R0 + l, 0), 1); }
+      each(-0.6, 0.6, cy - 0.6, cy + 0.6, (x, y, a, b) => { const r = Math.hypot(x, y - cy); if (r > R0 + 0.012 || r < R0 - 0.085) return; const an = Math.atan2(y - cy, x), v = (r - R0 + 0.036) / 0.048, k = ((an / TAU + 1 - ph / 36) * 36) % 1; ink2(a, b, Math.abs(v) > 0.86 ? 0 : 0.5 + 0.34 * Math.cos(an - 2.1) + (Math.abs(v) > 0.6 ? 0.2 : k < 0.3 ? -0.34 : 0), GOLD); });
+      for (const s of [-1, 1]) wing(s, [[0.08, 0.72], [0.26, 0.9], [0.46, 1], [0.6, 0.98]], -1.05, 1.0, 0.46, 0.66, 12, 0.052, 0.6, 0); } // the great pair
+    wheel(0.42, 0.86, 1.3 + sw, 0.2, 0.04, 10, ph); wheel(0.4, 0.7, 1.3 - sw, -0.24, 0.034, 8, -ph);
+    for (let i = 0; i < 9; i++) { const g = (ph + rnd(i, 4)) % 1; if (front !== i % 3 < 1) continue; const s = i % 2 ? 1 : -1, x = s * (0.35 + rnd(i, 1) * 0.75) + 0.05 * sin(g * 1.5 + rnd(i)), y = (1 - g) * (0.5 + rnd(i, 2) * 0.6); blade(x, y + 0.02, 0.5 * sin(g * 2 + rnd(i)) + (s > 0 ? 0.4 : 2.7), 0.085, 0.014, 0.02, 0.6, 0.3); } // blades that came loose
+    floor(R * 1.5, 3, Math.ceil(S * 1.3)); floor(R * 1.68, 2, Math.ceil(S * 0.8), 24, ph / 12); embers(34, 1.45, 4, 3, 1.4);
+  }
   if (tier === 'EVENT') { // GLITCH: something that should not be in this game
     if (!front) { each(-1.15, 1.15, 0, 1.45, (x, y, a, b) => { const row = Math.floor(y * 22), k = rnd(row, f >> 1), sh = k > 0.72 ? (rnd(row, f) - 0.5) * 0.5 : 0, d = Math.hypot((x - sh) / 0.95, (y - 0.7) / 0.75); if (d > 1) return; const c = rnd(Math.floor((x - sh) * 9), row); if (d > 0.955) set(a, b, k > 0.5 ? 5 : 2); else if (c > 0.93) set(a, b, k > 0.6 ? 5 : 2); else if (c > 0.86) fog(a, b, 0.7, 5); else fog(a, b, b % 3 ? 0.4 : 0.8, c > 0.4 ? 2 : 8); });
       for (let i = 0; i < 14; i++) { const s = rnd(i, f >> 1), x = (rnd(i, 3) - 0.5) * 2.3 * H, y = (0.1 + rnd(i, 4) * 1.2) * H, l = H * 0.24 * s; for (let q = 0; q < Math.ceil(2 * S); q++) { line(x, y + q, x + l, y + q, 2); line(x + 3 * S, y + q - 2 * S, x + 3 * S + l, y + q - 2 * S, 5); } } }
@@ -203,8 +237,15 @@ function hire() {
 const sets = new Map();
 const shelf = ({ d, w, h, x, y }) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').putImageData(new ImageData(d, w, h), 0, 0); return { cv, x, y }; };
 const keep = (s, f, b, c) => { s.back[f] = shelf(b); s.front[f] = shelf(c); };
+// the player's own choice in MENU, kept on this device
+const KEY = 'bmt-aura';
+let shown = true;
+try { shown = localStorage.getItem(KEY) !== 'off'; } catch { /* private mode, or the helper thread */ }
+export const auraOn = () => shown;
+export function setAura(on) { shown = on; try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* private mode */ } }
 export function drawAura(g, tier, x, y, { H, wide = false, tilt = 0.26, t = 0, front = false, still = false }) {
-  if (!T[tier]) return;
+  if (!shown || !T[tier]) return;
+  if (tier.startsWith('SOV')) H *= 1.24; // the top tier stands well clear of the machine, a broad MECHA too
   H = Math.max(40, Math.round(H / 6) * 6);
   const id = `${tier}|${H}|${wide ? 1 : 0}|${tilt}`; let s = sets.get(id);
   if (s) sets.delete(id); else s = { back: [], front: [], sent: [], at: -1 };
@@ -225,6 +266,7 @@ export function drawAura(g, tier, x, y, { H, wide = false, tilt = 0.26, t = 0, f
 // GOD: the machine's own spirit, half again as tall, standing behind it. Made once from the machine's picture.
 const ghosts = new WeakMap();
 export function drawSpirit(g, by, x, y, { scale, t = 0, draw }) {
+  if (!shown) return;
   let p = ghosts.get(by);
   if (!p || p.scale !== scale) {
     const k = scale * 1.5, W = Math.ceil(k * 130), H = Math.ceil(k * 110), cv = document.createElement('canvas'); cv.width = W; cv.height = H;

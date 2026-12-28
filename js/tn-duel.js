@@ -1,7 +1,7 @@
 // TURNAMEN: turn-based 3 vs 3 rules. No drawing and no Math.random here: the same teams, seed and
 // player choices always give the same fight, so the server (supabase/functions/turnamen) plays every match again.
-import { combatStats } from './combat.js?v=94';
-import { typeMult, SYNERGY, synergyOf } from './rules.js?v=94';
+import { combatStats } from './combat.js?v=95';
+import { typeMult, SYNERGY, synergyOf } from './rules.js?v=95';
 
 export const HEAT_FROM = 7;      // from this round on, all damage grows (no endless fights)
 export const ROUND_MAX = 15;     // then the side with more HP left wins

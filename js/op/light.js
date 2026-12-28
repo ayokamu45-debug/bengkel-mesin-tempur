@@ -1,5 +1,6 @@
 // CONTOH TURNAMEN: battle effects. Light is added on top of the picture ('lighter'), smoke is painted normally.
 // Every effect is { t: start, d: length, draw(progress 0..1) }; the caller owns the clock.
+import { hemat } from '../perf.js?v=2';
 const TAU = Math.PI * 2;
 const ease = (p) => 1 - (1 - p) ** 3;
 export const TONE = {
@@ -8,11 +9,12 @@ export const TONE = {
 };
 
 export function createFx(pg) {
-  const L = [], P = [], glows = new Map();
+  const L = [], P = [], glows = new Map(), few = (n) => (hemat() ? Math.ceil(n / 3) : n);
   let T = 0;
   const R = (x, y, w, h, c) => { pg.fillStyle = c; pg.fillRect(Math.round(x), Math.round(y), Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); };
   const lit = (fn) => { pg.globalCompositeOperation = 'lighter'; fn(); pg.globalCompositeOperation = 'source-over'; pg.globalAlpha = 1; };
   function glow(x, y, r, c, a = 1, squash = 1) {
+    if (hemat()) { if (a < 0.2) return; r *= 0.75; }
     let s = glows.get(c);
     if (!s) { s = document.createElement('canvas'); s.width = s.height = 64; const g = s.getContext('2d'), q = g.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, c); q.addColorStop(0.35, `${c}88`); q.addColorStop(1, `${c}00`); g.fillStyle = q; g.fillRect(0, 0, 64, 64); glows.set(c, s); }
     pg.globalAlpha = Math.max(0, Math.min(1, a)); pg.imageSmoothingEnabled = true; pg.drawImage(s, x - r, y - r * squash, r * 2, r * 2 * squash); pg.imageSmoothingEnabled = false; pg.globalAlpha = 1;
@@ -21,8 +23,8 @@ export function createFx(pg) {
   const lights = (d, draw, delay = 0) => add(d, (p) => lit(() => draw(p)), delay);
   const ring = (x, y, r, c, { d = 0.45, w = 5, squash = 1, delay = 0, from = 0 } = {}) => lights(d, (p) => { pg.globalAlpha = 1 - p; pg.strokeStyle = c; pg.lineWidth = Math.max(1, w * (1 - p)); pg.beginPath(); pg.ellipse(x, y, from + (r - from) * ease(p), (from + (r - from) * ease(p)) * squash, 0, 0, TAU); pg.stroke(); }, delay);
   // streaks that fly out and shorten
-  const sparks = (x, y, n, tone, v = 150, { dir = null, spread = 1, g = 260, life = 0.45 } = {}) => { for (let i = 0; i < n; i++) { const a = dir == null ? Math.random() * TAU : dir + (Math.random() - 0.5) * spread, s = v * (0.35 + Math.random() * 0.9); P.push({ k: 's', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, g, life, max: life * (0.6 + Math.random() * 0.6), c: tone[i % 3] }); } };
-  const smoke = (x, y, n, { v = 22, r = 6, up = 26, c = '#3a3d48', life = 0.9 } = {}) => { for (let i = 0; i < n; i++) P.push({ k: 'm', x: x + (Math.random() - 0.5) * r * 2, y: y + (Math.random() - 0.5) * r, vx: (Math.random() - 0.5) * v * 2, vy: -Math.random() * up, g: 0, life, max: life * (0.6 + Math.random() * 0.6), r: r * (0.6 + Math.random() * 0.7), c }); };
+  const sparks = (x, y, n, tone, v = 150, { dir = null, spread = 1, g = 260, life = 0.45 } = {}) => { n = few(n); for (let i = 0; i < n; i++) { const a = dir == null ? Math.random() * TAU : dir + (Math.random() - 0.5) * spread, s = v * (0.35 + Math.random() * 0.9); P.push({ k: 's', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, g, life, max: life * (0.6 + Math.random() * 0.6), c: tone[i % 3] }); } };
+  const smoke = (x, y, n, { v = 22, r = 6, up = 26, c = '#3a3d48', life = 0.9 } = {}) => { n = few(n); for (let i = 0; i < n; i++) P.push({ k: 'm', x: x + (Math.random() - 0.5) * r * 2, y: y + (Math.random() - 0.5) * r, vx: (Math.random() - 0.5) * v * 2, vy: -Math.random() * up, g: 0, life, max: life * (0.6 + Math.random() * 0.6), r: r * (0.6 + Math.random() * 0.7), c }); };
   const motes = (x, y, n, tone, w = 26, h = 50) => { for (let i = 0; i < n; i++) P.push({ k: 'd', x: x + (Math.random() - 0.5) * w * 2, y: y - Math.random() * h * 0.5, vx: 0, vy: -h * (0.5 + Math.random()), g: 0, life: 0.9, max: 0.5 + Math.random() * 0.5, c: tone[i % 3] }); };
 
   function boom(x, y, r = 22, tone = TONE.ldk) {
@@ -109,8 +111,9 @@ export function createFx(pg) {
       T = t;
       for (let i = P.length - 1; i >= 0; i--) {
         const p = P[i]; if ((p.max -= dt) <= 0) { P.splice(i, 1); continue; } p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; const f = Math.min(1, p.max / (p.life * 0.6));
-        if (p.k === 'm') { pg.globalAlpha = f * 0.55; pg.fillStyle = p.c; pg.beginPath(); pg.arc(Math.round(p.x), Math.round(p.y), p.r * (1.7 - f * 0.7), 0, TAU); pg.fill(); pg.globalAlpha = 1; } else if (p.k === 's') lit(() => { pg.strokeStyle = p.c; pg.globalAlpha = f; pg.lineWidth = 1.6; pg.beginPath(); pg.moveTo(p.x, p.y); pg.lineTo(p.x - p.vx * 0.05, p.y - p.vy * 0.05); pg.stroke(); }); else lit(() => { pg.globalAlpha = f; R(p.x, p.y, 2, 3, p.c); });
+        p.f = f; if (p.k === 'm') { pg.globalAlpha = f * 0.55; pg.fillStyle = p.c; pg.beginPath(); pg.arc(Math.round(p.x), Math.round(p.y), p.r * (1.7 - f * 0.7), 0, TAU); pg.fill(); pg.globalAlpha = 1; }
       }
+      lit(() => { for (const p of P) if (p.k === 's') { pg.strokeStyle = p.c; pg.globalAlpha = p.f; pg.lineWidth = 1.6; pg.beginPath(); pg.moveTo(p.x, p.y); pg.lineTo(p.x - p.vx * 0.05, p.y - p.vy * 0.05); pg.stroke(); } else if (p.k === 'd') { pg.globalAlpha = p.f; R(p.x, p.y, 2, 3, p.c); } });
       for (let i = L.length - 1; i >= 0; i--) if ((T - L[i].t) / L[i].d >= 1) L.splice(i, 1);
       for (const f of [...L]) { const p = (T - f.t) / f.d; if (p >= 0) f.draw(p); }
     },

@@ -1,6 +1,6 @@
 // Pixel art for briefings and chapter headers: environment per biome/mission type, mecha + enemy
 // sprites. BIOME palettes are shared with the 3D board (battle3d.js).
-import { hash } from './data.js?v=10';
+import { hash } from './data.js?v=11';
 
 export const W = 180, H = 240;
 const rnd = (seed) => { let s = seed >>> 0 || 1; return () => ((s = Math.imul(s ^ (s >>> 15), 2246822507) ^ Math.imul(s ^ (s >>> 13), 3266489909)) >>> 0) / 2 ** 32; };

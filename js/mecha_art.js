@@ -2,25 +2,27 @@
 // each body's own joints (tools/build_mecha_game.py). A whole pose is composed and painted once,
 // then reused, so a unit costs one drawImage per frame.
 import { ART } from './mecha_art_data.js';
-import { artOf } from './data.js?v=10';
+import { artOf } from './data.js?v=11';
 
 // Wait for the sheets: portraits are cached as images, so they must never be made without them.
 const load = (dir, name, sizes, v) => Promise.all(sizes.map((k) => new Promise((ok) => {
   const im = new Image();
   im.onload = () => ok(im);
   im.onerror = () => ok(null);
-  im.src = new URL(`../assets/${dir}/${name}-${Math.round(k * 100)}.png?v=${v}`, import.meta.url).href;
+  im.src = new URL(`../assets/${dir}/${name}-${Math.round(k * 100)}.webp?v=${v}`, import.meta.url).href;
 })));
 export const loadSheets = async (dir, name, sizes, v) => (typeof Image === 'undefined' ? [[], []] : Promise.all([load(dir, name, sizes, v), load(dir, 'zone', sizes, v)]));
 const [SHEETS, ZONES] = await loadSheets('mecha/game', 'mecha', ART.sizes, 1);
 // Paint zones (0 main, 100 second, 200 trim), cut to the outline of the sprites they belong to.
-export const zoned = (sheets, zones) => sheets.map((sh, i) => {
-  if (!sh || !zones[i]) return null;
+const zoneOf = (sh, zone) => {
+  if (!sh || !zone) return null;
   const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }); // kept in plain memory: every pose reads it back, from the graphics card that froze a battle for up to a second
   cv.width = sh.naturalWidth; cv.height = sh.naturalHeight;
-  g.drawImage(sh, 0, 0); g.globalCompositeOperation = 'source-atop'; g.drawImage(zones[i], 0, 0);
+  g.drawImage(sh, 0, 0); g.globalCompositeOperation = 'source-atop'; g.drawImage(zone, 0, 0);
   return cv;
-});
+};
+// made the first time a machine of that class and size is drawn: all of them at once took some 50 MB
+export const zoned = (sheets, zones) => { const out = []; sheets.forEach((sh, i) => { let cv; Object.defineProperty(out, i, { get: () => (cv === undefined ? (cv = zoneOf(sh, zones[i])) : cv) }); }); return out; };
 const ZONED = zoned(SHEETS, ZONES);
 export const artReady = SHEETS.length > 0 && SHEETS.every(Boolean);
 
@@ -48,7 +50,7 @@ function lookOf(by) {
   const body = by.lambung ? artOf(by.lambung, seed) : 'salvage', legs = by.rangka ? artOf(by.rangka, seed) : 'salvage';
   l = {
     body, legL: legs, legR: legs,
-    head: by.kepala ? artOf(by.kepala) : seed && by.lambung ? artOf(by.lambung, `${seed}h`) : body,
+    head: by.kepala ? artOf(by.kepala) : seed && by.lambung ? artOf(by.lambung, `${seed}h`) : ART.parts[0].head[body] ? body : 'salvage', // a pixel body has no head of its own name
     weapon: by.kanan ? by.kanan.art || GUNS[num(by.kanan)] : 'scrap-autocannon',
     side: by.kiri ? by.kiri.art || SHIELDS[num(by.kiri)] : 'iron-patch',
     main: by.cat?.color, dark: by.cat?.color2 || '#1d242e', trim: by.cat?.trim || (seed ? '#c8323e' : '#d9a438'),
@@ -89,13 +91,26 @@ function maskOf(sheet, q) {
   if (!m) {
     const cv = document.createElement('canvas'); cv.width = q[2]; cv.height = q[3];
     const c = cv.getContext('2d', { willReadFrequently: true });
-    c.drawImage(sheet, q[0], q[1], q[2], q[3], 0, 0, q[2], q[3]);
+    c.drawImage(q.sheet || sheet, q[0], q[1], q[2], q[3], 0, 0, q[2], q[3]);
     const d = c.getImageData(0, 0, q[2], q[3]).data;
     m = new Uint8Array(q[2] * q[3]);
     for (let i = 0; i < m.length; i++) m[i] = d[i * 4 + 3] > 127 ? 1 : 0;
     masks.set(q, m);
   }
   return m;
+}
+// a cell can come from a sheet of its own (mecha_pix.js): then its paint zones are cut one by one, when first needed
+const cuts = new WeakMap();
+function zoneCut(q) {
+  let cv = cuts.get(q);
+  if (!cv) {
+    cv = document.createElement('canvas'); cv.width = q[2]; cv.height = q[3];
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    g.drawImage(q.sheet, q[0], q[1], q[2], q[3], 0, 0, q[2], q[3]);
+    if (q.zone) { g.globalCompositeOperation = 'source-atop'; g.drawImage(q.zone, q[0], q[1], q[2], q[3], 0, 0, q[2], q[3]); }
+    cuts.set(q, cv);
+  }
+  return cv;
 }
 export function separate(g, w, h, sheet, cells, tone, k) {
   const own = new Int8Array(w * h).fill(-1), img = g.getImageData(0, 0, w, h), d = img.data, reach = Math.max(2, Math.round(k * 11)), rim = k > 0.3 ? 3 : 2;
@@ -137,13 +152,13 @@ function compose(look, s, pose, key, show) {      // show = the slots to draw (R
   cv.width = Math.max(...cells.map(([q, cx]) => cx + q[2])) - x;
   cv.height = Math.max(...cells.map(([q, , cy]) => cy + q[3])) - y;
   const g = cv.getContext('2d', { willReadFrequently: true });
-  for (const [q, cx, cy] of cells) g.drawImage(SHEETS[s], q[0], q[1], q[2], q[3], cx - x, cy - y, q[2], q[3]);
+  for (const [q, cx, cy] of cells) g.drawImage(q.sheet || SHEETS[s], q[0], q[1], q[2], q[3], cx - x, cy - y, q[2], q[3]);
   if (look.main) {
     let zg = null;
     if (ZONED[s]) {
       const zc = document.createElement('canvas');
       zc.width = cv.width; zc.height = cv.height; zg = zc.getContext('2d', { willReadFrequently: true });
-      for (const [q, cx, cy] of cells) zg.drawImage(ZONED[s], q[0], q[1], q[2], q[3], cx - x, cy - y, q[2], q[3]);
+      for (const [q, cx, cy] of cells) { if (q.sheet) zg.drawImage(zoneCut(q), cx - x, cy - y); else zg.drawImage(ZONED[s], q[0], q[1], q[2], q[3], cx - x, cy - y, q[2], q[3]); }
     }
     recolor(g, cv.width, cv.height, look, zg);
   }
@@ -197,7 +212,7 @@ export function restShift(cls, t, want, full) {
   const [s, f] = sizeFor(want), k = ART.sizes[s];
   if (cls === 'MECHA') { const [x, y] = restPose(t, k, full).body; return [x * f, y * f]; }
   if (cls === 'HOVERCRAFT' || cls === 'AIRCRAFT') return [driftX(t, k) * f, -Math.round((0.5 + 0.5 * Math.sin(t * 2.4)) * 10 * k) * f];
-  return cls === 'WARSHIP' || cls === 'CARRIER' ? [0, Math.round(Math.sin(t * 2) * 3 * k) * f] : [0, 0];
+  return cls === 'WARSHIP' || cls === 'SUBMARINE' || cls === 'CARRIER' ? [0, Math.round(Math.sin(t * 2) * 3 * k) * f] : [0, 0];
 }
 export const driftX = (t, k) => Math.round(Math.sin(t * 0.8) * 7 * k);       // flyers never hang quite still
 export const scan = (t, k) => Math.round(Math.sin(t * 0.9) * Math.sin(t * 0.37) * 9 * k); // a turret searching left and right

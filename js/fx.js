@@ -1,6 +1,7 @@
 // Screen-space rarity effects: pixel confetti burst, light rays, white flash, banner, shake.
 // Strength scales with tier rank (0 = RONGSOK … 5 = MITOS, 6 = UNREAL, 7 = UNBOUND).
 import { setPixelText } from './pixfont.js';
+import { hemat } from './perf.js?v=2';
 
 const S = 3; // CSS px per confetti pixel
 
@@ -39,6 +40,7 @@ export function createFx() {
   }
 
   function burst(x, y, n, colors) {
+    if (hemat()) n = Math.ceil(n / 4);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, v = 1 + Math.random() * 3.2;
       parts.push({ x: x / S, y: y / S, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 1.6, life: 0.8 + Math.random() * 0.9,
@@ -56,12 +58,13 @@ export function createFx() {
   return {
     // rank: tier rank, color: tier colour, label: banner text, at: {x,y} in CSS px
     rarity(rank, color, label, at, sub = '') {
+      rank = Math.floor(rank); // OMEGA sits between two old ranks
       const g = window.gameSize?.() || { w: innerWidth, h: innerHeight };
       const x = at?.x ?? g.w / 2, y = at?.y ?? g.h / 2;
       const RAINBOW = ['#ff4d6a', '#ffa133', '#ffd34a', '#5bff9b', '#45c8ff', '#c27dff', '#ffffff'];
       if (rank >= 2) burst(x, y, [0, 0, 40, 90, 150, 240, 320, 420][rank], rank >= 7 ? RAINBOW : [color, '#ffffff', color, '#ffd34a']);
       if (rank >= 6) setTimeout(() => burst(x, y, 160, rank >= 7 ? RAINBOW : [color, '#ffffff']), 450);
-      if (rank >= 3) {
+      if (rank >= 3 && !hemat()) {
         rays.style.setProperty('--c', color);
         rays.style.left = `${x}px`;
         rays.style.top = `${y}px`;

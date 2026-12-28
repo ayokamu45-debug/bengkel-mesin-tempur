@@ -1,6 +1,7 @@
 // BORDER PROFIL: 9 frames earned by the highest squad power ever reached. Everything is painted by code on a
 // 128 x 128 grid; the middle 40 x 40 stays open for the picture behind it, so horns, wings and tentacles have room around it.
 import { BORDERS } from './border-list.js?v=1';
+import { hemat } from './perf.js?v=2';
 
 const N = 128, C = 64, TAU = Math.PI * 2;
 const hash = (n) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -250,7 +251,7 @@ const onScreen = new IntersectionObserver((es) => es.forEach((e) => { e.target.f
 let raf = 0, last = 0;
 function loop(now) {
   raf = live.size ? requestAnimationFrame(loop) : 0;
-  if (now - last < 48) return;
+  if (now - last < (hemat() ? 300 : 48)) return;
   last = now;
   const done = new Map(), t0 = performance.now();
   for (const f of [...live]) {

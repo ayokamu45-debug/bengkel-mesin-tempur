@@ -1,5 +1,5 @@
 // Pixel gacha wheel. Slice size follows drop chance (with a minimum width); items arrive rarest → commonest.
-import { TIER, sliceWeight } from './data.js?v=10';
+import { TIER, sliceWeight } from './data.js?v=11';
 import { drawText, measure } from './pixfont.js';
 
 const TAU = Math.PI * 2;

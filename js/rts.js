@@ -6,14 +6,15 @@
 // - Skill-expressive 2.5D Take Over: 4-dir movement, Manual Ballistic Aim + HEADSHOT 2.2x crits,
 //   3-hit Melee Combo + timed PARRY (reflect/stun), 2.5D Dash i-frames, Kill Streak Momentum, & Rhythm Mining
 
-import { TUNE } from './combat.js?v=94';
-import { rtsProfile } from './balance.js?v=1';
-import { FOES, ARMS, CH_FOES, SYNERGY, synergyOf, typeMult } from './rules.js?v=94';
-import { foeBy, FOE_MZ } from './foes.js?v=11';
-import { SPELLS, HIT, spellK } from './spells.js?v=2';
+import { TUNE } from './combat.js?v=95';
+import { rtsProfile } from './balance.js?v=3';
+import { FOES, ARMS, CH_FOES, SYNERGY, synergyOf, typeMult } from './rules.js?v=95';
+import { foeBy, FOE_MZ } from './foes.js?v=12';
+import { SPELLS, HIT, SIEGE, spellK } from './spells.js?v=3';
+import { MORE_RT, lineOf, adjOf, watchMore, wallOf, hitWall, moreDied, moreAttack, stepMore } from './musuh.js?v=1';
 
 export const WORLD_W = 4400;
-const GUN_Z = { LANDSHIP: -48, HOVERCRAFT: -58, WARSHIP: -52, CARRIER: -52 };       // height of the turret barrel, per class
+const GUN_Z = { LANDSHIP: -48, HOVERCRAFT: -58, WARSHIP: -52, SUBMARINE: -46, CARRIER: -52 };       // height of the turret barrel, per class
 export const GROUND_Y_MIN = -48;
 export const GROUND_Y_MAX = 48;
 export const ALLY_BASE_X = 195;
@@ -134,7 +135,10 @@ const FOE_RTS = {
   gen:     { spd: 30, range: 230, melee: false, air: false, shot: 'laser',  scale: 1.08, pop: 2, cost: 160, role: 'support', skill: 'rally',  skCd: 11.0 },
   mini:    { spd: 42, range: 94,  melee: true,  air: false, shot: 'shell',  scale: 1.36, pop: 3, cost: 275, role: 'front',  skill: 'charge', skCd: 8.5 },
   boss:    { spd: 32, range: 300, melee: false, air: false, shot: 'shell',  scale: 1.72, pop: 5, cost: 480, role: 'boss',   skill: 'boss',   skCd: 9.0, isBoss: true },
+  ...MORE_RT, // KAMPANYE only: no other mode has them in its lists
 };
+// what js/musuh.js needs from here
+const KIT = { addFx, addDecal, pushEv, spawnDebris, spawnSmoke, spawnFoe, dealDamage, hitBase, recalcPop, base: ALLY_BASE_X };
 
 const SHOT_KIND = {
   gatling: 'bullet', cannon: 'shell', shotgun: 'pellet', rail: 'rail', sniper: 'snipe',
@@ -168,9 +172,10 @@ export function createRTS(m, units, opts = {}) {
   // v8.8 campaign foe strength: calibrated so the mission label (squad power / enemy power) means something.
   // Before this a squad labelled BAHAYA (1/3 of the enemy power) still won 100%. Bab 1 ramps in gently.
   const foeK = mode !== 'campaign' ? 1
-    : ch === 1 ? 1 + ((m.idx || 1) - 1) * 0.55
+    : adjOf(m) * (ch === 1 // adjOf: missions with the machines of musuh.js stay as hard as they were
+      ? 1 + ((m.idx || 1) - 1) * 0.55
     : clamp(3.4 * Math.pow(enemyPwr / 1000, 0.18), 1, 7) // v8.9: -15% (user found it too hard)
-      * (1 + 0.4 * clamp((14 - m.i) / 9, 0, 1)); // v12: bab 2-3 up (+40% at 2-1, fading to 0 at 3-5): squads got stronger once RONGSOK parts were gone
+      * (1 + 0.4 * clamp((14 - m.i) / 9, 0, 1))); // v12: bab 2-3 up (+40% at 2-1, fading to 0 at 3-5): squads got stronger once RONGSOK parts were gone
 
   const allyBaseMax = Math.round(Math.max(1600, allyAvgHp * 9.5 + foeRef.hp * 4.0));
   const foeBaseMax = mode === 'boss'
@@ -179,7 +184,8 @@ export function createRTS(m, units, opts = {}) {
       ? 99999999
       : Math.round(Math.max(1150, foeRef.hp * (m.kind === 'boss' ? 11.5 : m.kind === 'elite' ? 9.5 : 8.0)));
 
-  const rawPool = (m.foes && m.foes.length ? m.foes : CH_FOES[ch] || ['trooper']).filter((k) => k !== 'boss');
+  const line = mode === 'campaign' ? lineOf(m) : m.foes;
+  const rawPool = (line && line.length ? line : CH_FOES[ch] || ['trooper']).filter((k) => k !== 'boss');
   const foePool = [...new Set(rawPool)];
   if (!foePool.some((k) => !FOE_RTS[k]?.air)) foePool.push('trooper');
 
@@ -318,7 +324,7 @@ export function createRTS(m, units, opts = {}) {
     hitStop: 0,
     shake: 0,
 
-    enemyPwr, foePool,
+    enemyPwr, foePool, odd: foePool.some((k) => MORE_RT[k]),
     wave: 1, waveKills: 0, waveGoal: 5, spawnT: 4.0,
     endless: opts.endless || null,
     raid: opts.raid || null,
@@ -401,7 +407,7 @@ export function recalcPop(r) {
 
   let fpop = 0;
   for (const fd of r.foeDrones) if (fd.alive) fpop += 1;
-  for (const f of r.foes) if (f.alive && !f.raider) fpop += (f.pop || 1);
+  for (const f of r.foes) if (f.alive && !f.raider && !f.nest) fpop += (f.pop || 1);
   r.ai.pop = fpop;
   return pop;
 }
@@ -679,7 +685,7 @@ export function spawnFoe(r, k, opts = {}) {
     ? r.foeBase.hp
     : Math.round(Math.max(115, r.foeRefHp * mult * (fd.hp || 1) * (isBoss ? 2.4 : isMini ? 1.65 : 1.0)));
   const atk = Math.max(10, r.foeRefAtk * mult * (fd.atk || 1) * (isBoss ? 1.55 : isMini ? 1.28 : 1.0));
-  const by = foeBy(k === 'drone' ? 'heli' : k === 'gen' ? 'tank' : k, r.ch) || foeBy('trooper', r.ch);
+  const by = foeBy(k === 'drone' ? 'heli' : k === 'gen' ? 'tank' : arch.as || k, r.ch) || foeBy('trooper', r.ch);
 
   const laneSlot = ((r.seq * 41) % 5) - 2;
   const fy = opts.y ?? (isBoss ? 0 : clamp(by?.kelas?.key === 'MECHA' ? laneSlot * 21 : laneSlot * 18 + (R() - 0.5) * 8, GROUND_Y_MIN + 6, GROUND_Y_MAX - 6));
@@ -712,6 +718,7 @@ export function spawnFoe(r, k, opts = {}) {
     alive: true, t: R() * 5,
     bounty: isBoss ? 130 : isMini ? 60 : Math.round(15 + (arch.pop || 1) * 10),
   };
+  if (arch.wall) f.wall = f.wallMax = Math.round(hp * arch.wall);
 
   r.foes.push(f);
   recalcPop(r);
@@ -1096,6 +1103,12 @@ function dealDamage(r, src, target, rawDmg, opts = {}) {
   if (src?.bossX && (target.isBoss || target.isMini)) dmg *= 1 + src.bossX;
 
   dmg = Math.max(1, Math.round(dmg));
+  const wall = r.walls?.length && target.side === 'foe' && src?.side === 'ally' && !opts.isUlt ? wallOf(r, src, target) : null;
+  if (wall) {
+    hitWall(r, wall, target, dmg, KIT);
+    if (src.uid) { r.dealtAll += dmg; r.dealt[src.uid] = (r.dealt[src.uid] || 0) + dmg; src.ult = Math.min(src.ultMax, src.ult + 6.5 * (1 + (r.syn.od || 0)) * (src.jam ? 0.35 : 1)); }
+    return 0;
+  }
   if (target.barrier > 0) {
     const abs = Math.min(target.barrier, dmg);
     target.barrier -= abs;
@@ -1114,7 +1127,7 @@ function dealDamage(r, src, target, rawDmg, opts = {}) {
   if (src && src.side === 'ally') {
     r.dealtAll += dmg;
     if (src.uid) r.dealt[src.uid] = (r.dealt[src.uid] || 0) + dmg;
-    const odMult = 1 + (r.syn.od || 0);
+    const odMult = (1 + (r.syn.od || 0)) * (src.jam ? 0.35 : 1);
     if (!src.isDrone && !opts.isUlt) src.ult = Math.min(src.ultMax, src.ult + (opts.headshot ? 18 : opts.manual ? 11 : 6.5) * odMult);
     // BRAWLER synergy: melee lifesteal!
     const steal = (src.isMelee ? r.syn.steal || 0 : 0) + (src.steal || 0);      // plus the JIMAT item
@@ -1168,6 +1181,7 @@ function dealDamage(r, src, target, rawDmg, opts = {}) {
     spawnDebris(r, target.x, target.y, bz, target.side === 'foe' ? '#b8384a' : '#52c4e8', target.isBoss || target.isAce ? 14 : 7);
     if (!target.air) addDecal(r, target.x, target.y, target.isBoss ? 36 : 18);
     pushEv(r, 'boom', { big: !!(target.isBoss || target.isAce) });
+    if (r.odd && target.side === 'foe') moreDied(r, target, KIT);
 
     if (r.card.boom && target.side === 'foe' && !target.isDrone && !opts.chain) {
       addFx(r, { k: 'boom', x: target.x, y: target.y, z: bz, r: 90, col: '#ff5a3a', dur: 0.4 });
@@ -1209,6 +1223,7 @@ function dealDamage(r, src, target, rawDmg, opts = {}) {
 function hitBase(r, side, dmg, src = null) {
   const b = side === 'foe' ? r.foeBase : r.allyBase;
   if (src?.raider) dmg *= 0.5; // raiders harass: their real target is the scrap drones
+  if (src?.siege != null) { dmg = Math.min(dmg, src.siege); src.siege -= dmg; if (dmg < 1) return; } // a spell: what is left of its share
   dmg = Math.max(1, Math.round(dmg));
   b.hp = Math.max(0, b.hp - dmg);
   b.flash = 1;
@@ -1303,6 +1318,7 @@ function triggerFoeSpecial(r, f, target) {
 
 // ---- AI UNIT BASIC ATTACK ----
 function performUnitAttack(r, u, target) {
+  if (r.odd && u.side === 'foe' && moreAttack(r, u)) return;
   const isAlly = u.side === 'ally';
   const rageBuff = (u.buffT || 0) > 0 ? 1.28 : 1;
   const ldrBuff = (isAlly && u.ldrAura ? 1.10 : 1) * (isAlly && u.gAura ? 1.08 : 1);
@@ -1458,7 +1474,7 @@ function castCoreUltimate(r, u, manual = false) {
 export function castSpell(r, i, x = null) {
   const q = r.spells[i], s = q && SPELLS[q.key];
   if (!s || r.over || q.cd > 0) return false;
-  const k = spellK(q.lv), atk = r.allyRefAtk * armsAtkOf(r), src = { side: 'ally', crit: 0.1, ult: 0, ultMax: 0 };
+  const k = spellK(q.lv), atk = r.allyRefAtk * armsAtkOf(r), src = { side: 'ally', crit: 0.1, ult: 0, ultMax: 0, siege: r.foeBase.hpMax * (SIEGE[s.key] || 0) };
   const army = r.allies.filter((a) => a.alive);
   if (!s.aim && !army.length) return false;
   if (s.aim && x == null && r.mode !== 'campaign' && !r.foes.some((f) => f.alive)) return false; // nobody to hit
@@ -1630,7 +1646,7 @@ function chooseFoeTarget(r, f, maxDist) {
 
 // Tanks are long: each one waits a tank length behind the one before it instead of all sharing one post
 const TANK_GAP = 100;
-const isTank = (u) => u.by?.kelas?.key === 'LANDSHIP' || u.kelas === 'HOVERCRAFT' || u.kelas === 'WARSHIP' || u.kelas === 'AIRCRAFT' || u.kelas === 'CARRIER';
+const isTank = (u) => u.by?.kelas?.key === 'LANDSHIP' || u.kelas === 'HOVERCRAFT' || u.kelas === 'WARSHIP' || u.kelas === 'SUBMARINE' || u.kelas === 'AIRCRAFT' || u.kelas === 'CARRIER';
 function tankRow(list, u) {
   if (!isTank(u)) return 0;
   let n = 0;
@@ -1690,7 +1706,7 @@ function spawnRaid(r) {
   const dropX = clamp(front - 700, ALLY_BASE_X + 650, TOWER_X);
   const n = Math.min(3, 1 + Math.floor((r.ch - 1) / 2));
   const fast = r.foePool.filter((k) => ['hover', 'drone', 'jet', 'heli', 'trooper', 'brute'].includes(k));
-  const kinds = fast.length ? fast : r.foePool;
+  const kinds = fast.length ? fast : r.foePool.filter((k) => !MORE_RT[k] && k !== 'gen');
   const top = R() < 0.5;
   const y0 = top ? GROUND_Y_MIN + 8 : GROUND_Y_MAX - 8;
   for (let i = 0; i < n; i++) {
@@ -1760,7 +1776,7 @@ function stepEnemyCommanderAI(r, dt) {
     ai.unitCap = Math.min(40, Math.round(pCount * ai.popRatio));
   }
 
-  const liveFoes = r.foes.filter((f) => f.alive && !f.isDrone);
+  const liveFoes = r.foes.filter((f) => f.alive && !f.isDrone && !f.nest);
   const liveFoeDrones = r.foeDrones.filter((d) => d.alive);
   const liveAllies = r.allies.filter((a) => a.alive && !a.inBase);
   const raidOnDrones = liveAllies.some((a) => a.x > FOE_DEFEND_X + 120);
@@ -1823,7 +1839,7 @@ function stepEnemyCommanderAI(r, dt) {
 
   const roomFor = (p) => ai.pop + p <= ai.popMax || liveFoes.length < ai.unitCap;
   if (ai.trainCd <= 0 && roomFor(1)) {
-    const pool = r.foePool;
+    const pool = r.odd ? r.foePool.filter((k) => !FOE_RTS[k]?.cap || liveFoes.filter((f) => f.k === k).length < FOE_RTS[k].cap) : r.foePool;
     const frontPool = pool.filter((k) => FOE_RTS[k]?.role === 'front');
     const aaPool = pool.filter((k) => FOE_RTS[k]?.aa || FOE_RTS[k]?.air);
     const siegePool = pool.filter((k) => FOE_RTS[k]?.role === 'siege' || FOE_RTS[k]?.role === 'ranged');
@@ -1835,9 +1851,12 @@ function stepEnemyCommanderAI(r, dt) {
     else if (playerAir >= 1 && aaPool.length && R() < 0.65) pickK = pick(aaPool);
     else if (siegePool.length && R() < 0.55) pickK = pick(siegePool);
     else pickK = pick(pool);
+    // every third one is a machine of musuh.js, in turn, so a mission really shows the ones it announces
+    if (r.odd && ai.buys % 3 === 1) { const odd = pool.filter((k) => FOE_RTS[k]?.cap && roomFor(FOE_RTS[k].pop)); if (odd.length) pickK = odd[Math.floor(ai.buys / 3) % odd.length]; }
 
     const spec = FOE_RTS[pickK] || FOE_RTS.trooper;
     if (ai.scrap >= spec.cost && roomFor(spec.pop)) {
+      ai.buys = (ai.buys || 0) + 1;
       ai.scrap -= spec.cost;
       ai.trainCd = Math.max(3.2, (r.ch === 1 && (r.m.idx || 1) <= 2 ? 6.6 : 5.4) - r.ch * 0.16);
       if (liveFoes.length < ai.unitCap * 0.7) ai.trainCd *= 0.45; // catch up to a big player army
@@ -2120,6 +2139,7 @@ export function stepRTS(r, dt) {
     }
   }
 
+  if (r.odd) watchMore(r);
   const gAuraSrc = r.allies.filter((a) => a.alive && !a.inBase && a.gTier >= 2);
   for (const a of r.allies) {
     if (!a.alive) continue;
@@ -2143,7 +2163,7 @@ export function stepRTS(r, dt) {
       spawnSmoke(r, a.x + (R() - 0.5) * 14, a.y, -28 - (a.air ? 48 : 0), '#1f2630', 4, 0.7);
     }
 
-    a.ult = Math.min(a.ultMax, a.ult + (a.isAce ? 3.8 : 2.6) * (1 + (r.syn.od || 0)) * dt);
+    a.ult = Math.min(a.ultMax, a.ult + (a.isAce ? 3.8 : 2.6) * (1 + (r.syn.od || 0)) * (a.jam ? 0.35 : 1) * dt);
     if (Math.abs(a.vx) > 2 || Math.abs(a.vy) > 2) {
       a.x = clamp(a.x + a.vx * dt, ALLY_BASE_X + 24, FOE_BASE_X - 42);
       a.y = clamp(a.y + a.vy * dt, GROUND_Y_MIN + 4, GROUND_Y_MAX - 4);
@@ -2310,6 +2330,7 @@ export function stepRTS(r, dt) {
     }
 
     const spd = f.spd * towerSpdMult(r, 'foe') * (f.slowT > 0 ? 0.54 : 1);
+    if (r.odd && stepMore(r, f, dt, spd, KIT)) continue;
     const scanDist = r.ai.stance === 'defend' ? Math.max(f.range + 220, 540) : 9999;
     const tgt = chooseFoeTarget(r, f, scanDist);
     const distTgt = tgt ? Math.abs(tgt.x - f.x) : 9999;
@@ -2539,7 +2560,7 @@ export function stepRTS(r, dt) {
   }
 
   // ---- 10. CORE HAZARDS, DEBRIS & DECALS ----
-  for (const q of r.spells) q.cd = Math.max(0, q.cd - dt);
+  for (const q of r.spells) q.cd = Math.max(0, q.cd - dt * (r.jams?.length ? 0.5 : 1));
   r.orbitT = Math.max(0, r.orbitT - dt);
   for (let i = r.drops.length - 1; i >= 0; i--) {
     const d = r.drops[i];

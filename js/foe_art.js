@@ -21,6 +21,9 @@ export const ARMOR = {
 };
 // blackened steel under the painted plates
 export const BLACK = R('#110d14', '#1f1923', '#322937', '#4a3e4f', '#6c5e70', '#a192a3');
+// more colours for the KAMPANYE machines: weld light, jammer light, loose ground
+const MEND = R('#06281a', '#0d5233', '#178a52', '#3fd07f', '#a8ffca'), HEX = R('#1b0a33', '#3d1a70', '#7a3fc4', '#c27dff', '#f0dcff');
+const SOIL = { snow: R('#3c5266', '#6c8aa2', '#a3bfd2', '#d3e4ee', '#ffffff'), ash: R('#141215', '#2a262b', '#474149', '#6b636c', '#958b94'), neon: R('#0f0d18', '#231f35', '#3e3858', '#625a82', '#9289b4'), other: R('#1c120b', '#3a2718', '#5f432a', '#8b6541', '#bb9164') };
 export const EYE = { concrete: ['#ff3a2a', '#ffd06a'], neon: ['#ff2ad0', '#ffd0ff'], toxic: ['#ff4a1a', '#ffe07a'] };
 const BY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16 - 0.5);
 const h2 = (x, y) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -221,16 +224,75 @@ const KIND = {
   scav: { w: 56, h: 44, ox: 26, oy: 34, n: 4, top: 22, draw(F, C, p) { // enemy scrap collector
     const b = p.bob; F.box(-14, -12 + b, 28, 15, C.A, { b: 4, v: 0.52 }); F.seam(-5, -10 + b, -5, 1 + b, C.A); F.box(3, -9 + b, 12, 7, DARK, { b: 2, v: 0.3 }); F.px(7, -7 + b, 6, 2, C.E[0]); F.px(11, -7 + b, 2, 1, C.E[1]); F.poly([[-12, -12 + b], [-4, -12 + b], [-10, -20 + b]], BRASS, { b: 1.5 });
     for (const x of [-12, 2]) { F.box(x, 2 + b, 9, 3, DARK); F.px(x + 1, 5 + b, 7, 1 + (p.an & 1), C.E[0]); } F.limb(10, 1 + b, 18, 5 + b, 3, 3, METAL); F.poly([[17, 2 + b], [23, 4 + b], [17, 8 + b]], BRASS, { b: 1 }); } },
+  // ---- KAMPANYE only (js/musuh.js). p.st: shield 0 whole / 1 cracked / 2 gone, bomb 1 = about to blow
+  tameng: { w: 122, h: 104, ox: 48, oy: 98, n: 8, top: 88, draw(F, C, p) { // carries the torn-off blast door of a ship
+    const b = p.bob, o = { still: p.still, w: 9, l: 14, foot: 16, stride: 6, lift: 4, gap: 5 }; legs2(F, C, -10, -25 + b, p.ph, { ...o, spread: -4 });
+    F.box(-34, -58 + b, 15, 27, METAL, { v: 0.42, b: 4 }); F.vent(-32, -53 + b, 10, 5, C.E[0]); F.limb(-28, -58 + b, -31, -72 + b, 5, 4, DARK, 0.5); F.px(-34, -75 + b, 6, 2, C.E[0]);
+    legs2(F, C, -6, -25 + b, p.ph, { ...o, spread: 3 }, 1); F.box(-18, -32 + b, 21, 9, METAL, { v: 0.42 });
+    F.poly([[-24, -52 + b], [-12, -60 + b], [4, -57 + b], [11, -46 + b], [5, -30 + b], [-18, -30 + b]], C.A, { b: 5, v: 0.5 }); F.seam(-10, -56 + b, -9, -32 + b, C.A); head(F, C, 2, -61 + b, 0.72);
+    const x = 15 + (p.sw === 1 ? -7 : p.sw === 2 ? 9 : 0);
+    F.limb(-4, -46 + b, x + 6, -52 + b, 8, 6, METAL); F.limb(-2, -37 + b, x + 6, -28 + b, 8, 6, METAL); F.limb(-2, -48 + b, x + 6, -55 + b, 2, 2, BRASS);
+    if (p.st < 2) {
+      F.poly([[x + 1, -78 + b], [x + 15, -88 + b], ...(p.st ? [[x + 20, -86 + b], [x + 18, -75 + b], [x + 28, -73 + b], [x + 27, -62 + b], [x + 38, -57 + b]] : [[x + 32, -82 + b], [x + 38, -66 + b]]), [x + 38, -22 + b], [x + 30, -5 + b], [x + 14, -2 + b], [x + 1, -12 + b]], METAL, { b: 4, v: 0.5 });
+      F.poly([[x + 6, -74 + b], [x + 13, -80 + b], ...(p.st ? [[x + 13, -71 + b], [x + 22, -68 + b], [x + 22, -58 + b], [x + 32, -52 + b]] : [[x + 16, -81 + b], [x + 28, -77 + b], [x + 32, -64 + b]]), [x + 32, -24 + b], [x + 26, -11 + b], [x + 15, -8 + b], [x + 6, -15 + b]], C.A, { b: 5, v: 0.6 });
+      if (!p.st) { F.px(x + 11, -69 + b, 15, 4, INK); F.px(x + 13, -68 + b, 11, 2, C.E[0]); F.px(x + 20, -68 + b, 4, 1, C.E[1]); }
+      F.eclipse(x + 19, -43 + b, 9, C.E); F.seam(x + 7, -28 + b, x + 31, -28 + b, C.A); for (const q of [-58, -24, -16]) for (const e of [8, 28]) F.px(x + e, q + b, 2, 2, BRASS[4]);
+      F.px(x + 2, -60 + b, 3, 12, BRASS[3]); F.px(x + 2, -34 + b, 3, 12, BRASS[3]); // hinges
+      if (p.st) { let cx = x + 24, cy = -60; for (const [dx, dy] of [[-6, 6], [4, 6], [-7, 7], [3, 9], [-6, 7], [5, 9], [-5, 6]]) { F.limb(cx, cy + b, cx + dx, cy + dy + b, 2, 1, DARK, 0.1); F.px(cx, cy + b, 1, 2, C.E[0]); cx += dx; cy += dy; } }
+    } else { F.poly([[x + 2, -36 + b], [x + 8, -30 + b], [x + 13, -39 + b], [x + 20, -26 + b], [x + 28, -31 + b], [x + 29, -12 + b], [x + 15, -4 + b], [x + 2, -12 + b]], C.A, { b: 4, v: 0.45 }); for (const e of [3, 13, 23]) F.px(x + e, -30 + b, 2, 2, C.E[0]); } } },
+  montir: { w: 124, h: 92, ox: 56, oy: 86, n: 4, top: 74, draw(F, C, p) { // field welder: two green bottles, a crane arm with the torch
+    const b = p.bob; tracks(F, C, -34, 26, 15, p.ph * 4, 4);
+    F.poly([[-36, -14 + b], [-33, -27 + b], [16, -29 + b], [30, -20 + b], [27, -11 + b], [-34, -10 + b]], C.A, { b: 5, v: 0.52 }); F.seam(-14, -26 + b, -14, -12 + b, C.A); F.box(-11, -24 + b, 18, 9, METAL, { b: 2, v: 0.4 }); for (let i = 0; i < 3; i++) F.px(-9 + i * 5, -22 + b, 3, 5, i === 1 ? BRASS[4] : DARK[1]); // open tool drawer
+    for (const x of [-31, -21]) { F.limb(x, -30 + b, x, -50 + b, 9, 9, MEND, 0.5); F.box(x - 3, -59 + b, 6, 5, BRASS, { b: 1 }); F.px(x - 4, -42 + b, 8, 2, INK); F.px(x + 1, -51 + b, 2, 6, MEND[4]); }
+    F.poly([[4, -28 + b], [6, -44 + b], [20, -46 + b], [28, -34 + b], [26, -26 + b]], C.A, { b: 4, v: 0.6 }); F.poly([[12, -42 + b], [20, -42 + b], [25, -34 + b], [12, -33 + b]], DARK, { b: 1, v: 0.25 }); F.px(14, -39 + b, 8, 2, C.E[0]); F.px(19, -39 + b, 2, 1, C.E[1]);
+    F.joint(-8, -32 + b, 6); F.limb(-8, -34 + b, -14, -66 + b, 8, 6, METAL); F.limb(-10, -36 + b, -16, -64 + b, 2, 2, BRASS); F.joint(-14, -67 + b, 5); F.limb(-14, -68 + b, 22, -74 + b, 6, 5, C.A, 0.56); F.joint(22, -74 + b, 4); F.limb(22, -73 + b, 35, -61 + b, 5, 3, METAL, 0.6);
+    F.limb(-26, -56 + b, -4, -61 + b, 2, 2, MEND, 0.4); F.limb(-4, -61 + b, 22, -68 + b, 2, 2, MEND, 0.4); F.ball(37, -59 + b, 4, MEND, 0.75); F.px(37, -60 + b, 2, 2, MEND[4]); } },
+  bola: { w: 64, h: 62, ox: 32, oy: 56, n: 8, top: 50, draw(F, C, p) { // a sea mine on dry land
+    const y = -22, a = p.still ? 0.2 : p.ph * Math.PI * 2, at = (q, r) => [Math.cos(a + q) * r, y + Math.sin(a + q) * r];
+    if (p.still) for (const s of [-1, 1]) F.poly([[s * 7, -8], [s * 13, -8], [s * 17, 0], [s * 9, 0]], METAL, { b: 2 });
+    for (let i = 0; i < 8; i++) { const q = i * 0.785, [x0, y0] = at(q, 15), [x1, y1] = at(q, 25); F.limb(x0, y0, x1, y1, 6, 3, BRASS, 0.55); F.px(x1 - 1, y1 - 1, 2, 2, p.st ? C.E[1] : BRASS[5]); }
+    F.ball(0, y, 18, C.A, 0.5); for (let i = 0; i < 24; i++) { const [x, yy] = at(i * 0.262, 13); F.px(x, yy, 2, 2, i % 3 ? C.A[0] : BRASS[4]); }
+    F.ball(0, y, 9, DARK, 0.35); const [ex, ey] = at(-0.6, 3); F.eclipse(Math.round(ex), Math.round(ey), p.st ? 8 : 6, C.E); if (p.st) { F.ball(0, y, 6, [C.E[0], C.E[1], hx('#ffffff')], 0.7); } } },
+  pengacau: { w: 128, h: 122, ox: 58, oy: 116, n: 8, top: 104, draw(F, C, p) { // a thin walker under a cracked dish
+    const b = p.bob, o = { still: p.still, w: 5, l: 24, foot: 11, stride: 8, gap: 7 }; legs2(F, C, -4, -45 + b, p.ph, { ...o, spread: -9 });
+    for (const [x, l] of [[-24, 34], [-17, 26], [-10, 18]]) { F.limb(x, -62 + b, x - 4, -62 - l + b, 3, 2, METAL); F.box(x - 7, -66 - l + b, 6, 5, HEX, { b: 1, v: 0.7 }); }
+    legs2(F, C, 2, -45 + b, p.ph, { ...o, spread: 7 }, 1);
+    F.poly([[-26, -62 + b], [-14, -68 + b], [10, -66 + b], [16, -54 + b], [6, -42 + b], [-16, -42 + b]], C.A, { b: 5, v: 0.52 }); F.vent(-22, -58 + b, 9, 4, HEX[3]); F.seam(-9, -65 + b, -8, -44 + b, C.A); F.poly([[1, -61 + b], [12, -60 + b], [13, -53 + b], [2, -52 + b]], DARK, { b: 1, v: 0.2 }); F.px(5, -58 + b, 7, 2, C.E[0]); F.px(10, -58 + b, 2, 1, C.E[1]);
+    F.limb(2, -66 + b, 14, -78 + b, 6, 5, METAL); const X = 22, Y = -84 + b; // the dish looks up and forward
+    F.poly([[X - 20, Y - 10], [X - 8, Y - 22], [X + 24, Y + 8], [X + 16, Y + 18], [X, Y + 16], [X - 14, Y + 4]], C.A, { b: 4, v: 0.48 }); F.poly([[X - 14, Y - 13], [X - 7, Y - 19], [X + 21, Y + 7], [X + 15, Y + 13], [X + 2, Y + 7], [X - 10, Y - 5]], HEX, { b: 6, v: 0.32 }); F.seam(X - 6, Y - 12, X + 12, Y + 5, HEX);
+    F.limb(X + 4, Y - 1, X + 19, Y - 15, 3, 2, METAL); F.ball(X + 20, Y - 16, 4 + (p.an & 1), HEX, 0.85); F.px(X + 20, Y - 18, 2, 2, HEX[4]); } },
+  sarang: { w: 152, h: 122, ox: 74, oy: 116, n: 4, top: 104, draw(F, C, p) { // a crawling hive of launch tubes
+    const b = p.bob; tracks(F, C, -46, 40, 18, p.ph * 4, 6); F.poly([[-50, -17 + b], [-44, -31 + b], [36, -31 + b], [46, -18 + b], [40, -11 + b], [-46, -11 + b]], C.A, { b: 5 }); for (const x of [-28, -6, 16]) F.seam(x, -29 + b, x, -13 + b, C.A);
+    for (const x of [-34, -27]) { F.limb(x, -62 + b, x - 6, -92 + b, 7, 6, DARK, 0.5); F.px(x - 9, -96 + b, 5, 2, C.E[0]); }
+    F.poly([[-36, -30 + b], [-42, -52 + b], [-32, -80 + b], [-10, -98 + b], [12, -98 + b], [32, -80 + b], [40, -52 + b], [32, -30 + b]], C.A, { b: 12, v: 0.52 });
+    for (const y of [-46, -64, -81]) { const w = y === -46 ? 38 : y === -64 ? 36 : 27; F.limb(-w, y + b, w - 2, y + b, 3, 3, BRASS, 0.5); }
+    const cell = (x, y, on) => { F.poly([[x - 7, y], [x - 4, y - 6], [x + 4, y - 6], [x + 7, y], [x + 4, y + 6], [x - 4, y + 6]], BRASS, { b: 1.5, v: 0.55 }); F.poly([[x - 5, y], [x - 3, y - 4], [x + 3, y - 4], [x + 5, y], [x + 3, y + 4], [x - 3, y + 4]], DARK, { b: 1, v: 0.1 }); if (on) { F.px(x - 2, y - 1, 5, 3, C.E[0]); F.px(x, y - 1, 2, 1, C.E[1]); } };
+    [[-24, -38], [-7, -38], [10, -38], [26, -38], [-28, -55], [-11, -55], [6, -55], [23, -55], [-18, -73], [-1, -73], [16, -73], [-6, -89], [8, -89]].forEach(([x, y], i) => cell(x, y + b, (i * 5 + p.an) % 4 < 2));
+    F.poly([[24, -48 + b], [50, -44 + b], [46, -39 + b], [28, -40 + b]], METAL, { b: 2, v: 0.55 }); F.poly([[-4, -99 + b], [6, -99 + b], [1, -112 + b]], BRASS, { b: 2, v: 0.6 }); } },
+  bor: { w: 146, h: 78, ox: 58, oy: 72, n: 4, top: 60, draw(F, C, p) { // the drill is half of the machine
+    const b = p.bob, f = p.pi >= 0 ? p.pi : p.an; tracks(F, C, -42, 24, 17, p.ph * 4, 5);
+    F.poly([[-46, -16 + b], [-42, -34 + b], [-26, -44 + b], [12, -44 + b], [26, -34 + b], [26, -11 + b], [-44, -11 + b]], C.A, { b: 6, v: 0.5 }); F.seam(-28, -42 + b, -26, -13 + b, C.A); F.seam(2, -42 + b, 4, -13 + b, C.A); F.vent(-42, -29 + b, 11, 5, C.E[0]);
+    F.poly([[-18, -43 + b], [-14, -54 + b], [2, -55 + b], [10, -44 + b]], C.A, { b: 4, v: 0.62 }); F.px(-9, -50 + b, 14, 4, INK); F.px(-4, -49 + b, 8, 2, C.E[0]); F.px(1, -49 + b, 3, 1, C.E[1]); F.eclipse(-9, -26 + b, 5, C.E);
+    for (const [x, l] of [[-36, 14], [-30, 10]]) { F.limb(x, -38 + b, x - 4, -42 - l + b, 6, 5, DARK, 0.5); F.px(x - 7, -45 - l + b, 5, 2, C.E[0]); }
+    F.box(20, -40 + b, 12, 32, METAL, { b: 4, v: 0.5 }); F.poly([[30, -44 + b], [40, -42 + b], [82, -22 + b], [40, -3 + b], [30, -2 + b]], METAL, { b: 9, v: 0.55 });
+    for (let i = 0; i < 5; i++) { const q = (i + f / 4) / 5, x = 34 + q * 42, h = 19 * (1 - q) + 1; F.limb(x + 4, -23 - h + b, x - 3, -22 + h + b, 3, 3, i % 2 ? BRASS : DARK, 0.5); } F.px(79, -23 + b, 5, 2, METAL[6]); } },
+  gundukan: { w: 112, h: 48, ox: 56, oy: 38, n: 4, top: 26, draw(F, C, p) { // BOR TANAH while it digs
+    const S = C.S, f = p.an; F.poly([[-46, 2], [-34, -5], [-22, -8], [-8, -17 - (f & 1)], [10, -19 + (f & 1)], [24, -10], [38, -4], [46, 2]], S, { b: 6, v: 0.5 });
+    F.poly([[-2, -14], [12, -30], [22, -10]], METAL, { b: 4, v: 0.55 }); for (let i = 0; i < 3; i++) { const q = (i + f / 4) / 3; F.limb(1 + q * 9, -13 - q * 12, 20 - q * 7, -11 - q * 13, 2, 2, BRASS, 0.55); }
+    F.poly([[-12, 1], [-6, -12], [6, -9], [14, -13], [26, 1]], S, { b: 4, v: 0.6 }); for (let i = 0; i < 9; i++) { const x = -40 + ((i * 29 + f * 7) % 80), y = -6 - ((i * 13 + f * 5) % 18); F.box(x, y, 3 + (i % 3), 3 + (i & 1), S, { b: 1, v: 0.55 }); } } },
+  tawon: { w: 52, h: 40, ox: 26, oy: 24, n: 4, top: 18, draw(F, C, p) { // what comes out of a hive
+    const b = p.bob, w = p.an & 1; F.poly([[-2, -6 + b], [-9, (w ? -17 : -11) + b], [-16, (w ? -16 : -8) + b], [-7, -5 + b]], METAL, { b: 1, v: 0.75 }); F.poly([[3, -6 + b], [0, (w ? -19 : -12) + b], [-8, (w ? -19 : -13) + b], [-3, -5 + b]], METAL, { b: 1, v: 0.9 });
+    F.ball(-10, 0 + b, 6, C.A, 0.5); F.px(-12, -5 + b, 2, 10, INK); F.px(-8, -5 + b, 2, 10, BRASS[4]); F.poly([[-15, -2 + b], [-15, 3 + b], [-22, 4 + b]], BRASS, { b: 1, v: 0.6 }); F.ball(1, -2 + b, 5, DARK, 0.5); F.ball(9, -1 + b, 6, C.A, 0.6); F.px(10, -4 + b, 5, 3, C.E[0]); F.px(13, -4 + b, 2, 1, C.E[1]); F.limb(8, 5 + b, 15, 7 + b, 2, 2, METAL, 0.6); } },
 };
 
-const HOVERS = new Set(['hover', 'gunboat', 'frigate', 'jet', 'heli', 'drone', 'scav']);
+const HOVERS = new Set(['hover', 'gunboat', 'frigate', 'jet', 'heli', 'drone', 'scav', 'tawon']), LIVE = new Set(['boss', 'gen', 'pengacau', 'sarang', 'bor', 'gundukan']); // LIVE: something on it moves while it stands
 const cache = new Map();
 function bake(k, biome, p) {
-  const key = `${k}|${biome}|${p.pi}|${p.rec}|${p.sw}|${p.an}|${p.bob}`; let c = cache.get(key); if (c) return c;
-  if (cache.size > 420) cache.clear();
+  const key = `${k}|${biome}|${p.pi}|${p.rec}|${p.sw}|${p.an}|${p.bob}|${p.st}`; let c = cache.get(key); if (c) return c;
+  if (cache.size > 420) cache.delete(cache.keys().next().value);
   const K = KIND[k], F = forge(K.w, K.h, K.ox, K.oy);
   F.paint = ARMOR[biome] || ARMOR.concrete;
-  K.draw(F, { A: ARMOR[biome] || ARMOR.concrete, E: (EYE[biome] || EYE.concrete).map(hx) }, p);
+  K.draw(F, { A: ARMOR[biome] || ARMOR.concrete, E: (EYE[biome] || EYE.concrete).map(hx), S: SOIL[biome] || SOIL.other }, p);
   c = F.canvas(); cache.set(key, c); return c;
 }
 const white = new WeakMap();
@@ -240,10 +302,10 @@ export const foeTop = (k) => (KIND[k] || KIND.trooper).top;
 // u: the unit; biome picks the corps colours; ground = y of the shadow
 export function drawFoe(pg, u, k, biome, x, y, ground) {
   const K = KIND[k] || KIND.trooper; if (!KIND[k]) k = 'trooper';
-  const t = u.t || 0, hov = HOVERS.has(k), walk = !hov && u.state === 'walk', an = (k === 'boss' || k === 'gen' || hov) ? Math.floor(t * (hov ? 16 : 6)) & 3 : 0;
+  const t = u.t || 0, hov = HOVERS.has(k), walk = !hov && u.state === 'walk', an = (LIVE.has(k) || hov) ? Math.floor(t * (hov ? 16 : 6)) & 3 : 0;
   const pi = walk ? Math.floor(t * (k === 'boss' ? 7 : k === 'mini' ? 8 : 10)) % K.n : -1;
   const bob = hov ? Math.round(Math.sin(t * 3)) : walk ? (K.n === 8 ? (pi % 4 < 2 ? 0 : -1) : pi & 1 ? -1 : 0) : Math.sin(t * 2.2) > 0.2 ? 0 : 1;
-  const sw = u.swing || 0, p = { pi, ph: walk ? pi / K.n : 0.25, still: !walk, bob, an, rec: Math.min(2, Math.round((u.recoil || 0) * 2.4)), sw: sw > 0.5 ? 1 : sw > 0.08 ? 2 : 0 };
+  const sw = u.swing || 0, p = { pi, ph: walk ? pi / K.n : 0.25, still: !walk, bob, an, rec: Math.min(2, Math.round((u.recoil || 0) * 2.4)), sw: sw > 0.5 ? 1 : sw > 0.08 ? 2 : 0, st: u.st || 0 };
   if (K.n === 4 && !walk) p.ph = 0;
   const c = bake(k, biome, p), sh = Math.round(K.w * 0.3);
   pg.fillStyle = 'rgba(0,0,0,0.42)'; for (let i = -3; i <= 3; i++) { const w = Math.round(sh * Math.sqrt(1 - (i * i) / 12)); pg.fillRect(x - w, ground + 1 + i, w * 2, 1); }

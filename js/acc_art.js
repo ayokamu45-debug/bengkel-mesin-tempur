@@ -1,9 +1,9 @@
 // v13: accessories you can see on the machine. The six slots sit at fixed spots found from the body's own
 // silhouette (head top, back, flank...), so the same crown fits a mecha, a tank or an event machine.
-import { R, METAL, DARK, INK, BRASS, hx } from './foe_art.js?v=4';
-import { BONE, forgeAt } from './event_art.js?v=2';
+import { R, METAL, DARK, INK, BRASS, hx } from './foe_art.js?v=5';
+import { BONE, forgeAt } from './event_art.js?v=3';
 import { icoRows } from './item_ico.js?v=2';
-import { TIER } from './data.js?v=10';
+import { TIER } from './data.js?v=11';
 
 const mix = (a, b, k) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * k).toString(16).padStart(2, '0')).join(''); };
 const ramps = {};
