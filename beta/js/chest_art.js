@@ -83,6 +83,47 @@ DRAW.spell = (F, open) => {
   for (let i = 0; i < 26; i++) { const a = i * 0.42, q = 14 + i * 0.5; F.px(Math.cos(a) * q - 1, -47 + Math.sin(a) * q * 0.9, 2.6, 2, i & 1 ? FIRE[4] : FIRE[5]); }
   F.poly([[-12, -18], [12, -18], [8, -6], [-8, -6]], GOLD, { b: 2, v: 0.6 }); F.px(-3, -14, 6, 4, FIRE[4]);
 };
+// TOP UP: a treasure per bundle, each one richer than the last
+const coin = (F, x, y, q) => { F.ball(x, y, q, GOLD, 0.58); F.ball(x, y, q * 0.55, GOLD, 0.34); };
+const gem = (F, x, y, q, c = ICE) => { F.poly([[x - q, y - q * 0.35], [x - q * 0.55, y - q], [x + q * 0.55, y - q], [x + q, y - q * 0.35], [x, y + q]], c, { b: q * 0.45, v: 0.62 }); F.poly([[x - q * 0.45, y - q * 0.35], [x + q * 0.45, y - q * 0.35], [x, y + q * 0.7]], c, { b: 1, v: 0.86 }); F.px(x - q * 0.5, y - q * 0.8, q * 0.5, 1.4, W); };
+const stack = (F, x, n) => { for (let i = 0; i < n; i++) { const y = -3 - i * 5, d = i % 2; F.poly([[x - 9 + d, y - 4], [x + 9 + d, y - 4], [x + 9 + d, y], [x - 9 + d, y]], GOLD, { b: 1.4, v: i === n - 1 ? 0.72 : 0.5 }); } };
+const card = (F, x, y, r, c) => { const k = Math.cos(r), s = Math.sin(r), P = (a) => a.map(([u, v]) => [x + u * k - v * s, y + u * s + v * k]); F.poly(P([[-9, -14], [9, -14], [9, 14], [-9, 14]]), c, { b: 2.4, v: 0.6 }); F.poly(P([[-5, -8], [5, -8], [5, 6], [-5, 6]]), DARK, { b: 1, v: 0.4 }); F.poly(P([[0, -6], [3, -1], [0, 4], [-3, -1]]), c, { b: 1, v: 0.95 }); };
+DRAW.t_pemula = (F) => { // a tied bag
+  const SACK = R('#1c1408', '#3e2c14', '#6b4d26', '#94703c', '#c09a5c', '#ecd09a'), MINT = R('#062417', '#0d4a2e', '#1c7d4e', '#3bb877', '#7ff0ae', '#e4fff0');
+  rays(F, 0, -40, 9, 48, GOLD[3], GOLD[5]); card(F, 16, -62, 0.35, MINT);
+  F.poly([[-14, -48], [14, -48], [28, -32], [32, -14], [24, 0], [-24, 0], [-32, -14], [-28, -32]], SACK, { b: 9, v: 0.54 }); F.poly([[-18, -62], [-6, -56], [6, -56], [18, -62], [13, -47], [-13, -47]], SACK, { b: 3, v: 0.62 }); F.limb(-13, -48, 13, -48, 4, 4, MINT, 0.7);
+  gem(F, 0, -22, 11); stack(F, -39, 2); stack(F, 40, 3); coin(F, 27, -4, 5); gem(F, -24, -5, 6);
+};
+DRAW.t_komandan = (F) => { // an open strongbox, full to the brim
+  rays(F, 0, -40, 13, 62, GOLD[4], W); card(F, -25, -68, -0.35, GOLD);
+  F.poly([[-36, -38], [36, -38], [41, -66], [30, -74], [-30, -74], [-41, -66]], METAL, { b: 4, v: 0.5 }); F.poly([[-31, -40], [31, -40], [35, -63], [26, -69], [-26, -69], [-35, -63]], DARK, { b: 4, v: 0.24 });
+  for (const [x, y, q] of [[-26, -42, 7], [-13, -47, 8], [14, -48, 8], [27, -42, 7], [1, -42, 8]]) coin(F, x, y, q); gem(F, 0, -58, 14); gem(F, -20, -52, 8); gem(F, 21, -54, 9);
+  F.poly([[-42, -38], [42, -38], [39, -2], [-39, -2]], DARK, { b: 5, v: 0.56 }); F.poly([[-44, -40], [44, -40], [43, -33], [-43, -33]], GOLD, { b: 2, v: 0.6 }); F.poly([[-41, -7], [41, -7], [40, 0], [-40, 0]], GOLD, { b: 2, v: 0.46 });
+  for (const s of [-1, 1]) F.poly([[s * 43, -39], [s * 31, -39], [s * 29, 0], [s * 40, 0]], GOLD, { b: 3, v: 0.56 });
+  for (const y of [-29, -21]) F.poly([[-14, y], [0, y + 7], [14, y], [14, y + 5], [0, y + 12], [-14, y + 5]], GOLD, { b: 1.4, v: 0.72 }); stack(F, -48, 3); stack(F, 49, 4);
+};
+DRAW.t_sultan = (F) => { // a crowned mountain of it
+  const ROSE = R('#2c0620', '#5e1046', '#9c2478', '#d94fac', '#ff94d4', '#ffe4f5');
+  rays(F, 0, -46, 17, 72, ROSE[4], W); card(F, -36, -58, -0.5, GOLD); card(F, 36, -58, 0.5, GOLD); card(F, 0, -64, 0, ROSE);
+  F.poly([[-52, 0], [-40, -18], [-24, -34], [0, -42], [24, -34], [40, -18], [52, 0]], GOLD, { b: 9, v: 0.42 });
+  for (let r = 0; r < 4; r++) for (let i = 0; i < 9 - r * 2; i++) coin(F, (i - (8 - r * 2) / 2) * 11 + (r % 2 ? 2 : 0), -5 - r * 9, 6);
+  gem(F, -34, -17, 10); gem(F, 34, -16, 10, ROSE); gem(F, -14, -14, 9, ROSE); gem(F, 15, -13, 9); gem(F, 0, -32, 14);
+  F.poly([[-22, -62], [-28, -88], [-14, -76], [0, -96], [14, -76], [28, -88], [22, -62]], GOLD, { b: 4, v: 0.64 }); F.poly([[-23, -66], [23, -66], [22, -58], [-22, -58]], GOLD, { b: 2, v: 0.5 }); for (const [x, y] of [[-28, -89], [0, -96], [28, -89]]) F.ball(x, y, 3.4, ROSE, 0.8); gem(F, 0, -73, 6, ROSE); F.ball(-13, -62, 2, ICE, 0.8); F.ball(13, -62, 2, ICE, 0.8);
+};
+const bot = (F, y) => { // AUTO: the machine that fights by itself
+  for (const s of [-1, 1]) { F.poly([[s * 24, y - 22], [s * 34, y - 19], [s * 34, y + 3], [s * 24, y + 6]], GOLD, { b: 2, v: 0.56 }); F.limb(s * 14, y - 32, s * 19, y - 46, 3, 2, METAL, 0.6); F.ball(s * 19, y - 47, 3.4, ICE, 0.8); }
+  F.poly([[-20, y - 34], [20, y - 34], [27, y - 24], [25, y + 8], [13, y + 16], [-13, y + 16], [-25, y + 8], [-27, y - 24]], METAL, { b: 6, v: 0.56 }); F.poly([[-21, y - 20], [21, y - 20], [18, y - 3], [-18, y - 3]], DARK, { b: 2, v: 0.3 });
+  for (const s of [-1, 1]) { F.poly([[s * 4, y - 10], [s * 16, y - 16], [s * 15, y - 7], [s * 5, y - 6]], ICE, { b: 1, v: 0.9 }); F.px(s * 10 - 1, y - 12, 3, 2, W); } for (let i = -2; i < 3; i++) F.px(i * 4 - 1, y + 4, 2, 6, INK);
+};
+DRAW.t_auto1 = (F) => bot(F, -24);
+DRAW.t_auto2 = (F) => { rays(F, 0, -30, 13, 64, ICE[4], W); bot(F, -20); F.poly([[-15, -53], [-19, -72], [-9, -63], [0, -78], [9, -63], [19, -72], [15, -53]], GOLD, { b: 3, v: 0.64 }); F.ball(0, -58, 3, VIO, 0.8); };
+DRAW.t_gem1 = (F) => gem(F, 0, -34, 26);
+DRAW.t_gem2 = (F) => { gem(F, -24, -24, 20); gem(F, 24, -24, 20); gem(F, 0, -44, 26); };
+DRAW.t_gem3 = (F) => { rays(F, 0, -40, 11, 62, ICE[4], W); gem(F, -36, -18, 16); gem(F, 36, -18, 16); gem(F, -20, -42, 20); gem(F, 20, -42, 20); gem(F, 0, -34, 30); };
+DRAW.t_koin1 = (F) => { stack(F, -12, 5); stack(F, 12, 8); };
+DRAW.t_koin2 = (F) => { stack(F, -24, 6); stack(F, 24, 8); stack(F, 0, 11); };
+DRAW.t_koin3 = (F) => { stack(F, -36, 6); stack(F, 36, 8); stack(F, -13, 12); stack(F, 13, 15); coin(F, -24, -8, 9); };
+DRAW.t_koin4 = (F) => { rays(F, 0, -40, 11, 62, GOLD[3], GOLD[5]); stack(F, -44, 7); stack(F, 44, 8); stack(F, -22, 12); stack(F, 22, 13); stack(F, 0, 17); coin(F, -32, -9, 10); coin(F, 30, -9, 10); coin(F, 0, -10, 12); };
 const baked = new Map();
 export function drawChest(cv, key, open = false) {
   const id = key + open; let c = baked.get(id);

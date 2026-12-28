@@ -17,7 +17,7 @@ import { summarize, combatStats, rtsProfile, gradeK } from './balance.js?v=2';
 import { radio, closing } from './cerita.js?v=1';
 import { MORE, lineOf } from './musuh.js?v=1';
 import { setPixelText } from './pixfont.js';
-import { drawChest } from './chest_art.js?v=4';
+import { drawChest } from './chest_art.js?v=5';
 import { SPELLS, HIT, SIEGE, SPELL_CHEST, SPELL_SLOTS, SPELL_MAX, spellK, spellNeed, spellIcon, drawSpells } from './spells.js?v=3';
 import { eventIntro } from './event_intro.js?v=3';
 import './sub_art.js?v=1';
@@ -56,7 +56,7 @@ import { QUESTS, STEPS, LOGIN } from './quest.js?v=1';
 import { kiriman, warmKiriman, LETTERS } from './kiriman.js?v=1';
 import { XP, lvOf, lvAt, lvTag } from './level.js?v=1';
 import { KAPAL, KAPAL_MAX, ROMAWI, gajiLeader, lama, sisa } from './ship.js?v=1';
-import { sendLv, serbuState, serbuGuard, serbuStart, serbuEnd, pasukanState, perangState, clanState, clanJoin, clanAim, clanClaim, clanHit, clanChatFetch, clanSay, clanReport, chatUnread, withFaces, weekRank, bossState, bossHit, bossClaim, cloudSwap, redeemPerks, onlineReady, myProfile, setName, NAME_RE, submitScore, leaderboard, myId, cachedProfile, setAvatar, claimRewards, account, googleReady, googleCheck, googleStart, signOut, takeRedirect, cloudGet, cloudPut, arenaRpc, arenaCall, keepFlair, cloudAt, videoWeeks, videoSend, redeemCode, forumList, forumThread, forumAsk, forumAnswer, forumReport, chatFetch, chatSend, chatReport, cleanText } from './online.js?v=9';
+import { sendLv, serbuState, serbuGuard, serbuStart, serbuEnd, pasukanState, perangState, clanState, clanJoin, clanAim, clanClaim, clanHit, clanChatFetch, clanSay, clanReport, chatUnread, withFaces, weekRank, bossState, bossHit, bossClaim, cloudSwap, onlineReady, myProfile, setName, NAME_RE, submitScore, leaderboard, myId, cachedProfile, setAvatar, claimRewards, account, googleReady, googleCheck, googleStart, signOut, takeRedirect, cloudGet, cloudPut, arenaRpc, arenaCall, keepFlair, cloudAt, videoWeeks, videoSend, redeemCode, forumList, forumThread, forumAsk, forumAnswer, forumReport, chatFetch, chatSend, chatReport, cleanText } from './online.js?v=9';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -88,6 +88,7 @@ const blank = () => ({
   clan: null, // { wk, bonus: lands that pay their bonus this war week }
   ship: { lv: 1, at: Date.now(), carry: 0, up: 0 }, // KELAS KAPAL: class, last salary of the leader, when the running upgrade is done (0 = none)
   tickets: {}, // v2.8: redeem-code build tickets { GOD: n, 'EX+': n, S: n }
+  topup: [], // TOP UP: numbers of the payments that are already in this save
 });
 let state = blank();
 try {
@@ -1016,7 +1017,7 @@ function diamondSheet() {
       <div><span>MENANG MISI PERTAMA KALI</span><b>${IC.gem} 10-30</b></div>
       <div><span>KUMPULKAN BINTANG TIAP BAB (5/10/15)</span><b>${IC.gem} ${STAR_GOALS.map((g) => g.diamond).join('/')}</b></div>
       <div><span>${DAILY_WIN_COUNT} KEMENANGAN PERTAMA TIAP HARI</span><b>${IC.gem} ${DAILY_WIN_DIAMOND} · ${Math.max(0, DAILY_WIN_COUNT - state.daily.wins)} LAGI</b></div>
-    </div>`);
+    </div><div class="actions"><button class="btn" data-topup>TOP UP DIAMOND</button></div>`).querySelector('[data-topup]').onclick = () => { sfx.click(); topupSheet(); };
 }
 function expBar(u) {
   const need = expToNext(u.lv);
@@ -3744,22 +3745,22 @@ function finishExpo(run) {
   body.querySelector('[data-again]').onclick = () => { sfx.click(); sheetClose = null; startExpo(); };
   sheetClose = () => { if (screen === 'tempur') go('expo'); else if (screen === 'expo') renderExpo(); };
 }
-// AUTO (battles) is locked: a redeem code opens it for some days or for good (supabase/jualan.sql). The button stays where it was, with a lock.
-const AUTO_LOCK = false; // true = AUTO only opens with a code (run supabase/jualan.sql first); false = free for everybody
-const autoOn = () => !AUTO_LOCK || state.autoUntil > Date.now();
-const autoText = () => (state.autoUntil > 4e12 ? 'SELAMANYA' : `SAMPAI ${new Date(state.autoUntil).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}`);
+// AUTO (battles) is paid: the server says until when it is open (supabase/topup.sql: free time, then TOP UP). The button stays where it was, with a lock.
+const AUTO_LOCK = true; // false = free for everybody
+const autoEver = () => state.autoUntil > 4e12, autoOn = () => !AUTO_LOCK || !state.autoUntil || state.autoUntil > nowDate().getTime(); // 0 = the server has not answered yet, or has no topup.sql: open
+const autoText = () => (autoEver() ? 'SELAMANYA' : `SAMPAI ${new Date(state.autoUntil).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}`);
 const showLock = () => document.documentElement.classList.toggle('no-auto', !autoOn());
-function setPerks(p) { const t = Number(p?.auto_until) || 0; if (t !== state.autoUntil) { state.autoUntil = t; save(true); } showLock(); }
+function setPerks(p) { const t = Number(p?.auto_until) || 0; if (t && t !== state.autoUntil) { state.autoUntil = t; save(true); } showLock(); }
 function setAuto(run, on) {
   if (on && !autoOn()) { showLock(); autoSheet(); return false; }
   run.auto = on; state.auto = on; save(); return true;
 }
 function autoSheet() {
   const b = openSheet('AUTO MASIH KEKUNCI', `<p><b>AUTO</b> bikin mesin lu tarung sendiri: beli unit, pilih kartu, sampai ngulang lawan Event Boss.</p>
-    <p>Kebuka pakai <b>kode AUTO</b> dari Atmin. Tanpa AUTO semua mode tetap bisa dimainin sampai tamat.</p>
-    <div class="actions"><button class="btn btn-ghost" data-stay>NANTI</button><button class="btn" data-code>MASUKIN KODE</button></div>`);
+    <p>Masa gratis lu udah abis. Buka lagi lewat <b>TOP UP</b>, bisa 30 hari atau selamanya. Tanpa AUTO semua mode tetap bisa dimainin sampai tamat.</p>
+    <div class="actions"><button class="btn btn-ghost" data-stay>NANTI</button><button class="btn" data-code>LIHAT HARGA</button></div>`);
   b.querySelector('[data-stay]').onclick = () => { sfx.click(); closeSheet(); };
-  b.querySelector('[data-code]').onclick = redeemSheet;
+  b.querySelector('[data-code]').onclick = () => { sfx.click(); topupSheet(); };
 }
 function quitSheet() {
   if (!bt || bt.done) return;
@@ -4403,6 +4404,7 @@ function renderShop() {
   };
   shop.innerHTML = `${[...Object.values(CHESTS), SPELL_CHEST, PAINT_CHEST].map(chest).join('')}
     <aside class="tk-side">
+      <button class="tk-mini" id="shop-topup" style="--c:#45e3ff"><b>TOP UP</b><small>PAKET HEMAT</small></button>
       <button class="tk-mini" id="shop-energy" style="--c:#ffd34a"><span class="bolt-ico"></span><b>ENERGI +${REFILL.energy}</b><small>${IC.gem}${REFILL.diamond}</small><small>SISA ${left}/${REFILL.perDay} HARI INI</small></button>
       <button class="tk-mini" data-gudang-go style="--c:${full >= 0.9 ? '#ff5a5a' : '#45e3ff'}"><b>GUDANG</b><strong>${state.inv.length}</strong><small>DARI ${INV_MAX} TEMPAT</small><i style="--p:${Math.round(full * 100)}%"></i></button>
       <button class="tk-mini" data-spells-go style="--c:#ff8a4a"><b>ATUR SPELL</b><span class="tk-sp">${state.spells.deck.map(spellIcon).join('')}</span><small>${state.spells.deck.length}/${SPELL_SLOTS} KEPASANG</small></button>
@@ -4411,7 +4413,74 @@ function renderShop() {
   for (const cv of shop.querySelectorAll('[data-chest]')) drawChest(cv, cv.dataset.chest, true);
   shop.querySelector('.bolt-ico').append(boltIcon());
   $('#shop-energy').onclick = () => { sfx.click(); energySheet(); };
+  $('#shop-topup').onclick = () => { sfx.click(); topupSheet(); };
   shop.querySelector('[data-gudang-go]').onclick = () => { sfx.click(); kTab = 'gudang'; go('koleksi'); };
+}
+// TOP UP through Saweria (supabase/topup.sql): the player pays there with the own code in the message, the server stores the payment and
+// the game adds it once. The number of every payment is kept in the save itself, so diamonds and numbers always travel together.
+const SAWERIA = 'https://saweria.co/MechaIndonesia', TOPUP_AT = 'bmt.topup'; // TOPUP_AT: when the player went to pay; asked for at the next start too, for three days
+const TOPUP_COL = { PEMULA: '#6fe39a', KOMANDAN: '#ffd34a', SULTAN: '#ff8fd0', DIAMOND: '#45e3ff', KOIN: '#ffc938', AUTO30: '#b79bff', AUTOFULL: '#b79bff' }, TOPUP_NAMA = { AUTO30: 'AUTO 30 HARI', AUTOFULL: 'AUTO SELAMANYA' }, TOPUP_TAG = { PEMULA: 'CUMA 1X SEUMUR AKUN', KOMANDAN: 'PALING PAS', SULTAN: 'PALING LENGKAP' };
+async function takeTopup() {
+  const r = await arenaRpc('topup_state'), baru = r.masuk.filter(([no]) => !state.topup.includes(no)); let dia = 0, koin = 0, auto = 0; const tk = {};
+  setPerks(r);
+  if (baru.length) {
+    for (const [no, h] of baru) { state.topup.push(no); dia += h.diamond || 0; koin += h.coin || 0; if (h.auto) auto = 1; for (const [g, n] of Object.entries(h.tickets || {})) tk[g] = (tk[g] || 0) + n; }
+    state.diamond += dia; state.coin += koin; for (const g in tk) state.tickets = { ...state.tickets, [g]: (state.tickets?.[g] || 0) + tk[g] };
+    localStorage.removeItem(TOPUP_AT); save(true); renderTop(); if (screen === 'toko') renderShop();
+    const got = [dia && `${nf(dia)} DIAMOND`, koin && `${nf(koin)} KOIN`, ...Object.entries(tk).map(([g, n]) => `${n} TIKET ${g}`), auto && `AUTO ${autoText()}`].filter(Boolean);
+    sfx.done(); fx.rarity(4, '#45e3ff', `+${got[0]}`, null); toast(`TOP UP MASUK · ${got.join(' + ')} · MAKASIH!`);
+  }
+  return { ...r, baru: baru.length };
+}
+async function topupSheet() {
+  const box = openSheet('TOP UP', '<div class="tu"><p class="note">NGAMBIL DAFTAR HARGA...</p></div>').firstElementChild;
+  let r; try { r = await takeTopup(); } catch (e) { box.innerHTML = `<p class="note">${e.status === 404 ? 'TOP UP BELUM DIBUKA.' : escH(errText(e))}</p>`; return; }
+  const L = r.barang, rp = (n) => `Rp${nf(n)}`;
+  // HEMAT: against the cheapest single prices of this same list. Tickets are not sold alone: S counts as 600 diamond, SS as 2.000, SSS as 5.000. AUTO: its own price, days by that of AUTO 30 HARI
+  const harga = (k, n) => n * Math.min(...L.filter((b) => b.jenis === k && b.koin + b.diamond + b.bonus <= n).map((b) => b.rp / (b.koin + b.diamond + b.bonus))); // n pieces, by the cheapest pack that is not bigger
+  const hariRp = L.filter((b) => b.jenis === 'AUTO30').map((b) => b.rp / b.auto)[0] || 0, auto = (b) => (autoEver() ? 0 : b.auto || 0), autoRp = (b) => (auto(b) === 9999 ? L.find((x) => x.jenis === 'AUTOFULL').rp : auto(b) * hariRp);
+  // the SSS ticket of this week is gone: KOMANDAN gives an SS ticket in its place, SULTAN 5.000 diamond (topup_beri in topup.sql)
+  const tk = (b) => (b.tiket.SSS && !r.sss ? { ...b.tiket, SSS: 0, SS: b.tiket.SS + (b.jenis === 'KOMANDAN' ? 1 : 0) } : b.tiket), ganti = (b) => (b.tiket.SSS && !r.sss && b.jenis !== 'KOMANDAN' ? 5000 : 0);
+  const satuan = (b) => Math.floor((autoRp(b) + harga('DIAMOND', b.diamond + b.bonus + ganti(b) + (tk(b).S || 0) * 600 + (tk(b).SS || 0) * 2000 + (tk(b).SSS || 0) * 5000) + harga('KOIN', b.koin)) / 1000) * 1000;
+  const daftar = () => {
+    const tiket = (b) => Object.entries(tk(b)).filter(([, n]) => n).map(([g, n]) => `<span style="--g:${GRADE_COLOR[g]}">${n}x TIKET ${g}</span>`).join('') + (ganti(b) ? `<span style="--g:#45e3ff">+${nf(ganti(b))} DIAMOND</span>` : '') + (auto(b) ? `<span style="--g:${TOPUP_COL.AUTO30}">AUTO ${b.auto === 9999 ? 'SELAMANYA' : `${b.auto} HARI`}</span>` : '');
+    const kartu = (b) => { const s = satuan(b), off = b.jenis === 'PEMULA' && !r.pemula; return `<button class="tu-pk ${b.jenis === 'KOMANDAN' ? 'on' : ''}" style="--c:${TOPUP_COL[b.jenis]}" data-beli="${L.indexOf(b)}" ${off ? 'disabled' : ''}>
+      <small>${off ? 'UDAH DIAMBIL' : TOPUP_TAG[b.jenis]}</small><i class="tu-hm">HEMAT<b>${Math.floor((1 - b.rp / s) * 100)}%</b></i><canvas class="px" data-art="t_${b.jenis.toLowerCase()}"></canvas><b class="tu-nm">${b.jenis}</b>
+      <span class="tu-dm">${IC.gem}${nf(b.diamond + b.bonus)}</span><span class="tu-bn">${nf(b.diamond)} <em>+${nf(b.bonus)} BONUS</em></span><span class="tu-kn">${IC.coin}${nf(b.koin)} KOIN</span><span class="tu-tk">${tiket(b)}</span>
+      <u>SATUAN <s>${rp(s)}</s></u><strong>${rp(b.rp)}</strong></button>`; };
+    const satu = (b, i) => { const n = b.koin || b.diamond; return `<button class="tu-st" style="--c:${TOPUP_COL[b.jenis]}" data-beli="${L.indexOf(b)}"><canvas class="px" data-art="t_${b.jenis === 'KOIN' ? 'koin' : 'gem'}${i + 1}"></canvas><b>${nf(n + b.bonus)}</b><small>${b.bonus ? `${nf(n)} <em>+${nf(b.bonus)} BONUS</em>` : b.jenis}</small><strong>${rp(b.rp)}</strong></button>`; };
+    const kartuAuto = (b, i) => `<button class="tu-st tu-au" style="--c:${TOPUP_COL[b.jenis]}" data-beli="${L.indexOf(b)}" ${autoEver() ? 'disabled' : ''}><canvas class="px" data-art="t_auto${i + 1}"></canvas><b>${TOPUP_NAMA[b.jenis]}</b><small>${i ? 'SEKALI BAYAR' : 'MESIN TARUNG SENDIRI'}</small><strong>${rp(b.rp)}</strong></button>`;
+    box.innerHTML = `<div class="tu-paket">${['PEMULA', 'KOMANDAN', 'SULTAN'].map((k) => L.find((b) => b.jenis === k)).filter(Boolean).map(kartu).join('')}</div>
+      ${AUTO_LOCK ? `<div class="tu-satuan">${L.filter((b) => TOPUP_NAMA[b.jenis]).map(kartuAuto).join('')}</div>${state.autoUntil ? `<p class="note">AUTO ${autoOn() ? `KEBUKA ${autoText()}${autoEver() ? '' : '. Yang dibeli nambah dari tanggal itu'}` : 'LAGI KEKUNCI'}.</p>` : ''}` : ''}
+      ${['DIAMOND', 'KOIN'].map((k) => `<div class="tu-satuan">${L.filter((b) => b.jenis === k).map(satu).join('')}</div>`).join('')}
+      <p class="note">HEMAT dibanding beli satuan sebanyak itu di sini. Tiket nggak dijual satuan, jadi dihitung setara: S 600, SS 2.000, SSS 5.000 diamond. Tiket SSS cuma 1x seminggu dari semua paket, pembelian berikutnya di minggu itu diganti: KOMANDAN 1 tiket SS, SULTAN 5.000 diamond. Belum cukup umur? Minta izin orang tua dulu.</p>`;
+    box.querySelectorAll('[data-art]').forEach((cv) => drawChest(cv, cv.dataset.art));
+    box.querySelectorAll('[data-beli]').forEach((el) => { el.onclick = () => { sfx.click(); bayar(L[el.dataset.beli]); }; });
+  };
+  const cek = async () => {
+    const msg = box.querySelector('[data-msg]'); if (msg) msg.textContent = 'NGECEK...';
+    let say; try { const x = await takeTopup(); if (x.baru) r = x; say = x.baru ? 'Udah masuk. Makasih!' : 'Belum masuk. Kalau udah bayar, tunggu semenit terus pencet CEK.'; } catch (e) { say = errText(e); }
+    if (msg) msg.textContent = say;
+  };
+  const bayar = async (b) => {
+    const teks = `${r.kode} ${b.jenis}`;
+    box.innerHTML = '<p class="note">NYIAPIN PEMBAYARAN...</p>';
+    const nom = Number(await arenaRpc('topup_pesan', { p_jenis: b.jenis, p_harga: b.rp }).catch(() => 0)) || b.rp; // an amount of one's own; without it the code alone has to do
+    if (!box.isConnected) return;
+    box.innerHTML = `<div class="tu-bayar"><button class="tu-kode" data-salin><small>PESAN</small><b>${teks}</b><em>SALIN</em></button><button class="tu-kode tu-nom" data-salin-rp><small>NOMINAL</small><b>${rp(nom)}</b><em>SALIN</em></button>
+      <ol><li>Pencet BAYAR, pesannya kesalin sendiri.</li><li>Di Saweria, tempel di kolom <b>PESAN</b> dan isi nominal <b>PERSIS ${rp(nom)}</b>.</li><li>Abis bayar, balik ke sini. Isinya masuk sendiri.</li></ol>
+      <div class="actions"><a class="btn" href="${SAWERIA}" target="_blank" rel="noopener" data-bayar>BAYAR DI SAWERIA</a><button class="btn btn-ghost" data-cek>CEK</button><button class="btn btn-ghost" data-balik>GANTI</button></div>
+      <p class="note" data-msg>Pesan dan angka belakang nominalnya itu tanda pembayaran ini punya lu. Jangan diubah atau dibuletin.</p></div>`;
+    const salin = async (x = teks) => { try { await navigator.clipboard.writeText(x); toast(`${x} KESALIN`); } catch { toast(`NGGAK BISA NYALIN · CATAT: ${x}`); } };
+    box.querySelector('[data-salin]').onclick = () => { sfx.click(); salin(); };
+    box.querySelector('[data-salin-rp]').onclick = () => { sfx.click(); salin(String(nom)); };
+    box.querySelector('[data-bayar]').onclick = () => { sfx.click(); salin(); localStorage.setItem(TOPUP_AT, Date.now()); };
+    box.querySelector('[data-cek]').onclick = () => { sfx.click(); cek(); };
+    box.querySelector('[data-balik]').onclick = () => { sfx.click(); daftar(); };
+  };
+  const balik = () => { if (!box.isConnected) document.removeEventListener('visibilitychange', balik); else if (!document.hidden && localStorage.getItem(TOPUP_AT)) cek(); }; // back from Saweria
+  document.addEventListener('visibilitychange', balik);
+  daftar();
 }
 document.addEventListener('click', (e) => {
   const o = e.target.closest('[data-odds]');
@@ -4607,7 +4676,11 @@ async function checkPrizes() {
   // finished weeks: asked once a day, and again when a new week starts
   const day = [myId(), today(), weekId(), warWeek()].join('|'), asked = localStorage.getItem('bmt.prizeDay') === day;
   let ok = true;
-  if (AUTO_LOCK && !asked) await redeemPerks().then(setPerks, (e) => { ok = e.status === 404; });
+  // once a day until when AUTO is open; and paid, but the game was closed before it came in
+  if ((AUTO_LOCK && !asked) || Date.now() - localStorage.getItem(TOPUP_AT) < 3 * 864e5) await takeTopup().then(() => {
+    const sisa = state.autoUntil - nowDate().getTime();
+    if (AUTO_LOCK && !asked && sisa > 0 && !autoEver() && (!state.seen.auto || sisa < 3 * 864e5)) { state.seen.auto = true; save(); toast(`AUTO KEBUKA ${autoText()} · ABIS ITU LEWAT TOP UP`); }
+  }, (e) => { ok = e.status === 404; });
   if (!asked) await clanPrizes().catch((e) => { ok &&= e.status === 404; }); // server without clan.sql or no internet: skipped
   syncFlair(null, true).catch(() => {}); // the server is told about a new border, new titles, and once a day the power
   if (state.tn?.ends && Date.now() > state.tn.ends + 31 * 60000) {
@@ -5087,7 +5160,7 @@ function redeemSheet() {
   const have = TICKETS.filter((g) => state.tickets?.[g] > 0).map((g) => `TIKET ${g} x${state.tickets[g]}`).join(' · ');
   const body = openSheet('REDEEM CODE', `<p>Masukin kode hadiah dari Atmin.</p>
     <input class="name-in" maxlength="32" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="KODE">
-    <p class="note" data-err></p>${have ? `<p class="note">PUNYA: ${have} · pakai di RAKIT</p>` : ''}${AUTO_LOCK && autoOn() ? `<p class="note">AUTO KEBUKA ${autoText()}</p>` : ''}
+    <p class="note" data-err></p>${have ? `<p class="note">PUNYA: ${have} · pakai di RAKIT</p>` : ''}${AUTO_LOCK && state.autoUntil && autoOn() ? `<p class="note">AUTO KEBUKA ${autoText()}</p>` : ''}
     <div class="actions"><button class="btn btn-big" data-ok>REDEEM</button></div>`);
   const input = body.querySelector('input'), err = body.querySelector('[data-err]'), ok = body.querySelector('[data-ok]');
   input.addEventListener('input', () => { input.value = input.value.toUpperCase().replace(/[^A-Z0-9 -]/g, ''); }); // codes may have spaces
@@ -5122,7 +5195,7 @@ function redeemSheet() {
 $('#m-tutorial').addEventListener('click', () => { state.seen = blank().seen; warAt.war = warAt.expo = warT = 0; save(); go('hangar'); intro(); });
 $('#m-reset').addEventListener('click', () => {
   if (!confirm('Hapus semua mecha, koin dan progres di perangkat ini? Tidak bisa dibatalkan.')) return;
-  state = blank(); save(); localStorage.removeItem('bmt.prizeDay'); // what codes opened is asked again
+  state = { ...blank(), topup: state.topup }; save(); localStorage.removeItem('bmt.prizeDay'); // what codes opened is asked again; paid diamonds are not given a second time
   location.reload();
 });
 $('#m-acc').addEventListener('click', async (e) => {

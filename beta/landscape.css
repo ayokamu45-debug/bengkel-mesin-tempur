@@ -1074,6 +1074,7 @@ button.lk-opt:hover { border-color: #4fa8ff; }
   .res-tray .res + .res::before { content: ""; position: absolute; left: -2px; top: 7px; bottom: 7px; width: 2px; background: #24374d; transform: skewX(-20deg); }
   .res-tray .r-energy { color: #ffd34a !important; }
   .res-tray .r-diamond { color: #9ff0ff !important; }
+  body[data-screen="hangar"] .res-tray .r-diamond::after { content: '+'; margin-left: 2px; padding: 0 4px; line-height: 15px; color: #0b1320; background: #45e3ff; }
   .res-tray .r-coin { color: #ffc938 !important; }
   .res-tray .res:hover { background: none !important; color: #fff !important; }
   .top-utils { gap: 2px !important; }
@@ -1551,7 +1552,7 @@ button.lk-opt:hover { border-color: #4fa8ff; }
   .tk-buy .btn small { display: flex; align-items: center; justify-content: center; gap: 3px; margin: 2px 0 0; font-size: 12px; }
   .tk-buy .btn.low { filter: grayscale(0.7) brightness(0.75); }
   .tk-buy em { position: absolute; right: 4px; top: 4px; padding: 1px 4px; font-style: normal; font-size: 10px; color: #fff; background: #c0283c; }
-  .tk-side { display: grid; grid-template-rows: repeat(3, 1fr); gap: 10px; min-height: 0; }
+  .tk-side { display: grid; grid-template-rows: repeat(4, 1fr); gap: 10px; min-height: 0; }
   .tk-mini { display: grid; align-content: center; justify-items: center; gap: 6px; padding: 8px; color: var(--ink); background: #0b1320; border: 2px solid color-mix(in srgb, var(--c) 60%, #0b1320); clip-path: var(--notch); }
   .tk-mini:hover { border-color: var(--c); }
   .tk-mini b { font-size: 13px; color: var(--c); }
