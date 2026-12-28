@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Turnamen Arena · Bengkel Mesin Tempur</title>
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tiny5&display=swap">
+<link rel="stylesheet" href="flair.css?v=1">
+<link rel="stylesheet" href="turnamen.css?v=2">
+<!--PRE--><link rel="modulepreload" href="js/turnamen.js?v=5"><link rel="modulepreload" href="js/data.js?v=11"><link rel="modulepreload" href="js/mecha2d.js?v=100"><link rel="modulepreload" href="js/rules.js?v=95"><link rel="modulepreload" href="js/portrait.js?v=100"><link rel="modulepreload" href="js/music.js?v=2"><link rel="modulepreload" href="js/combat.js?v=95"><link rel="modulepreload" href="js/tn-duel.js?v=3"><link rel="modulepreload" href="js/tn-lineup.js?v=4"><link rel="modulepreload" href="js/tn-duelview.js?v=5"><link rel="modulepreload" href="js/border-list.js?v=1"><link rel="modulepreload" href="js/border.js?v=2"><link rel="modulepreload" href="js/flair.js?v=2"><link rel="modulepreload" href="js/title.js?v=1"><link rel="modulepreload" href="js/mecha_art.js?v=15"><link rel="modulepreload" href="js/event_art.js?v=3"><link rel="modulepreload" href="js/acc_art.js?v=8"><link rel="modulepreload" href="js/land_art.js?v=12"><link rel="modulepreload" href="js/hover_art.js?v=6"><link rel="modulepreload" href="js/war_art.js?v=5"><link rel="modulepreload" href="js/air_art.js?v=4"><link rel="modulepreload" href="js/car_art.js?v=3"><link rel="modulepreload" href="js/tn-stage.js?v=1"><link rel="modulepreload" href="js/tn-fx.js?v=1"><link rel="modulepreload" href="js/pixfont.js"><link rel="modulepreload" href="js/perf.js?v=2"><link rel="modulepreload" href="js/mecha_art_data.js"><link rel="modulepreload" href="js/foe_art.js?v=5"><link rel="modulepreload" href="js/item_ico.js?v=2"><link rel="modulepreload" href="js/land_art_data.js"><link rel="modulepreload" href="js/hover_art_data.js"><link rel="modulepreload" href="js/war_art_data.js"><link rel="modulepreload" href="js/air_art_data.js"><link rel="modulepreload" href="js/car_art_data.js"><!--/PRE-->
+</head>
+<body>
+<div id="lobby">
+  <header class="top">
+    <button class="me" id="me" aria-label="Profil: border"></button>
+    <nav role="tablist" id="tabs"><button data-tab="arena">ARENA</button><button data-tab="border">BORDER</button><button data-tab="title">TITLE</button><button data-tab="rank">PERINGKAT</button></nav>
+    <button class="x" id="out" onclick="parent.bmtArena?.close()" aria-label="Keluar dari arena">X</button>
+  </header>
+  <main id="view"></main>
+</div>
+<div id="duel" hidden></div>
+<div id="pop" role="dialog" aria-modal="true" hidden></div>
+<script type="module" src="js/turnamen.js?v=5"></script>
+</body>
+</html>

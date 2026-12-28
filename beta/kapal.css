@@ -1,0 +1,22 @@
+/* KELAS KAPAL: the window behind the command tower */
+.sheet-box:has(.kp) { max-width: 700px; }
+.kp { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 12px; align-items: start; }
+.kp-pic { position: relative; background: radial-gradient(circle at 50% 60%, #1c3350, #0a101c 72%); border: 2px solid #22405c; padding: 6px; text-align: center; }
+.kp-pic img { width: 100%; height: 128px; object-fit: contain; image-rendering: pixelated; display: block; }
+.kp-pic b { display: block; color: var(--cyan); font-size: 13px; letter-spacing: 0.06em; }
+.kp-pic small { color: var(--dim); font-size: 10.5px; line-height: 1.35; display: block; margin-top: 2px; }
+.kp-tab { display: flex; gap: 6px; margin-top: 6px; }
+.kp-tab button { flex: 1; background: #14202e; border: 1px solid #22405c; color: var(--dim); font-weight: 800; font-size: 11px; padding: 8px 4px; min-height: 36px; }
+.kp-tab button.on { background: #1d3a52; color: #fff; border-color: var(--cyan); }
+.kp-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding: 4px 8px; background: #101a26; border-left: 3px solid #2f6288; margin-bottom: 5px; font-size: 12px; align-items: center; }
+.kp-row b { font-size: 13px; white-space: nowrap; } .kp-row b i { font-style: normal; color: #57e08a; }
+.kp-row small { grid-column: 1 / -1; color: var(--dim); font-size: 10.5px; }
+.kp-need { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+.kp-need span { padding: 5px 8px; background: #2a1520; color: #ff9aa8; font-size: 11px; font-weight: 800; } .kp-need span.ok { background: #12301f; color: #7dedaa; }
+.kp-bar { height: 12px; background: #26384c; margin: 8px 0 4px; } .kp-bar i { display: block; height: 100%; background: #ffd34a; }
+.kp-go { width: 100%; }
+.kp-links { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 8px; }
+.kp-links button { background: #14202e; border: 1px solid #22405c; color: #cfe2f2; font-weight: 800; font-size: 11px; padding: 10px 4px; min-height: 40px; }
+.kp-up { text-align: center; } .kp-up img { width: min(100%, 380px); height: 150px; object-fit: contain; image-rendering: pixelated; }
+@media (max-width: 560px) { .kp { grid-template-columns: 1fr; } .kp-pic img { height: 130px; } .kp-links { grid-template-columns: repeat(2, 1fr); } }
+.kp .note [data-kp-left] { color: #ffd34a; }
