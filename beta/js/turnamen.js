@@ -7,7 +7,7 @@ import { ROLES, synergyOf } from './rules.js?v=95';
 import { portrait } from './portrait.js?v=100';
 import { createMusic } from './music.js?v=2';
 import { combatStats } from './combat.js?v=95';
-import { newDuel, synText, gradeBonus } from './tn-duel.js?v=3';
+import { newDuel, replay, synText, gradeBonus } from './tn-duel.js?v=3';
 import { createLineup, PLACE } from './tn-lineup.js?v=4';
 import { createDuelView, icon } from './tn-duelview.js?v=5';
 import { BORDERS } from './border-list.js?v=1';
@@ -63,6 +63,15 @@ const tierList = () => { const n = me().trophy, gem = S.season.prizes.tier; retu
 const prizeText = (t) => Object.entries(t).map(([k, n]) => `${n} ${k === 'EX' ? 'TIKET SUPER LUCKY' : `TIKET ${k}`}`).join(' + ');
 const prizeList = () => { let from = 1; return `<div class="prz">${S.season.prizes.rank.map((r) => { const a = from; from = r.to + 1; return `<span>PERINGKAT ${a === r.to ? a : `${a} - ${r.to}`}<b>${prizeText(r.tickets)}</b></span>`; }).join('')}</div>`; };
 const leftText = () => { const s = Math.max(0, S.season.left_s - (performance.now() - S.at) / 1000), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600); return s <= 0 ? 'UDAH SELESAI' : d ? `${d} HARI ${h} JAM` : h ? `${h} JAM ${Math.floor((s % 3600) / 60)} MENIT` : `${Math.max(1, Math.ceil(s / 60))} MENIT`; };
+// The Edge Function has 500,000 calls a month. supabase/turnamen-hemat.sql answers what needs no rules of the game; null = not sure, or not installed: the old way.
+const QUICK = 'bmt.tn.cepat', V = 2; // V: ENGINE in js/online.js
+async function quick(name, args = {}) {
+  let off = {}; try { off = JSON.parse(localStorage.getItem(QUICK)) || {}; } catch { /* nothing kept */ }
+  const rest = (k, h) => { off[k] = Date.now() + h * 36e5; try { localStorage.setItem(QUICK, JSON.stringify(off)); } catch { /* asked again */ } };
+  if (Date.now() < off.all || Date.now() < off[name]) return null;
+  try { const r = await host.rpc(name, { p_v: V, ...args }); if (name === 'tn_near' ? !r : args.p_next && r && !r.next) rest('tn_near', 6); return r; } // too few players near me: bots come from the old way
+  catch (e) { if (e.status === 404) rest('all', 24); if (e.code === 'P0001') throw e; return null; }
+}
 const spent = () => S?.me && !S.me.left; // no attacks left today
 const live = () => S?.season?.live && S.season.left_s - (performance.now() - S.at) / 1000 > 0;
 
@@ -78,7 +87,7 @@ let foeN = 0; // only the newest list counts: it is the one the server attacks f
 async function loadFoes(got) { // got: a list that came along with a result
   const n = ++foeN; foes = null; foesErr = ''; paintList();
   if (spent()) return; // nobody to attack today: the list is not asked for
-  let l = null, err = ''; try { l = await faces(got || (await host.edge({ act: 'foes' })).foes); } catch (e) { err = errText(e); }
+  let l = null, err = ''; try { l = await faces(got || await quick('tn_near') || (await host.edge({ act: 'foes' })).foes); } catch (e) { err = errText(e); }
   if (n !== foeN) return;
   foes = l; foesErr = err; paintList();
 }
@@ -103,7 +112,7 @@ async function boot() {
     if (live() && team.length === 3 && !sameTeam()) try { await pushTeam(); if (!S.me) await refresh(); } catch (e) { if (e.status !== 400) throw e; no = foesErr = errText(e); }
     if (!early) show();
     if (live() && S.me) loadFoes();
-    const f0 = S.flair, [f, coin, prize] = await Promise.all([syncTitles(), S.me?.coin ? host.take().catch(() => 0) : 0, S.season.final ? host.claim().catch(() => null) : null]);
+    const f0 = S.flair, [f, coin, prize] = await Promise.all([syncTitles(), S.me?.coin ? host.take(S.me.coin).catch(() => 0) : 0, S.season.final ? host.claim().catch(() => null) : null]);
     if (S.flair === f0) { S.flair = f; paintMe(); } // a border picked meanwhile is newer
     if (duel || busy) return;
     if (no) ask('TIM DITOLAK', `${esc(no)}<small>Ganti mesinnya dulu.</small>`, [['OKE', () => {}]]); else if (prize) prizePop(prize); else if (S.news) newsPop(coin); else if (late) ask('HASIL KEKIRIM', `Tarung lu yang tadi udah kecatat: <b class="${late.win ? 'up' : 'dn'}">${late.win ? 'MENANG' : 'KALAH'} ${signed(late.da)} TROFI</b>`, [['OKE', () => {}]]);
@@ -199,7 +208,8 @@ async function attack(what) {
   let m; try {
     if (await sendPending()) await refresh(); // a new fight would turn an unsent win into a loss
     if (localStorage.getItem(PEND)) throw new TypeError();
-    m = await send({ act: 'start', ...what, key: tapKey, units: team }); tapKey = ''; await faces([m.foe]);
+    const limit = foes?.[what.i]?.bot && 'pw' in foes[what.i]; // a bot that is only for teams up to some power
+    m = (!limit && sameTeam() && await quick('tn_go', { p_have: S.me.team, p_key: tapKey.slice(0, 40), ...(what.revenge == null ? { p_i: what.i } : { p_revenge: what.revenge }) })) || await send({ act: 'start', ...what, key: tapKey, units: team }); tapKey = ''; await faces([m.foe]);
   } catch (e) { busy = false; return ask('GAGAL MULAI', esc(errText(e)), [['OKE', async () => { try { await refresh(); } catch { /* shown on the next try */ } paintList(); if (live() && !busy) loadFoes(); }]]); }
   busy = false; modal(false); foes = null;
   if (S.me) S.me.left = m.left;
@@ -221,14 +231,15 @@ function fight(m) {
     const r0 = rankOf(old);
     localStorage.setItem(PEND, JSON.stringify({ id: m.id, mine, who: host.id() }));
     ask('SEBENTAR', 'Hasilnya lagi dicek server...', []);
-    let r; try { r = await send({ act: 'finish', id: m.id, mine, next: !spent() }); } catch (e) {
+    let won = false; try { won = replay(m.a, m.b, m.seed, mine).winner === 0; } catch { /* given up */ } // the same look the server takes
+    let r; try { r = (!won && await quick('tn_lose', { p_id: m.id, p_next: !spent() })) || await send({ act: 'finish', id: m.id, mine, next: !spent() }); } catch (e) {
       if (e.status === 400) localStorage.removeItem(PEND);
       return ask('HASIL BELUM KEKIRIM', `${esc(errText(e))}<small>Buka arena lagi dalam 30 menit biar hasilnya kekirim. Lewat dari itu dihitung kalah.</small>`, [['COBA LAGI', () => finish(mine, why)], ['LOBI', back]], 'lose');
     }
     localStorage.removeItem(PEND); next = r.next; tops = {};
     const had = new Set(S.titles || []);
-    await refresh().catch(() => {}); if (S.me) S.me.trophy = r.trophy;
-    const coin = r.win ? await host.take().catch(() => 0) : 0, r1 = rankOf(r.trophy), fresh = (S.titles || []).filter((k) => !had.has(k));
+    const now = await refresh().then(() => true, () => false); if (S.me) S.me.trophy = r.trophy;
+    const coin = r.win ? await host.take(now ? S.me?.coin : undefined).catch(() => 0) : 0, r1 = rankOf(r.trophy), fresh = (S.titles || []).filter((k) => !had.has(k));
     if (fresh.length) S.flair = await syncTitles();
     r.win ? sfx.win() : sfx.lose();
     ask(r.win ? 'MENANG!' : 'KALAH', `${why === 'waktu' ? 'Waktu habis, dihitung dari sisa HP.<br>' : ''}<span class="tro ${r.win ? 'up' : 'dn'}">${signed(r.da)} TROFI${coin ? ` · +${num(coin)} KOIN` : ''}</span>${rankBar(r.trophy)}${r1 !== r0 && r.win ? `<p class="up"><b>NAIK TIER: ${r1[1]}!</b></p>` : ''}<small>Sisa jatah hari ini: ${S.me?.left ?? 0}x</small>`,

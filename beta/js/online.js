@@ -20,8 +20,8 @@ const LKEY = 'bmt.lv'; // LEVEL PEMAIN (supabase/level.sql): the same for its co
 const cc = () => (localStorage.getItem(CKEY) === '1' ? ',clan,juara' : '') + (localStorage.getItem(LKEY) ? ',lv' : '');
 // ---- photos ----
 // A photo weighs far more than the text around it, so lists come without photos: each one is fetched once, kept on this device
-// and looked at again after two weeks, or after three days when there was none. FACES holds id -> { a: photo or null, t: when }.
-const FKEY = 'bmt.faces', DAY = 864e5, FACE_MAX = 120, BARE_MAX = 400; // BARE: people without a photo, they weigh next to nothing
+// and looked at again after a month, or after a week when there was none. FACES holds id -> { a: photo or null, t: when }.
+const FKEY = 'bmt.faces', DAY = 864e5, FACE_MAX = 200, BARE_MAX = 400; // BARE: people without a photo, they weigh next to nothing
 let faces = {};
 try { faces = JSON.parse(localStorage.getItem(FKEY)) || {}; } catch { faces = {}; }
 const keepFaces = () => {
@@ -29,10 +29,10 @@ const keepFaces = () => {
   for (const id of [...ids.filter((k) => faces[k].a).slice(FACE_MAX), ...ids.filter((k) => !faces[k].a).slice(BARE_MAX)]) delete faces[id];
   try { localStorage.setItem(FKEY, JSON.stringify(faces)); } catch { localStorage.removeItem(FKEY); } // storage full: the save goes first
 };
-// rows with user_id; the photo goes into row.profiles, or into the row itself
-export async function withFaces(rows) {
+// rows with user_id; the photo goes into row.profiles, or into the row itself. max: only the first so many may be asked for, the others show what is kept here
+export async function withFaces(rows, max = Infinity) {
   const now = Date.now(), put = (r) => { const p = r.profiles || r; if (r.user_id) p.avatar = faces[r.user_id]?.a || null; };
-  const ids = [...new Set(rows.map((r) => r.user_id))].filter((id) => id && !(now - faces[id]?.t < (faces[id]?.a ? 14 : 3) * DAY));
+  const ids = [...new Set(rows.slice(0, max).map((r) => r.user_id))].filter((id) => id && !(now - faces[id]?.t < (faces[id]?.a ? 30 : 7) * DAY));
   if (ids.length) {
     try {
       const got = await req(`/rest/v1/profiles?id=in.(${ids.join(',')})&select=id,avatar`, { auth: false });

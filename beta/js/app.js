@@ -22,19 +22,19 @@ import { SPELLS, HIT, SIEGE, SPELL_CHEST, SPELL_SLOTS, SPELL_MAX, spellK, spellN
 import { eventIntro } from './event_intro.js?v=3';
 import './sub_art.js?v=1';
 import './mecha_pix.js?v=1';
-import { playShow } from './pamer.js?v=1';
-import { auraOn, setAura } from './pad_aura.js?v=2';
+import { playShow } from './pamer.js?v=2';
+import { auraOn, setAura } from './pad_aura.js?v=3';
 import { gradeTag } from './grade.js?v=1';
 import { STAR, EMAS_PRICE, EMAS_WEEK, rollStar, standIn, wheelItems } from './parts_pixel.js?v=1';
 import { createWheel } from './wheel.js?v=92';
-import { createBaseView as createHangar } from './baseview.js?v=130';
+import { createBaseView as createHangar } from './baseview.js?v=131';
 import { hemat, hematMode, setHematMode, onHemat } from './perf.js?v=2';
 import { createFx } from './fx.js';
 import { createMusic } from './music.js?v=2';
 import { portrait } from './portrait.js?v=100';
 import { layers } from './walk.js';
 import { createRTS, canLead, LEADER_MIN_GRADE } from './rts.js?v=114';
-import { createAdu } from './adu.js?v=1';
+import { createAdu } from './adu.js?v=2';
 import { createRTSView } from './rtsview.js?v=127';
 import { createPlay } from './op/play.js?v=4';
 import { machineOf, boons, spellsOf, skillsOf } from './op/setup.js?v=4';
@@ -47,8 +47,8 @@ import { icoRows, hasIco } from './item_ico.js?v=2';
 import { drawScene } from './scene.js?v=4';
 import { TITLES, titleHtml } from './title.js?v=1';
 import { drawClanBase } from './clan_base.js?v=1';
-import { RAIDS, LAND_PCT, JAGA_COIN, JAGA_MAX, guardOf, guardsFrom, cleanUnit, robotPicks, keepRaid, lostRaid } from './serbu.js?v=1';
-import { playWar, tally, ROUND } from './perang.js?v=1';
+import { RAIDS, LAND_PCT, JAGA_COIN, JAGA_MAX, guardOf, guardsFrom, cleanUnit, robotPicks, keepRaid, lostRaid } from './serbu.js?v=2';
+import { playWar, tally, ROUND } from './perang.js?v=2';
 import { CLANS, KEYS as CLAN_KEYS, LANDS, PRIZE as CLAN_PRIZE, NEED as CLAN_NEED, DAY_MAX, art as clanArt, warWeek, bonusOf, isJuara, clanMark, wreath, loadMap, landAt, leader, paintMap } from './clan.js?v=1';
 import { badgeEl, borderNow } from './flair.js?v=2';
 import { borderOf } from './border-list.js?v=1';
@@ -56,7 +56,7 @@ import { QUESTS, STEPS, LOGIN } from './quest.js?v=1';
 import { kiriman, warmKiriman, LETTERS } from './kiriman.js?v=1';
 import { XP, lvOf, lvAt, lvTag } from './level.js?v=1';
 import { KAPAL, KAPAL_MAX, ROMAWI, gajiLeader, lama, sisa } from './ship.js?v=1';
-import { sendLv, serbuState, serbuGuard, serbuStart, serbuEnd, pasukanState, perangState, clanState, clanJoin, clanAim, clanClaim, clanHit, clanChatFetch, clanSay, clanReport, chatUnread, withFaces, weekRank, bossState, bossHit, bossClaim, cloudSwap, onlineReady, myProfile, setName, NAME_RE, submitScore, leaderboard, myId, cachedProfile, setAvatar, claimRewards, account, googleReady, googleCheck, googleStart, signOut, takeRedirect, cloudGet, cloudPut, arenaRpc, arenaCall, keepFlair, cloudAt, videoWeeks, videoSend, redeemCode, forumList, forumThread, forumAsk, forumAnswer, forumReport, chatFetch, chatSend, chatReport, cleanText } from './online.js?v=9';
+import { sendLv, serbuState, serbuGuard, serbuStart, serbuEnd, pasukanState, perangState, clanState, clanJoin, clanAim, clanClaim, clanHit, clanChatFetch, clanSay, clanReport, chatUnread, withFaces, weekRank, bossState, bossHit, bossClaim, cloudSwap, onlineReady, myProfile, setName, NAME_RE, submitScore, leaderboard, myId, cachedProfile, setAvatar, claimRewards, account, googleReady, googleCheck, googleStart, signOut, takeRedirect, cloudGet, cloudPut, arenaRpc, arenaCall, keepFlair, cloudAt, videoWeeks, videoSend, redeemCode, forumList, forumThread, forumAsk, forumAnswer, forumReport, chatFetch, chatSend, chatReport, cleanText } from './online.js?v=10';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -116,9 +116,9 @@ let stale = false;
 const SAVED = 'bmt.savedAt', OWNER = 'bmt.owner';
 const bootAt = Number(localStorage.getItem(SAVED)) || 0; // before anything on this page saves: an old device must not look newer than the account
 let cloudT = 0, cloudSeen = 0, cloudOn = false, pushedAt = 0;         // cloudOn: signed in with Google and this save belongs to that account
-// The server is free up to 5 GB a month, so the account's copy is sent every 10 minutes (leaving the page sends it at once),
-// and every 30 while nobody touches the screen.
-const CLOUD_MS = 10 * 60000;
+// The server is free up to 5 GB a month, so the account's copy is sent every 20 minutes (leaving the page sends it at once),
+// and every hour while nobody touches the screen.
+const CLOUD_MS = 20 * 60000;
 let touched = Date.now();
 for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => { touched = Date.now(); }, { capture: true, passive: true });
 const away = () => Date.now() - touched > 5 * 60000;
@@ -161,7 +161,7 @@ async function cloudNewer() {
 let hidAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden && Date.now() - hidAt > 60000) askClock(); // the count stands still on a sleeping phone
-  if (document.hidden) { hidAt = Date.now(); if (cloudT) pushCloud(true); } else if (cloudOn && !stale && Date.now() - hidAt > 60000) cloudNewer().catch(() => {}); // a short look at another app asks nothing
+  if (document.hidden) { hidAt = Date.now(); if (cloudT) pushCloud(true); } else if (cloudOn && !stale && Date.now() - hidAt > 5 * 60000) cloudNewer().catch(() => {}); // a short look at another app asks nothing
 });
 function goStale() {
   if (stale) return;
@@ -657,7 +657,7 @@ function go(name, arg) {
   if (name === 'expo') renderExpo();
   if (name === 'boss') { renderBoss(); if (Date.now() - bossAt > 60000 || !bossCache?.top.length) refreshBoss(); else if (bossCache.top.some((r) => r.avatar === undefined)) withFaces(bossCache.top).then(() => { if (screen === 'boss') renderBoss(); }); }
   if (name === 'event') renderEvent();
-  if (name === 'hangar' && Date.now() - bossAt > 30 * 60000) refreshBoss();
+  if (name === 'hangar' && Date.now() - bossAt > 3 * 3600e3) refreshBoss();
   if (name === 'clan') renderClan(clanStale());
   if (name === 'diskusi') renderCommunity();
   if (name === 'profil') renderProfil();
@@ -972,8 +972,9 @@ function squadBadge() {
   b.textContent = buy ? 'BUKA' : 'ISI';
   btn.title = buy ? `SLOT ${state.unlocked + 1} BISA DIBUKA (${req.cost} KOIN)` : fill ? 'ADA SLOT SKUAD KOSONG' : '';
 }
-setInterval(() => { const e0 = state.energy; renderTop(); if (state.energy !== e0) saveHere(); }, 1000);
+setInterval(() => { const e0 = state.energy; renderTop(); if (state.energy !== e0) saveHere(); if (screen === 'hangar') pemulaTick(); }, 1000);
 $('#t-energy').addEventListener('click', () => { sfx.click(); energySheet(); });
+$('#h-topup').addEventListener('click', () => { sfx.click(); topupSheet(); });
 $('#t-diamond').addEventListener('click', () => { sfx.click(); diamondSheet(); });
 $('#t-coin').addEventListener('click', () => { sfx.click(); if (screen !== 'tempur') go('toko'); });
 
@@ -1145,6 +1146,7 @@ function renderHangar() {
     plate = `<div class="h-plate empty"><p class="sc-note">Bay 02 masih kosong. Putar <b>${RODA} roda</b> buat merakit mesin pertamamu.</p></div>`;
   }
   p.innerHTML = `${plate}${homeEvents()}${homeCta(u, d)}`;
+  $('#h-topup').hidden = !state.units.length; pemulaPop();
   $('#h-quest i').hidden = !(questReady() || loginReady() || opsClaimable());
   if (u) {
     const s = sumU(u);
@@ -1353,7 +1355,8 @@ function ticketRoll(stage, items) {
 }
 
 function startDraft(name, slot, reroll, lucky = false, ticket = null, emas = false) {
-  state.draft = { picks: [], ack: 0, no: Math.max(0, ...state.units.map((u) => u.no)) + 1, name, slot, reroll, lucky, ticket, star: ticket ? null : emas ? 'TIKET' : rollStar(lucky) };
+  const hoki = !state.units.length && !state.seen.hoki && !ticket; if (hoki) state.seen.hoki = true;
+  state.draft = { hoki, picks: [], ack: 0, no: Math.max(0, ...state.units.map((u) => u.no)) + 1, name, slot, reroll, lucky, ticket, star: ticket ? null : emas ? 'TIKET' : rollStar(lucky) };
   save();
   go('gacha');
   const S = STAR[state.draft.star];
@@ -1449,7 +1452,9 @@ let curItems = [];
 // SUPER LUCKY builds scale every part's chance by its tier's lucky/normal odds (class/role wheels untouched)
 const luckyW = (it) => (LUCKY.pct[it.tier] ? { ...it, w: (it.w ?? TIER[it.tier].weight) * LUCKY.pct[it.tier] / TIER[it.tier].pct } : it);
 // what wheel `stage` of this build holds: a big pool shows a part of it, always the same one for this build
-const wheelOf = (stage, cls) => { const d = state.draft, items = poolOf(WHEELS[stage], cls); return wheelItems(d?.lucky ? items.map(luckyW) : items, `${d?.no}${d?.name}${stage}`, STAR[d?.star]?.pct); };
+// BONUS PEMAIN BARU: on the very first machine these three wheels only hold LEGENDA and up. The wheel, its list and the text beside it all say so.
+const HOKI = ['blok', 'rangka', 'lambung'], hokiAt = (stage) => !!state.draft?.hoki && HOKI.includes(WHEELS[stage]?.key);
+const wheelOf = (stage, cls) => { const d = state.draft, items = poolOf(WHEELS[stage], cls), show = wheelItems(d?.lucky ? items.map(luckyW) : items, `${d?.no}${d?.name}${stage}`, STAR[d?.star]?.pct); return hokiAt(stage) ? show.filter((it) => TIER[it.tier].rank >= TIER.LEGENDA.rank) : show; };
 const itemsFor = (stage) => wheelOf(stage, draftClass());
 const chipCol = (it) => (it.ink && !TIER[it.tier].budget ? it.ink : TC(it.tier));
 
@@ -1496,7 +1501,7 @@ function enterReady() {
   const d = state.draft;
   const stage = d.ack;
   const w = WHEELS[stage];
-  phase = 'ready';
+  phase = 'ready'; renderPity();
   gScreen.classList.remove('revealing', 'spinning');
   gScreen.classList.toggle('lucky', !!(d.lucky || d.star));
   $('#g-reveal').hidden = true;
@@ -1626,7 +1631,8 @@ function renderAuto() {
   b.classList.toggle('on', !!autoN);
 }
 function renderPity() {
-  const n = wheelPity();
+  const n = wheelPity(), d = state.draft;
+  if (d && hokiAt(d.ack)) { $('#g-pity').innerHTML = `<small><b>BONUS PEMAIN BARU ${HOKI.indexOf(WHEELS[d.ack].key) + 1}/3</b></small><small>RODA INI PASTI LEGENDA+</small>`; return; }
   $('#g-pity').innerHTML = `<small>MITOS+ PASTI DALAM <b>${PITY_MAX - n}</b> SPIN</small><span class="bar"><i style="width:${(n / PITY_MAX) * 100}%"></i></span>`;
 }
 $('#g-auto').addEventListener('click', async () => {
@@ -3325,7 +3331,7 @@ function bossMe() {
 const bossTickets = () => Math.max(0, BOSS.tickets - bossMe().used);
 let bossAt = 0;
 const BOSS_KEY = 'bmt.boss', BOSS_PAID = 'bmt.bossPaid';
-// the home screen only shows the HP that is left: the last answer is good enough for half an hour
+// the home screen only shows the HP that is left: the last answer is good enough for three hours
 try { const k = JSON.parse(localStorage.getItem(BOSS_KEY)); if (k?.c.week === weekId()) { bossCache = k.c; bossAt = k.at; } } catch { /* asked for below */ }
 const keepBoss = (c) => { bossCache = c; bossAt = Date.now(); bossErr = false; localStorage.setItem(BOSS_KEY, JSON.stringify({ at: bossAt, c: { ...c, mine: 0, top: [] } })); };
 async function refreshBoss() {
@@ -4065,7 +4071,7 @@ function clanWarView(box) {
     const el = box.querySelector('[data-cl-clock]');
     if (screen !== 'clan' || !el) return clearInterval(clanT);
     el.textContent = clanClock();
-    if (++n % 180 === 0 && !document.hidden && !away()) return renderClan();
+    if (++n % 600 === 0 && !document.hidden && !away()) return renderClan();
     if (clanLeft() <= 0 && !document.hidden) { // 21.00: not every phone in the same second
       if (!clanDue) clanDue = Date.now() + Math.random() * 15000;
       else if (Date.now() > clanDue) { clanDue = Date.now() + 15000 + Math.random() * 15000; renderClan(); }
@@ -4390,6 +4396,8 @@ const CHEST_TAG = {
 function renderShop() {
   const shop = $('#shop');
   tickDaily();
+  let harga = null; try { harga = JSON.parse(localStorage.getItem(HARGA_AT)); } catch { /* none yet */ }
+  const tu = harga && topupKartu(harga), paket = tu ? ['PEMULA', 'KOMANDAN', 'SULTAN'].map((k) => tu.L.find((b) => b.jenis === k)).filter(Boolean) : [];
   const left = REFILL.perDay - state.daily.refills, full = state.inv.length / INV_MAX;
   const chest = (c) => {
     const have = c.cur === 'coin' ? state.coin : state.diamond, save10 = Math.round((1 - c.ten / (c.one * 10)) * 100), p = state.pity[c.key] || 0;
@@ -4402,9 +4410,12 @@ function renderShop() {
       <div class="tk-buy"><button class="btn btn-ghost ${have >= c.one ? '' : 'low'}" data-buy="${c.key}:1">×1<small>${priceTag(c, c.one)}</small></button>
         <button class="btn ${have >= c.ten ? '' : 'low'}" data-buy="${c.key}:10">×10<small>${priceTag(c, c.ten)}</small>${save10 > 0 ? `<em>-${save10}%</em>` : ''}</button></div></article>`;
   };
-  shop.innerHTML = `${[...Object.values(CHESTS), SPELL_CHEST, PAINT_CHEST].map(chest).join('')}
+  shop.style.setProperty('--tu', paket.length);
+  shop.classList.toggle('tu-ada', !!paket.length);
+  shop.innerHTML = `${paket.map((b) => tu.kartu(b)).join('')}
+    <button class="tk-mini tu-lain" id="shop-topup" style="--c:#45e3ff"><canvas class="px" data-art="t_gem2"></canvas><b>${tu ? 'ECERAN' : 'TOP UP'}</b><small>DIAMOND</small><small>KOIN</small><small>AUTO</small><strong>LIHAT</strong></button>
+    ${[...Object.values(CHESTS), SPELL_CHEST, PAINT_CHEST].map(chest).join('')}
     <aside class="tk-side">
-      <button class="tk-mini" id="shop-topup" style="--c:#45e3ff"><b>TOP UP</b><small>PAKET HEMAT</small></button>
       <button class="tk-mini" id="shop-energy" style="--c:#ffd34a"><span class="bolt-ico"></span><b>ENERGI +${REFILL.energy}</b><small>${IC.gem}${REFILL.diamond}</small><small>SISA ${left}/${REFILL.perDay} HARI INI</small></button>
       <button class="tk-mini" data-gudang-go style="--c:${full >= 0.9 ? '#ff5a5a' : '#45e3ff'}"><b>GUDANG</b><strong>${state.inv.length}</strong><small>DARI ${INV_MAX} TEMPAT</small><i style="--p:${Math.round(full * 100)}%"></i></button>
       <button class="tk-mini" data-spells-go style="--c:#ff8a4a"><b>ATUR SPELL</b><span class="tk-sp">${state.spells.deck.map(spellIcon).join('')}</span><small>${state.spells.deck.length}/${SPELL_SLOTS} KEPASANG</small></button>
@@ -4414,15 +4425,18 @@ function renderShop() {
   shop.querySelector('.bolt-ico').append(boltIcon());
   $('#shop-energy').onclick = () => { sfx.click(); energySheet(); };
   $('#shop-topup').onclick = () => { sfx.click(); topupSheet(); };
+  shop.querySelectorAll('[data-art]').forEach((cv) => drawChest(cv, cv.dataset.art));
+  shop.querySelectorAll('[data-beli]').forEach((el) => { el.onclick = () => { sfx.click(); topupSheet(tu.L[el.dataset.beli].jenis); }; });
   shop.querySelector('[data-gudang-go]').onclick = () => { sfx.click(); kTab = 'gudang'; go('koleksi'); };
 }
 // TOP UP through Saweria (supabase/topup.sql): the player pays there with the own code in the message, the server stores the payment and
 // the game adds it once. The number of every payment is kept in the save itself, so diamonds and numbers always travel together.
-const SAWERIA = 'https://saweria.co/MechaIndonesia', TOPUP_AT = 'bmt.topup'; // TOPUP_AT: when the player went to pay; asked for at the next start too, for three days
+const SAWERIA = 'https://saweria.co/MechaIndonesia', TOPUP_AT = 'bmt.topup', HARGA_AT = 'bmt.harga'; // HARGA_AT: the last price list (it comes once a day), so TOKO shows the bundles without asking the server again. TOPUP_AT: when the player went to pay; asked for at the next start too, for three days
 const TOPUP_COL = { PEMULA: '#6fe39a', KOMANDAN: '#ffd34a', SULTAN: '#ff8fd0', DIAMOND: '#45e3ff', KOIN: '#ffc938', AUTO30: '#b79bff', AUTOFULL: '#b79bff' }, TOPUP_NAMA = { AUTO30: 'AUTO 30 HARI', AUTOFULL: 'AUTO SELAMANYA' }, TOPUP_TAG = { PEMULA: 'CUMA 1X SEUMUR AKUN', KOMANDAN: 'PALING PAS', SULTAN: 'PALING LENGKAP' };
 async function takeTopup() {
   const r = await arenaRpc('topup_state'), baru = r.masuk.filter(([no]) => !state.topup.includes(no)); let dia = 0, koin = 0, auto = 0; const tk = {};
-  setPerks(r);
+  const h = JSON.stringify({ barang: r.barang, pemula: r.pemula, sss: r.sss }), lama = localStorage.getItem(HARGA_AT);
+  setPerks(r); localStorage.setItem(HARGA_AT, h); if (h !== lama) { if (screen === 'toko') renderShop(); else if (screen === 'hangar') pemulaPop(); }
   if (baru.length) {
     for (const [no, h] of baru) { state.topup.push(no); dia += h.diamond || 0; koin += h.coin || 0; if (h.auto) auto = 1; for (const [g, n] of Object.entries(h.tickets || {})) tk[g] = (tk[g] || 0) + n; }
     state.diamond += dia; state.coin += koin; for (const g in tk) state.tickets = { ...state.tickets, [g]: (state.tickets?.[g] || 0) + tk[g] };
@@ -4432,25 +4446,49 @@ async function takeTopup() {
   }
   return { ...r, baru: baru.length };
 }
-async function topupSheet() {
-  const box = openSheet('TOP UP', '<div class="tu"><p class="note">NGAMBIL DAFTAR HARGA...</p></div>').firstElementChild;
-  let r; try { r = await takeTopup(); } catch (e) { box.innerHTML = `<p class="note">${e.status === 404 ? 'TOP UP BELUM DIBUKA.' : escH(errText(e))}</p>`; return; }
-  const L = r.barang, rp = (n) => `Rp${nf(n)}`;
+const rpOf = (n) => `Rp${nf(n)}`;
+// PEMULA is offered for 48 hours, once per account, from the first time the ribbon shows at home. After that it is really gone from the lists;
+// a payment that still comes in counts as always (the server does not know this clock)
+const PEMULA_MS = 48 * 36e5, pemulaSisa = () => (state.seen.pemula ? Math.min(PEMULA_MS, state.seen.pemula + PEMULA_MS - Date.now()) : PEMULA_MS);
+function pemulaPop() {
+  const el = $('#h-pemula'); let r = null; try { r = JSON.parse(localStorage.getItem(HARGA_AT)); } catch { /* none yet */ }
+  const b = r?.pemula && r.barang.find((x) => x.jenis === 'PEMULA'), on = !!(b && state.units.length && state.seen.tut && pemulaSisa() > 0);
+  el.hidden = !on; if (!on) return;
+  if (!state.seen.pemula) { state.seen.pemula = Date.now(); save(); }
+  el.innerHTML = `<canvas class="px"></canvas><b>PAKET PEMULA</b><time></time><small>${IC.gem}${nf(b.diamond + b.bonus)} ${IC.coin}${nf(b.koin)} ${Object.entries(b.tiket).filter(([, n]) => n).map(([g]) => `<em style="--g:${GRADE_COLOR[g]}">TIKET ${g}</em>`).join('')}</small>`;
+  drawChest(el.firstElementChild, 't_pemula'); pemulaTick();
+}
+function pemulaTick() {
+  const el = $('#h-pemula'); if (el.hidden) return;
+  const s = Math.ceil(pemulaSisa() / 1000); if (s <= 0) { el.hidden = true; return; }
+  el.querySelector('time').textContent = [s / 3600, (s / 60) % 60, s % 60].map((n) => pad(Math.floor(n))).join(':'); el.classList.toggle('mepet', s < 3600);
+}
+$('#h-pemula').addEventListener('click', () => { sfx.click(); topupSheet('PEMULA'); });
+// the cards of the price list r (from topup_state): used by the sheet and by the shelf of TOKO
+function topupKartu(r) {
+  const L = r.barang.filter((b) => b.jenis !== 'PEMULA' || !r.pemula || pemulaSisa() > 0), rp = rpOf;
   // HEMAT: against the cheapest single prices of this same list. Tickets are not sold alone: S counts as 600 diamond, SS as 2.000, SSS as 5.000. AUTO: its own price, days by that of AUTO 30 HARI
   const harga = (k, n) => n * Math.min(...L.filter((b) => b.jenis === k && b.koin + b.diamond + b.bonus <= n).map((b) => b.rp / (b.koin + b.diamond + b.bonus))); // n pieces, by the cheapest pack that is not bigger
   const hariRp = L.filter((b) => b.jenis === 'AUTO30').map((b) => b.rp / b.auto)[0] || 0, auto = (b) => (autoEver() ? 0 : b.auto || 0), autoRp = (b) => (auto(b) === 9999 ? L.find((x) => x.jenis === 'AUTOFULL').rp : auto(b) * hariRp);
   // the SSS ticket of this week is gone: KOMANDAN gives an SS ticket in its place, SULTAN 5.000 diamond (topup_beri in topup.sql)
   const tk = (b) => (b.tiket.SSS && !r.sss ? { ...b.tiket, SSS: 0, SS: b.tiket.SS + (b.jenis === 'KOMANDAN' ? 1 : 0) } : b.tiket), ganti = (b) => (b.tiket.SSS && !r.sss && b.jenis !== 'KOMANDAN' ? 5000 : 0);
   const satuan = (b) => Math.floor((autoRp(b) + harga('DIAMOND', b.diamond + b.bonus + ganti(b) + (tk(b).S || 0) * 600 + (tk(b).SS || 0) * 2000 + (tk(b).SSS || 0) * 5000) + harga('KOIN', b.koin)) / 1000) * 1000;
+  const tiket = (b) => Object.entries(tk(b)).filter(([, n]) => n).map(([g, n]) => `<span style="--g:${GRADE_COLOR[g]}">${n}x TIKET ${g}</span>`).join('') + (ganti(b) ? `<span style="--g:#45e3ff">+${nf(ganti(b))} DIAMOND</span>` : '') + (auto(b) ? `<span style="--g:${TOPUP_COL.AUTO30}">AUTO ${b.auto === 9999 ? 'SELAMANYA' : `${b.auto} HARI`}</span>` : '');
+  const kartu = (b) => { const s = satuan(b), off = b.jenis === 'PEMULA' && !r.pemula; return `<button class="tu-pk ${b.jenis === 'KOMANDAN' ? 'on' : ''}" style="--c:${TOPUP_COL[b.jenis]}" data-beli="${L.indexOf(b)}" ${off ? 'disabled' : ''}>
+    <small>${off ? 'UDAH DIAMBIL' : b.jenis === 'PEMULA' && state.seen.pemula ? `1X · SISA ${Math.ceil(pemulaSisa() / 36e5)} JAM` : TOPUP_TAG[b.jenis]}</small><i class="tu-hm">HEMAT<b>${Math.floor((1 - b.rp / s) * 100)}%</b></i><canvas class="px" data-art="t_${b.jenis.toLowerCase()}"></canvas><b class="tu-nm">${b.jenis}</b>
+    <span class="tu-dm">${IC.gem}${nf(b.diamond + b.bonus)}</span><span class="tu-bn">${nf(b.diamond)} <em>+${nf(b.bonus)} BONUS</em></span><span class="tu-kn">${IC.coin}${nf(b.koin)} KOIN</span><span class="tu-tk">${tiket(b)}</span>
+    <u>SATUAN <s>${rp(s)}</s></u><strong>${rp(b.rp)}</strong></button>`; };
+  const satu = (b, i) => { const n = b.koin || b.diamond; return `<button class="tu-st" style="--c:${TOPUP_COL[b.jenis]}" data-beli="${L.indexOf(b)}"><canvas class="px" data-art="t_${b.jenis === 'KOIN' ? 'koin' : 'gem'}${i + 1}"></canvas><b>${nf(n + b.bonus)}</b><small>${b.bonus ? `${nf(n)} <em>+${nf(b.bonus)} BONUS</em>` : b.jenis}</small><strong>${rp(b.rp)}</strong></button>`; };
+  const kartuAuto = (b, i) => `<button class="tu-st tu-au" style="--c:${TOPUP_COL[b.jenis]}" data-beli="${L.indexOf(b)}" ${autoEver() ? 'disabled' : ''}><canvas class="px" data-art="t_auto${i + 1}"></canvas><b>${TOPUP_NAMA[b.jenis]}</b><small>${i ? 'SEKALI BAYAR' : 'MESIN TARUNG SENDIRI'}</small><strong>${rp(b.rp)}</strong></button>`;
+  return { L, kartu, satu, kartuAuto };
+}
+// mau = the kind of bundle that was pressed in TOKO: straight to its payment
+async function topupSheet(mau = null) {
+  const box = openSheet('TOP UP', '<div class="tu"><p class="note">NGAMBIL DAFTAR HARGA...</p></div>').firstElementChild;
+  let r; try { r = await takeTopup(); } catch (e) { box.innerHTML = `<p class="note">${e.status === 404 ? 'TOP UP BELUM DIBUKA.' : escH(errText(e))}</p>`; return; }
   const daftar = () => {
-    const tiket = (b) => Object.entries(tk(b)).filter(([, n]) => n).map(([g, n]) => `<span style="--g:${GRADE_COLOR[g]}">${n}x TIKET ${g}</span>`).join('') + (ganti(b) ? `<span style="--g:#45e3ff">+${nf(ganti(b))} DIAMOND</span>` : '') + (auto(b) ? `<span style="--g:${TOPUP_COL.AUTO30}">AUTO ${b.auto === 9999 ? 'SELAMANYA' : `${b.auto} HARI`}</span>` : '');
-    const kartu = (b) => { const s = satuan(b), off = b.jenis === 'PEMULA' && !r.pemula; return `<button class="tu-pk ${b.jenis === 'KOMANDAN' ? 'on' : ''}" style="--c:${TOPUP_COL[b.jenis]}" data-beli="${L.indexOf(b)}" ${off ? 'disabled' : ''}>
-      <small>${off ? 'UDAH DIAMBIL' : TOPUP_TAG[b.jenis]}</small><i class="tu-hm">HEMAT<b>${Math.floor((1 - b.rp / s) * 100)}%</b></i><canvas class="px" data-art="t_${b.jenis.toLowerCase()}"></canvas><b class="tu-nm">${b.jenis}</b>
-      <span class="tu-dm">${IC.gem}${nf(b.diamond + b.bonus)}</span><span class="tu-bn">${nf(b.diamond)} <em>+${nf(b.bonus)} BONUS</em></span><span class="tu-kn">${IC.coin}${nf(b.koin)} KOIN</span><span class="tu-tk">${tiket(b)}</span>
-      <u>SATUAN <s>${rp(s)}</s></u><strong>${rp(b.rp)}</strong></button>`; };
-    const satu = (b, i) => { const n = b.koin || b.diamond; return `<button class="tu-st" style="--c:${TOPUP_COL[b.jenis]}" data-beli="${L.indexOf(b)}"><canvas class="px" data-art="t_${b.jenis === 'KOIN' ? 'koin' : 'gem'}${i + 1}"></canvas><b>${nf(n + b.bonus)}</b><small>${b.bonus ? `${nf(n)} <em>+${nf(b.bonus)} BONUS</em>` : b.jenis}</small><strong>${rp(b.rp)}</strong></button>`; };
-    const kartuAuto = (b, i) => `<button class="tu-st tu-au" style="--c:${TOPUP_COL[b.jenis]}" data-beli="${L.indexOf(b)}" ${autoEver() ? 'disabled' : ''}><canvas class="px" data-art="t_auto${i + 1}"></canvas><b>${TOPUP_NAMA[b.jenis]}</b><small>${i ? 'SEKALI BAYAR' : 'MESIN TARUNG SENDIRI'}</small><strong>${rp(b.rp)}</strong></button>`;
-    box.innerHTML = `<div class="tu-paket">${['PEMULA', 'KOMANDAN', 'SULTAN'].map((k) => L.find((b) => b.jenis === k)).filter(Boolean).map(kartu).join('')}</div>
+    const { L, kartu, satu, kartuAuto } = topupKartu(r);
+    box.innerHTML = `<div class="tu-paket ${L.some((b) => b.jenis === 'PEMULA') ? '' : 'dua'}">${['PEMULA', 'KOMANDAN', 'SULTAN'].map((k) => L.find((b) => b.jenis === k)).filter(Boolean).map(kartu).join('')}</div>
       ${AUTO_LOCK ? `<div class="tu-satuan">${L.filter((b) => TOPUP_NAMA[b.jenis]).map(kartuAuto).join('')}</div>${state.autoUntil ? `<p class="note">AUTO ${autoOn() ? `KEBUKA ${autoText()}${autoEver() ? '' : '. Yang dibeli nambah dari tanggal itu'}` : 'LAGI KEKUNCI'}.</p>` : ''}` : ''}
       ${['DIAMOND', 'KOIN'].map((k) => `<div class="tu-satuan">${L.filter((b) => b.jenis === k).map(satu).join('')}</div>`).join('')}
       <p class="note">HEMAT dibanding beli satuan sebanyak itu di sini. Tiket nggak dijual satuan, jadi dihitung setara: S 600, SS 2.000, SSS 5.000 diamond. Tiket SSS cuma 1x seminggu dari semua paket, pembelian berikutnya di minggu itu diganti: KOMANDAN 1 tiket SS, SULTAN 5.000 diamond. Belum cukup umur? Minta izin orang tua dulu.</p>`;
@@ -4463,7 +4501,7 @@ async function topupSheet() {
     if (msg) msg.textContent = say;
   };
   const bayar = async (b) => {
-    const teks = `${r.kode} ${b.jenis}`;
+    const teks = `${r.kode} ${b.jenis}`, rp = rpOf;
     box.innerHTML = '<p class="note">NYIAPIN PEMBAYARAN...</p>';
     const nom = Number(await arenaRpc('topup_pesan', { p_jenis: b.jenis, p_harga: b.rp }).catch(() => 0)) || b.rp; // an amount of one's own; without it the code alone has to do
     if (!box.isConnected) return;
@@ -4480,7 +4518,8 @@ async function topupSheet() {
   };
   const balik = () => { if (!box.isConnected) document.removeEventListener('visibilitychange', balik); else if (!document.hidden && localStorage.getItem(TOPUP_AT)) cek(); }; // back from Saweria
   document.addEventListener('visibilitychange', balik);
-  daftar();
+  const b = mau && r.barang.find((x) => x.jenis === mau);
+  if (b && (mau !== 'PEMULA' || (r.pemula && pemulaSisa() > 0))) bayar(b); else daftar();
 }
 document.addEventListener('click', (e) => {
   const o = e.target.closest('[data-odds]');
@@ -4673,25 +4712,26 @@ function prizeTable() {
 // collect TOP 30 prizes from finished weeks (once per week, checked by the server)
 async function checkPrizes() {
   if (!onlineReady() || !cachedProfile()) return;
-  // finished weeks: asked once a day, and again when a new week starts
-  const day = [myId(), today(), weekId(), warWeek()].join('|'), asked = localStorage.getItem('bmt.prizeDay') === day;
-  let ok = true;
+  // payments: once a day. Finished weeks: once a week, there is nothing new in between
+  const day = [myId(), today()].join('|'), asked = localStorage.getItem('bmt.prizeDay') === day, week = [myId(), weekId(), warWeek()].join('|'), had = localStorage.getItem('bmt.prizeWeek') === week;
+  let ok = true, okW = true;
   // once a day until when AUTO is open; and paid, but the game was closed before it came in
   if ((AUTO_LOCK && !asked) || Date.now() - localStorage.getItem(TOPUP_AT) < 3 * 864e5) await takeTopup().then(() => {
     const sisa = state.autoUntil - nowDate().getTime();
     if (AUTO_LOCK && !asked && sisa > 0 && !autoEver() && (!state.seen.auto || sisa < 3 * 864e5)) { state.seen.auto = true; save(); toast(`AUTO KEBUKA ${autoText()} · ABIS ITU LEWAT TOP UP`); }
   }, (e) => { ok = e.status === 404; });
-  if (!asked) await clanPrizes().catch((e) => { ok &&= e.status === 404; }); // server without clan.sql or no internet: skipped
-  syncFlair(null, true).catch(() => {}); // the server is told about a new border, new titles, and once a day the power
+  if (ok) localStorage.setItem('bmt.prizeDay', day);
+  if (!had) await clanPrizes().catch((e) => { okW = e.status === 404; }); // server without clan.sql or no internet: skipped
+  syncFlair(null, true).catch(() => {}); // the server is told about a new border, new titles, and once a week the power
   if (state.tn?.ends && Date.now() > state.tn.ends + 31 * 60000) {
     const p = await claimArena().catch(() => null);
     if (p) toast(`TURNAMEN SELESAI: PERINGKAT #${p.rank} · +${p.diamond} DIAMOND${Object.entries(p.tickets).map(([g, n]) => ` · +${n} TIKET ${g === 'EX' ? 'SUPER LUCKY' : g}`).join('')}`);
     if (p) state.tn.ends = 0;
   }
-  if (asked) return;
+  if (had) return;
   let got;
   try { got = await claimRewards(); } catch { return; }
-  if (ok) localStorage.setItem('bmt.prizeDay', day);
+  if (okW) localStorage.setItem('bmt.prizeWeek', week);
   if (!got?.length) return videoCheck();
   let dia = 0;
   const lines = got.map((g) => { const p = lbPrize(g.rank); dia += p?.diamond || 0; return `<div><span>${escH(g.week)} · PERINGKAT #${g.rank}</span><b>${IC.gem}+${p?.diamond || 0}</b></div>${p?.perk ? `<p class="note">${p.perk}. Atmin bakal ngabarin lewat chat.</p>` : ''}`; }).join('');
@@ -4705,6 +4745,7 @@ async function checkPrizes() {
 // the TOP 1 of a finished week picks the machine for their video (supabase/google.sql keeps the request)
 async function videoCheck() {
   const weeks = await videoWeeks().catch(() => []);
+  if (weeks.length) localStorage.removeItem('bmt.prizeWeek'); // not answered yet: asked again next time
   if (weeks.length && !sheetOpen() && screen === 'hangar') videoSheet(weeks[0]);
 }
 function videoSheet(week) {
@@ -4733,12 +4774,18 @@ async function lbSheet() {
     <div class="actions"><button class="btn btn-ghost" data-name>GANTI NAMA</button><button class="btn" data-chat>CHAT</button></div>`);
   body.querySelector('[data-name]').onclick = async () => { sfx.click(); const p = await myProfile().catch(() => null); if (p) { await renameSheet(p); } else await ensureName(); lbSheet(); };
   try {
-    const rows = await leaderboard(50), me = myId();
+    const rows = await withFaces(await leaderboard(50, false), 15), me = myId();
     const list = body.querySelector('[data-lb-list]');
     if (!list) return;
-    list.innerHTML = rows.length ? rows.map((r, i) => lbRowHtml(r, i + 1, me)).join('')
-      : '<small>Belum ada skor minggu ini. Jadi yang pertama!</small>';
-    badgesIn(list);
+    const show = () => {
+      list.innerHTML = rows.length ? rows.map((r, i) => lbRowHtml(r, i + 1, me)).join('')
+        : '<small>Belum ada skor minggu ini. Jadi yang pertama!</small>';
+      badgesIn(list);
+    };
+    show();
+    // the photos further down only for who scrolls there
+    const more = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { more.disconnect(); withFaces(rows).then(() => { if (list.isConnected) show(); }); } });
+    for (const el of [...list.children].slice(15)) more.observe(el);
   } catch (e) { const l = body.querySelector('[data-lb-list]'); if (l) l.innerHTML = `<small>${escH(errText(e))}</small>`; }
 }
 function renameSheet(p) {
@@ -4791,7 +4838,7 @@ async function mountChat(body, draft = '', src = ALL_CHAT) {
     if (!list.offsetParent) { if (list.isConnected) delete body.dataset.tab; return clearInterval(chatTimer); } // paintClan mounts it again
     if (document.hidden) return;
     const now = Date.now(); if (now < next) return;
-    next = now + (away() ? 120 : now - wrote < 60000 ? 4 : now - news < 120000 ? 9 : 29) * 1000; // a little less than a multiple of the 5 s step
+    next = now + (away() ? 300 : now - wrote < 60000 ? 4 : now - news < 120000 ? 9 : now - news < 600000 ? 29 : 59) * 1000; // a little less than a multiple of the 5 s step
     try { const rows = await src.get(last); if (rows.length) news = now; add(rows, false); } catch { /* try again next tick */ }
   };
   try {
@@ -4837,7 +4884,7 @@ async function pollUnread() {
     setBadge(await chatUnread(Number(localStorage.getItem(CHAT_SEEN) || 0)));
   } catch { /* offline: try later */ }
 }
-if (onlineReady()) { setTimeout(pollUnread, 3000); setInterval(pollUnread, 10 * 60000); }
+if (onlineReady()) { setTimeout(pollUnread, 3000); setInterval(pollUnread, 30 * 60000); }
 
 document.addEventListener('click', (e) => {
   if (e.target.closest('[data-lb]')) { sfx.click(); lbSheet(); }
@@ -4928,9 +4975,9 @@ function myTitles() {
   return state.titles || [];
 }
 // power, titles, chosen border and title -> server. Without `set` only when something new is there to tell.
-const FLAIR_KEY = 'bmt.flairSent2'; // told again once a day: titles of the tournament are given by the server
+const FLAIR_KEY = 'bmt.flairSent2'; // told again once a week, the arena itself tells it sooner: one of 500,000 Edge calls a month each time
 async function syncFlair(set = null, rough = false) { // rough: a little more power alone is no reason to call
-  const titles = myTitles(), units = squadUnits(), pow = Math.max(squadPower(), cachedProfile()?.peak || 0), base = `${today()}|${myId()}|${titles}|${borderOf(pow)}|`, key = base + pow, had = localStorage.getItem(FLAIR_KEY) || '';
+  const titles = myTitles(), units = squadUnits(), pow = Math.max(squadPower(), cachedProfile()?.peak || 0), base = `${weekId()}|${myId()}|${titles}|${borderOf(pow)}|`, key = base + pow, had = localStorage.getItem(FLAIR_KEY) || '';
   if (!set && (rough ? had.startsWith(base) : had === key)) return cachedProfile();
   const f = await arenaCall({ act: 'flair', squad: units.map(arenaTeam), titles, ...(set ? { set } : {}) });
   localStorage.setItem(FLAIR_KEY, key); keepFlair(f); return f;
@@ -4952,12 +4999,13 @@ async function newGame(e) {
 }
 async function openArena(tab = null) {
   if (arenaFr || !needOnline()) return;
-  const from = screen, page = fetch('turnamen.html?v=4').catch(() => null), first = cachedProfile() ? arenaRpc('tn_home') : null; first?.catch(() => {}); // asked for while the page itself is loading
+  const from = screen, page = fetch('turnamen.html?v=5').catch(() => null), first = cachedProfile() ? arenaRpc('tn_home') : null; first?.catch(() => {}); // asked for while the page itself is loading
   try { if (!(await haveName())) return; } catch (e) { toast(errText(e).toUpperCase()); return; }
   toast('MEMUAT ARENA...');
   if (!(await page)?.ok) return toast('INTERNET PUTUS'); // a frame that fails to load has no way out
   if (arenaFr || screen !== from) return; // went somewhere else meanwhile
   closeSheet();
+  let before = null; // coins of the seasons before this one: they never change, so after one question the lobby's own number is enough
   window.bmtArena = {
     units: () => state.units.filter((u) => sumU(u).kelas !== 'SUBMARINE').map((u) => structuredClone(arenaTeam(u))), team: () => state.tn?.team || [], keepTeam: (ids) => { state.tn = { ...state.tn, team: ids }; save(); },
     id: myId, name: () => cachedProfile()?.name || 'KAMU', avatar: myAvatar, power: arenaPower, first, tab: () => tab,
@@ -4966,13 +5014,14 @@ async function openArena(tab = null) {
     faces: async (rows) => { const q = rows.filter((r) => r.id && !r.avatar).map((r) => ({ user_id: r.id, r })); await withFaces(q); for (const x of q) x.r.avatar = x.avatar; }, // photos come from the store on this device
     season: (s) => { state.tn = { ...state.tn, ends: Date.now() + s.left_s * 1000 }; save(); },
     // the server tells the total ever won; what was already paid is in the same save as the coins
-    take: async () => {
-      const all = await arenaRpc('tn_take'), n = all - (state.tn?.got?.[myId()] || 0); if (stale || n <= 0) return 0;
+    take: async (season) => {
+      const all = season != null && before != null ? before + season : await arenaRpc('tn_take'); if (season != null && before == null) before = all - season;
+      const n = all - (state.tn?.got?.[myId()] || 0); if (stale || n <= 0) return 0;
       state.coin += n; state.tn = { ...state.tn, got: { ...state.tn?.got, [myId()]: all } }; save(); renderTop(); return n;
     },
     close: closeArena,
   };
-  arenaFr = Object.assign(document.createElement('iframe'), { id: 'arena', src: 'turnamen.html?v=4', title: 'Turnamen Arena' });
+  arenaFr = Object.assign(document.createElement('iframe'), { id: 'arena', src: 'turnamen.html?v=5', title: 'Turnamen Arena' });
   document.body.append(arenaFr); hangar?.pause(true);
   arenaFr.onload = () => arenaFr?.contentWindow.focus();
 }
@@ -5195,7 +5244,7 @@ function redeemSheet() {
 $('#m-tutorial').addEventListener('click', () => { state.seen = blank().seen; warAt.war = warAt.expo = warT = 0; save(); go('hangar'); intro(); });
 $('#m-reset').addEventListener('click', () => {
   if (!confirm('Hapus semua mecha, koin dan progres di perangkat ini? Tidak bisa dibatalkan.')) return;
-  state = { ...blank(), topup: state.topup }; save(); localStorage.removeItem('bmt.prizeDay'); // what codes opened is asked again; paid diamonds are not given a second time
+  state = { ...blank(), topup: state.topup }; save(); localStorage.removeItem('bmt.prizeDay'); localStorage.removeItem('bmt.prizeWeek'); // what codes opened is asked again; paid diamonds are not given a second time
   location.reload();
 });
 $('#m-acc').addEventListener('click', async (e) => {
@@ -5250,7 +5299,7 @@ const GUIDE = [
   { k: '1/4 · RAKIT', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet [data-ok]'), text: 'Nama udah ada. Tap tombol ini buat mulai ngerakit!' },
   { k: '1/4 · KASIH NAMA', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet .name-in'), text: 'Ketik nama mesinmu di sini, atau tap <b>ACAK NAMA</b>.' },
   // said once: silent from the first spin until the machine is finished
-  { k: '2/4 · PUTAR RODA', when: () => screen === 'gacha' && !state.units.length && !sheetOpen() && state.draft && !state.draft.picks.length, el: () => $('#g-spin'), text: 'Pencet tombol ini terus <b>sampai mesinnya jadi</b>.' },
+  { k: '2/4 · PUTAR RODA', when: () => screen === 'gacha' && !state.units.length && !sheetOpen() && state.draft && !state.draft.picks.length, el: () => $('#g-spin'), text: 'Pencet tombol ini terus <b>sampai mesinnya jadi</b>. Bonus pemain baru: <b>FAKSI, LEGS, BODY pasti LEGENDA+</b>, sisanya peluang normal.' },
   { k: '1/4 · RAKIT', when: () => !state.units.length && !state.draft && !sheetOpen(), el: () => $('.dock .dock-main'), text: 'Tap <b>RAKIT</b> buat bikin mesin tempur pertamamu.' },
   { k: '1/4 · RAKIT', when: () => !state.units.length && state.draft && screen !== 'gacha' && !sheetOpen(), el: () => $('.dock .dock-main'), text: 'Rakitanmu belum selesai. Tap <b>RAKIT</b> buat lanjut muter roda.' },
   { k: '3/4 · OPERASI', when: () => state.units.length && !['misi', 'tempur', 'gacha'].includes(screen) && !sheetOpen(), el: () => $('.dock [data-go="misi"]'), text: 'Mesin jadi! Tap <b>OPERASI</b> buat perang.' },

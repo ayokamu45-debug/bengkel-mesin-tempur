@@ -472,7 +472,7 @@ body[data-screen="misi"] #shade { background: linear-gradient(180deg, #0a0f15f0 
 .tu .note { margin: 0; font-size: 11px; }
 .tu em { font-style: normal; color: #5bff9b; }
 .tu .ic { width: 15px; height: 15px; margin: 0; padding: 0; border: 0; background-color: transparent; }
-.tu-paket { display: grid; grid-template-columns: 1fr 1.14fr 1fr; gap: 9px; align-items: end; }
+.tu-paket { display: grid; grid-template-columns: 1fr 1.14fr 1fr; gap: 9px; align-items: end; } .tu-paket.dua { grid-template-columns: 1fr 1fr; }
 .tu-pk { position: relative; overflow: hidden; display: grid; gap: 3px; justify-items: center; padding: 0 6px 7px; border: 2px solid color-mix(in srgb, var(--c) 60%, #0b1016); color: var(--ink); font: inherit; font-weight: 900; font-size: 12px; cursor: pointer;
   background: radial-gradient(75% 46% at 50% 27%, color-mix(in srgb, var(--c) 48%, transparent), transparent), linear-gradient(180deg, color-mix(in srgb, var(--c) 20%, #0b1016), #0b1016 78%); }
 .tu-pk.on { border: 3px solid var(--c); padding-bottom: 10px; box-shadow: 0 0 20px -5px var(--c); }

@@ -4,7 +4,7 @@
 
 import { drawMecha2D, WIP_DOCK, artFor, GRADE_COL } from './mecha2d.js?v=100';
 import { gradeTag } from './grade.js?v=1';
-import { drawAura, drawSpirit } from './pad_aura.js?v=2';
+import { drawAura, drawSpirit } from './pad_aura.js?v=3';
 import { drawText, measure } from './pixfont.js';
 import { drawEvent, warmEvent } from './event_art.js?v=3';
 import { frameDrawn, hemat, onHemat, skip } from './perf.js?v=2';
@@ -245,7 +245,7 @@ export function createBaseView(canvas, shipClass = 5) {
 
   let W = 1, H = 1, dpr = 1;
   let viewName = 'hangar';
-  let focus = null;
+  let focus = null, fine = null;
   let paused = false, covered = false, still = false;
   let raf = 0, lastTs = 0, t = 0;
 
@@ -807,7 +807,7 @@ export function createBaseView(canvas, shipClass = 5) {
 
     // turntable: gilded steps, light ring in the machine's grade colour, soft light from above
     const wide = !!bay.by && isWide(bay.by), tall = wide ? 72 : 66, k0 = 0.76 * clamp(fitH / 64, 0.8, 1.9);
-    const q = viewName === 'card' && bay.by && !bay.wip ? clamp(Math.min(fitH * (wide ? 0.5 : 0.57), (((focus?.w || W) / W) * BAY_W) * (wide ? 0.62 : 0.8)) / (k0 * tall), 0.4, 1) : 1; // machine card: small enough that the whole aura fits between the item slots
+    const q = viewName === 'card' && bay.by && !bay.wip ? clamp(Math.min(fitH * (wide ? 0.5 : 0.57), (((focus?.w || W) / W) * BAY_W) * (wide ? 0.62 : 0.8)) / (k0 * tall * (bay.grade === 'SOVEREIGN' ? (wide ? 0.95 : 1.15) : 1)), 0.4, 1) : 1; // machine card: small enough that the whole aura fits between the item slots
     const pr = Math.round(q * (bay.wip ? 1 : 0.84) * clamp(fitH * 0.42, 26, 66)), ry = Math.round(pr * 0.24), gc = GRADE_COL[bay.grade] || C.cy[4];
     g.fillStyle = C.oc[5]; g.globalAlpha = 0.1;
     for (const k of [0.62, 1]) { g.beginPath(); g.moveTo(cx - 10 * k, 0); g.lineTo(cx + 10 * k, 0); g.lineTo(cx + pr * k, cy); g.lineTo(cx - pr * k, cy); g.fill(); }
@@ -818,17 +818,25 @@ export function createBaseView(canvas, shipClass = 5) {
     B.ellipse(cx, cy, Math.round(pr * 0.66), Math.round(ry * 0.66), gc); B.ellipse(cx, cy, Math.round(pr * 0.66) - 2, Math.round(ry * 0.66) - 1, C.sl[2]);
     for (let k = 0; k < 14; k++) { const a = t * 0.5 + (k / 14) * Math.PI * 2; B.rect(Math.round(cx + Math.cos(a) * pr * 0.75), Math.round(cy + Math.sin(a) * ry * 0.75), 2, 1, k % 2 ? gc : C.iv[5]); }
 
-    const mech = (q < 1 ? q * (wide ? 0.82 : 0.9) : 1) * (bay.wip ? 1 : 0.76) * Math.min(clamp((fitH / 64), 0.8, 1.9), bay.wip ? Math.max(0.8, (cy - 18) / 80) : 9) * /* in RAKIT the head stays under the top bar */ (bay.by?.event ? 0.74 : ['LANDSHIP', 'HOVERCRAFT', 'WARSHIP', 'SUBMARINE', 'CARRIER'].includes(bay.by?.kelas?.key) ? 0.75 : bay.by?.kelas?.key === 'AIRCRAFT' ? 0.62 : 1);
+    let mech = (q < 1 ? q * (wide ? 0.82 : 0.9) : 1) * (bay.wip ? 1 : 0.76) * Math.min(clamp((fitH / 64), 0.8, 1.9), bay.wip ? Math.max(0.8, (cy - 18) / 80) : 9) * /* in RAKIT the head stays under the top bar */ (bay.by?.event ? 0.74 : ['LANDSHIP', 'HOVERCRAFT', 'WARSHIP', 'SUBMARINE', 'CARRIER'].includes(bay.by?.kelas?.key) ? 0.75 : bay.by?.kelas?.key === 'AIRCRAFT' ? 0.62 : 1);
     const au = bay.by && !bay.wip && bay.grade && { H: q * k0 * tall, wide, tilt: 0.26, t: hemat() ? 0 : t, still };
-    if (au) { drawAura(g, auraKey(bay.grade, bay.by), cx, cy, au); if (bay.grade === 'GOD') drawSpirit(g, bay.by, cx, cy, { scale: mech, t, draw: ghostArt(bay.by) }); }
+    // SOVEREIGN on its card: machine and aura on a layer of their own with pixels half as big, so the machine can be small enough to leave the aura free and stay sharp
+    const top = au && viewName === 'card' && bay.grade === 'SOVEREIGN' && artFor(bay.by)?.top, z = top ? 2 : 1;
+    if (top) {
+      if (!fine) fine = document.createElement('canvas');
+      if (fine.width !== BAY_W * 2 || fine.height !== BAY_H * 2) { fine.width = BAY_W * 2; fine.height = BAY_H * 2; }
+      au.H *= 2; mech = 4; for (let i = 0; i < 40 && top(bay.by, mech) > au.H * (wide ? 1.55 : 1.35); i++) mech *= 0.95;
+    }
+    const L = top ? fine.getContext('2d') : g; if (top) { L.clearRect(0, 0, fine.width, fine.height); L.imageSmoothingEnabled = false; }
+    if (au) { drawAura(L, auraKey(bay.grade, bay.by), cx * z, cy * z, au); if (bay.grade === 'GOD') drawSpirit(g, bay.by, cx, cy, { scale: mech, t, draw: ghostArt(bay.by) }); }
     if (bay.wip) bay.wip.from = [cx + bay.wip.side * 84, 44];
     if (bay.by && (!bay.wip || bay.by.kelas)) {      // RAKIT before the CLASS spin: an empty pad
-      drawMecha2D(g, bay.by, {
-        x: cx, y: cy + 2, scale: mech, t, state: bay.wip || hemat() ? 'idle' : 'garasi',
+      drawMecha2D(L, bay.by, {
+        x: cx * z, y: (cy + 2) * z, scale: mech, t, state: bay.wip || hemat() ? 'idle' : 'garasi',
         grade: bay.grade || 'C', aura: !!bay.wip && !!bay.by.reaktor, minimalAura: false, flare: bay.flare, shadow: true, wip: bay.wip,
       });
     }
-    if (au) drawAura(g, auraKey(bay.grade, bay.by), cx, cy, { ...au, front: true });
+    if (au) drawAura(L, auraKey(bay.grade, bay.by), cx * z, cy * z, { ...au, front: true });
     if (bay.wip) drawArms(B, cx, cy, mech);
     for (let k = 0; k < 12; k++) { const f = (t * 0.07 + k * 0.083) % 1; B.rect(Math.round(cx + Math.sin(k * 7.1 + t * 0.4) * pr), Math.round(cy - 8 - f * (cy - 12)), 1, 1, C.oc[4]); } // dust in the light
     if (bay.revealT > 0) for (let k = 0; k < 48; k++) { const a = k * 0.1309, r = 12 + (1 - bay.revealT) * 70; B.rect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r * 0.3), 2, 2, bay.revealCol); }   // ring on the floor, never over the machine
@@ -837,6 +845,7 @@ export function createBaseView(canvas, shipClass = 5) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(bayBuf, 0, 0, canvas.width, canvas.height);
+    if (top) ctx.drawImage(fine, 0, 0, canvas.width, canvas.height);
   }
 
   // the part is in place: ring on the floor, sparks off the joint

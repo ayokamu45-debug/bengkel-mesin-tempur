@@ -1,5 +1,5 @@
 // SERBU MARKAS: the weekend siege of the clan war (rules in supabase/serbu.sql). Helpers around the fight of js/rts.js.
-import { myId } from './online.js?v=9';
+import { myId } from './online.js?v=10';
 import { WHEELS, wheelCount, poolOf, hash, EVENTS } from './data.js?v=11';
 import { rtsProfile } from './balance.js?v=2';
 

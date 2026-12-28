@@ -1422,7 +1422,7 @@ button.lk-opt:hover { border-color: #4fa8ff; }
   .eq.none .ii { filter: grayscale(1) brightness(0.45); }
   .eq small { font-size: 9.5px; font-weight: 800; letter-spacing: 0.06em; color: #a9bccd; }
   .eq b { max-width: 100%; font-size: 11px; color: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .eq.none b { color: #8fa6bb; }
+  .eq.none b { display: none; }
   .eq em { position: absolute; right: 5px; top: 5px; padding: 1px 6px; font-style: normal; font-size: 11px; font-weight: 900; color: #0b1016; background: var(--yellow); }
   .eq u { position: absolute; right: 5px; top: 5px; font-size: 10px; font-weight: 900; text-decoration: none; color: var(--cyan); }
   .eq-foot { grid-area: 3 / 1 / 4 / 4; display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 8px; }
@@ -1552,7 +1552,14 @@ button.lk-opt:hover { border-color: #4fa8ff; }
   .tk-buy .btn small { display: flex; align-items: center; justify-content: center; gap: 3px; margin: 2px 0 0; font-size: 12px; }
   .tk-buy .btn.low { filter: grayscale(0.7) brightness(0.75); }
   .tk-buy em { position: absolute; right: 4px; top: 4px; padding: 1px 4px; font-style: normal; font-size: 10px; color: #fff; background: #c0283c; }
-  .tk-side { display: grid; grid-template-rows: repeat(4, 1fr); gap: 10px; min-height: 0; }
+  [data-screen="toko"] .shop { grid-template-columns: 112px repeat(5, minmax(158px, 1fr)) 132px; }
+  [data-screen="toko"] .shop.tu-ada { grid-template-columns: repeat(var(--tu), 152px) 112px repeat(5, minmax(158px, 1fr)) 132px; }
+  .shop .tu-pk { grid-template-columns: minmax(0, 1fr); align-content: space-between; min-height: 0; padding-bottom: 9px; }
+  .shop .tu-pk canvas, .shop .tu-pk.on canvas { height: clamp(50px, 21vh, 130px); max-width: 100%; object-fit: contain; }
+  .shop .tu-pk .ic { width: 15px; height: 15px; margin: 0; padding: 0; border: 0; background-color: transparent; } .shop .tu-pk em { font-style: normal; color: #5bff9b; }
+  .shop .tu-dm .ic { width: 20px; height: 20px; }
+  .tu-lain canvas { height: 52px; width: auto; } .tk-mini.tu-lain strong { justify-self: stretch; padding: 7px 2px; font-size: 13px; color: #06222a; background: var(--c); }
+  .tk-side { display: grid; grid-template-rows: repeat(3, 1fr); gap: 10px; min-height: 0; }
   .tk-mini { display: grid; align-content: center; justify-items: center; gap: 6px; padding: 8px; color: var(--ink); background: #0b1320; border: 2px solid color-mix(in srgb, var(--c) 60%, #0b1320); clip-path: var(--notch); }
   .tk-mini:hover { border-color: var(--c); }
   .tk-mini b { font-size: 13px; color: var(--c); }
