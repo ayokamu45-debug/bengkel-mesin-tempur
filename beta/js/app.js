@@ -4508,7 +4508,7 @@ async function topupSheet(mau = null) {
   // the server makes the bill, the player only scans it: nothing to copy. When that fails, the old way (salinan)
   const bayar = (b) => {
     const kunci = `${r.kode} ${b.jenis} ${b.rp}`, lama = tagihan[kunci]; if (lama && Date.now() - lama.at < 6e5) { bukaQr(b, lama); return; }
-    const email = localStorage.getItem(EMAIL_AT) || '', on = email ? 'checked' : ''; // paid before on this phone: ticked as the player left it
+    const lalu = localStorage.getItem(EMAIL_AT), email = lalu || account().email || '', on = lalu ? 'checked' : ''; // paid before on this phone: ticked as the player left it. The first time: the address of the Google login, nothing ticked
     box.innerHTML = `<form class="tu-bayar" novalidate><div class="tu-kode tu-nom"><small>${TOPUP_NAMA[b.jenis] || b.jenis}</small><b>${rpOf(b.rp)}</b></div>
       <label class="tu-email"><small>EMAIL</small><input type="email" name="email" maxlength="100" autocomplete="email" placeholder="buat bukti bayar dari Saweria" value="${escH(email)}"></label>
       <label class="tu-cek"><input type="checkbox" name="umur" ${on}><span>Saya berusia 17 tahun atau lebih.</span></label>
