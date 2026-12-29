@@ -2,6 +2,7 @@
 // a frame over the game; `host` (js/app.js, openArena) is its only way to the save and to the server.
 // The server decides every result: it plays the fight again from my choices (supabase/functions/turnamen).
 import { RANKS, summarize } from './data.js?v=11';
+import './gulir.js?v=1';
 import { GRADE_COL } from './mecha2d.js?v=101';
 import { ROLES, synergyOf } from './rules.js?v=95';
 import { portrait } from './portrait.js?v=101';

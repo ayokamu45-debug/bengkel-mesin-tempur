@@ -96,6 +96,16 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
       </div>
      </div>
      <div class="rh-row">
+      <div class="rto-card">
+        <div class="rto-head">
+          <button data-sw="-1" title="Unit Sebelumnya">◂</button>
+          <b data-cu-name>UNIT</b>
+          <em class="rto-streak" data-streak hidden></em>
+          <button data-sw="1" title="Unit Berikutnya (Tab)">▸</button>
+        </div>
+        <div class="rto-bar hp"><i data-cu-hp></i><small data-cu-hpt>HP</small></div>
+        <div class="rto-bar chg"><i data-cu-chg></i><small data-cu-chgt>AIM / CHARGE</small></div>
+      </div>
       <div class="rh-mid"><div class="rh-stance">
         <button data-st="garrison" title="Garrison (Z): masuk Bengkel, turret aktif">${ico('fort')}<b>TAHAN</b></button>
         <button data-st="defend" title="Defend (X): jaga tambang">${ico('shield')}<b>JAGA</b></button>
@@ -118,16 +128,6 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
           <div class="rto-pad-ring"></div>
           <div class="rto-knob" data-knob></div>
           <span class="p-u">▲</span><span class="p-d">▼</span><span class="p-l">◀</span><span class="p-r">▶</span>
-        </div>
-        <div class="rto-card">
-          <div class="rto-head">
-            <button data-sw="-1" title="Unit Sebelumnya">◂</button>
-            <b data-cu-name>UNIT</b>
-            <em class="rto-streak" data-streak hidden></em>
-            <button data-sw="1" title="Unit Berikutnya (Tab)">▸</button>
-          </div>
-          <div class="rto-bar hp"><i data-cu-hp></i><small data-cu-hpt>HP</small></div>
-          <div class="rto-bar chg"><i data-cu-chg></i><small data-cu-chgt>AIM / CHARGE</small></div>
         </div>
       </div>
 
@@ -354,6 +354,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
   padEl.addEventListener('pointerup', (e) => { if (padPid === e.pointerId) resetPad(); });
   padEl.addEventListener('pointercancel', (e) => { if (padPid === e.pointerId) resetPad(); });
 
+  let finger = matchMedia('(pointer: coarse)').matches;
   const bindHold = (sel, key, onTap = null) => {
     const el = $(sel);
     if (!el) return;
@@ -374,6 +375,16 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
     el.addEventListener('pointerleave', up);
     el.addEventListener('pointercancel', up);
   };
+  // A phone sends no click for a second finger while the first one holds the stick: such a finger presses its button right here.
+  let two = null, twoAt = 0;
+  root.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'touch') finger = true;
+    if (e.pointerType !== 'touch' || e.isPrimary) return;
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    two = null; b.click(); two = b; twoAt = performance.now();
+  });
+  root.addEventListener('click', (e) => { if (two && e.isTrusted && e.target.closest('button') === two && performance.now() - twoAt < 700) { e.stopPropagation(); e.preventDefault(); two = null; } }, true); // if the click comes after all: not twice
+
   bindHold('[data-act="fire"]', 'fire', () => triggerManualAction(r));
   bindHold('[data-act="block"]', 'block');
 
@@ -1330,7 +1341,7 @@ export function createRTSView(host, r, { sfx = {}, speed = 1, onEnd, onQuit, onA
       const core = ctrl.slots4.core;
       $('[data-cu-chg]').style.width = `${(r.input.charge * 100).toFixed(0)}%`;
       $('[data-cu-chgt]').textContent = ctrl.isMelee
-        ? `COMBO ${ctrl.comboStep}/3 · KLIK KANAN / E = PARRY`
+        ? `COMBO ${ctrl.comboStep}/3${finger ? '' : ' · KLIK KANAN / E = PARRY'}`
         : r.input.charge >= 0.62 ? '★ CHARGE SIAP! LEPAS!' : 'TEMBAK KEPALA = 2.2x!';
       $('[data-fire-lbl]').textContent = ctrl.isMelee ? 'TEBAS' : 'TEMBAK';
       $('[data-fire-sub]').textContent = ctrl.isMelee ? '3-HIT COMBO' : 'TAHAN CHARGE';

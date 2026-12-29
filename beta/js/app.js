@@ -10,7 +10,7 @@ import {
   GOAL, FOES, CHAPTERS, STAR_GOALS, KIND_INFO, MISSIONS, missionsOf,
   rollWeighted, STAR_FAST, ACTS, ROUTE, routePicks, actFight, PRIZE, roleOf, BOARD, ROLES, SYNERGY, synergyOf, CARDS, drawCards, skillCost,
   TRAIN, trainRate, trainCost, trainBays, FEED, feedOfCh, feedDrop,
-  ARMS, FAM, waterCols, CARD_TIERS, CARD_ODDS, SWEEP_STARS, SWEEP_MAX, INF, infWave, infPower, infReward, weekId, INF_STEP, INF_GEM_EVERY, INF_GEM, infMilestone, LB_REWARDS, lbPrize,
+  ARMS, FAM, waterCols, CARD_TIERS, CARD_ODDS, SWEEP_STARS, SWEEP_MAX, INF, infPower, infReward, weekId, INF_STEP, INF_GEM_EVERY, INF_GEM, infMilestone, LB_REWARDS, lbPrize,
 } from './rules.js?v=95';
 import { OD_MAX } from './combat.js?v=95';
 import { summarize, combatStats, rtsProfile, gradeK } from './balance.js?v=3';
@@ -35,7 +35,7 @@ import { portrait } from './portrait.js?v=101';
 import { layers } from './walk.js';
 import { createRTS, canLead, LEADER_MIN_GRADE } from './rts.js?v=115';
 import { createAdu } from './adu.js?v=3';
-import { createRTSView } from './rtsview.js?v=129';
+import { createRTSView } from './rtsview.js?v=130';
 import { createPlay } from './op/play.js?v=5';
 import { machineOf, boons, spellsOf, skillsOf } from './op/setup.js?v=5';
 import { floorOf, floorRun, foeRank, foePower, startsOf, EXPO } from './op/plan.js?v=5';
@@ -53,6 +53,8 @@ import { CLANS, KEYS as CLAN_KEYS, LANDS, PRIZE as CLAN_PRIZE, NEED as CLAN_NEED
 import { badgeEl, borderNow } from './flair.js?v=2';
 import { borderOf } from './border-list.js?v=1';
 import { QUESTS, STEPS, LOGIN } from './quest.js?v=1';
+import './gulir.js?v=1';
+import { infFoes } from './infinite.js?v=1';
 import { kiriman, warmKiriman, LETTERS } from './kiriman.js?v=1';
 import { XP, lvOf, lvAt, lvTag } from './level.js?v=1';
 import { KAPAL, KAPAL_MAX, ROMAWI, gajiLeader, lama, sisa } from './ship.js?v=1';
@@ -2783,7 +2785,7 @@ async function startInfinite() {
   bt = run;
   ld.hidden = true;
   run.act = 1;
-  const b = await rtsFight(run, { endless: (n) => infWave(n), title: 'MODE INFINITE' });
+  const b = await rtsFight(run, { endless: (n) => infFoes(n), title: 'MODE INFINITE' });
   if (bt !== run) return;
   finishInfinite(run, b);
 }
@@ -5047,7 +5049,7 @@ async function newGame(e) {
 }
 async function openArena(tab = null) {
   if (arenaFr || !needOnline()) return;
-  const from = screen, page = fetch('turnamen.html?v=5').catch(() => null), first = cachedProfile() ? arenaRpc('tn_home') : null; first?.catch(() => {}); // asked for while the page itself is loading
+  const from = screen, page = fetch('turnamen.html?v=6').catch(() => null), first = cachedProfile() ? arenaRpc('tn_home') : null; first?.catch(() => {}); // asked for while the page itself is loading
   try { if (!(await haveName())) return; } catch (e) { toast(errText(e).toUpperCase()); return; }
   toast('MEMUAT ARENA...');
   if (!(await page)?.ok) return toast('INTERNET PUTUS'); // a frame that fails to load has no way out
@@ -5069,7 +5071,7 @@ async function openArena(tab = null) {
     },
     close: closeArena,
   };
-  arenaFr = Object.assign(document.createElement('iframe'), { id: 'arena', src: 'turnamen.html?v=5', title: 'Turnamen Arena' });
+  arenaFr = Object.assign(document.createElement('iframe'), { id: 'arena', src: 'turnamen.html?v=6', title: 'Turnamen Arena' });
   document.body.append(arenaFr); hangar?.pause(true);
   arenaFr.onload = () => arenaFr?.contentWindow.focus();
 }
