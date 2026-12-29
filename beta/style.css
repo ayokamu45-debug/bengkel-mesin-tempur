@@ -509,6 +509,11 @@ body[data-screen="misi"] #shade { background: linear-gradient(180deg, #0a0f15f0 
 .tu-nom { border-style: solid; border-color: #45e3ff; }
 .tu-kode small { min-width: 62px; text-align: left; }
 .tu-kode em { font-style: normal; font-size: 12px; color: var(--cyan); }
+.tu-email { display: flex; align-items: center; gap: 10px; font-weight: 900; }
+.tu-email input { flex: 1; min-width: 0; padding: 9px 12px; background: #0b1016; border: 2px solid #ffd34a; color: var(--ink); font: inherit; font-size: 16px; user-select: text; -webkit-user-select: text; }
+.tu-cek { display: flex; align-items: flex-start; gap: 10px; font-size: 12px; line-height: 1.4; cursor: pointer; }
+.tu-cek input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #45e3ff; }
+.tu-cek a { color: var(--cyan); }
 .tu ol { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.5; }
 .tu .actions { margin: 0; }
 .tu .actions a { flex: 1; text-align: center; text-decoration: none; }

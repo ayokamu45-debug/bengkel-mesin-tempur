@@ -207,6 +207,8 @@ const ENGINE = 2; // the same number as in supabase/functions/turnamen/index.js:
 const inTime = (p) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(Object.assign(new Error('timeout'), { name: 'TimeoutError' })), 20000))]);
 export const arenaRpc = (name, args = {}) => inTime(req(`/rest/v1/rpc/${name}`, { method: 'POST', body: args }));
 export const arenaCall = (body) => inTime(req('/functions/v1/turnamen', { method: 'POST', body: { v: ENGINE, ...body } }));
+// TOP UP: the server makes the Saweria bill (supabase/functions/beli), { id, rp }
+export const topupBill = (body) => inTime(req('/functions/v1/beli', { method: 'POST', body }));
 export const keepFlair = (f) => { board = null; if (sess?.profile) keep({ ...sess, profile: { ...sess.profile, ...f } }); };
 // the player's level for the others to see: only sent when it changed
 export async function sendLv(lv) {

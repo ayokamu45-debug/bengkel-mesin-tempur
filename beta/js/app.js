@@ -47,7 +47,7 @@ import { icoRows, hasIco } from './item_ico.js?v=2';
 import { drawScene } from './scene.js?v=4';
 import { TITLES, titleHtml } from './title.js?v=1';
 import { drawClanBase } from './clan_base.js?v=1';
-import { RAIDS, LAND_PCT, JAGA_COIN, JAGA_MAX, guardOf, guardsFrom, cleanUnit, robotPicks, keepRaid, lostRaid } from './serbu.js?v=3';
+import { RAIDS, LAND_PCT, JAGA_COIN, JAGA_MAX, guardOf, guardsFrom, cleanUnit, robotPicks, keepRaid, lostRaid } from './serbu.js?v=4';
 import { playWar, tally, ROUND } from './perang.js?v=3';
 import { CLANS, KEYS as CLAN_KEYS, LANDS, PRIZE as CLAN_PRIZE, NEED as CLAN_NEED, DAY_MAX, art as clanArt, warWeek, bonusOf, isJuara, clanMark, wreath, loadMap, landAt, leader, paintMap } from './clan.js?v=1';
 import { badgeEl, borderNow } from './flair.js?v=2';
@@ -56,7 +56,7 @@ import { QUESTS, STEPS, LOGIN } from './quest.js?v=1';
 import { kiriman, warmKiriman, LETTERS } from './kiriman.js?v=1';
 import { XP, lvOf, lvAt, lvTag } from './level.js?v=1';
 import { KAPAL, KAPAL_MAX, ROMAWI, gajiLeader, lama, sisa } from './ship.js?v=1';
-import { sendLv, serbuState, serbuGuard, serbuStart, serbuEnd, pasukanState, perangState, clanState, clanJoin, clanAim, clanClaim, clanHit, clanChatFetch, clanSay, clanReport, chatUnread, withFaces, weekRank, bossState, bossHit, bossClaim, cloudSwap, onlineReady, myProfile, setName, NAME_RE, submitScore, leaderboard, myId, cachedProfile, setAvatar, claimRewards, account, googleReady, googleCheck, googleStart, signOut, takeRedirect, cloudGet, cloudPut, arenaRpc, arenaCall, keepFlair, cloudAt, videoWeeks, videoSend, redeemCode, forumList, forumThread, forumAsk, forumAnswer, forumReport, chatFetch, chatSend, chatReport, cleanText } from './online.js?v=10';
+import { sendLv, topupBill, serbuState, serbuGuard, serbuStart, serbuEnd, pasukanState, perangState, clanState, clanJoin, clanAim, clanClaim, clanHit, clanChatFetch, clanSay, clanReport, chatUnread, withFaces, weekRank, bossState, bossHit, bossClaim, cloudSwap, onlineReady, myProfile, setName, NAME_RE, submitScore, leaderboard, myId, cachedProfile, setAvatar, claimRewards, account, googleReady, googleCheck, googleStart, signOut, takeRedirect, cloudGet, cloudPut, arenaRpc, arenaCall, keepFlair, cloudAt, videoWeeks, videoSend, redeemCode, forumList, forumThread, forumAsk, forumAnswer, forumReport, chatFetch, chatSend, chatReport, cleanText } from './online.js?v=11';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -4434,8 +4434,9 @@ function renderShop() {
 }
 // TOP UP through Saweria (supabase/topup.sql): the player pays there with the own code in the message, the server stores the payment and
 // the game adds it once. The number of every payment is kept in the save itself, so diamonds and numbers always travel together.
-const SAWERIA = 'https://saweria.co/MechaIndonesia', TOPUP_AT = 'bmt.topup', HARGA_AT = 'bmt.harga'; // HARGA_AT: the last price list (it comes once a day), so TOKO shows the bundles without asking the server again. TOPUP_AT: when the player went to pay; asked for at the next start too, for three days
+const SAWERIA = 'https://saweria.co/MechaIndonesia', TOPUP_AT = 'bmt.topup', HARGA_AT = 'bmt.harga', EMAIL_AT = 'bmt.email'; // HARGA_AT: the last price list (it comes once a day), so TOKO shows the bundles without asking the server again. TOPUP_AT: when the player went to pay; asked for at the next start too, for three days
 const TOPUP_COL = { PEMULA: '#6fe39a', KOMANDAN: '#ffd34a', SULTAN: '#ff8fd0', DIAMOND: '#45e3ff', KOIN: '#ffc938', AUTO30: '#b79bff', AUTOFULL: '#b79bff' }, TOPUP_NAMA = { AUTO30: 'AUTO 30 HARI', AUTOFULL: 'AUTO SELAMANYA' }, TOPUP_TAG = { PEMULA: 'CUMA 1X SEUMUR AKUN', KOMANDAN: 'PALING PAS', SULTAN: 'PALING LENGKAP' };
+const tagihan = {}; // bills not paid yet, so going back and forth makes no new ones
 async function takeTopup() {
   const r = await arenaRpc('topup_state'), baru = r.masuk.filter(([no]) => !state.topup.includes(no)); let dia = 0, koin = 0, auto = 0; const tk = {};
   const h = JSON.stringify({ barang: r.barang, pemula: r.pemula, sss: r.sss }), lama = localStorage.getItem(HARGA_AT);
@@ -4443,6 +4444,7 @@ async function takeTopup() {
   if (baru.length) {
     for (const [no, h] of baru) { state.topup.push(no); dia += h.diamond || 0; koin += h.coin || 0; if (h.auto) auto = 1; for (const [g, n] of Object.entries(h.tickets || {})) tk[g] = (tk[g] || 0) + n; }
     state.diamond += dia; state.coin += koin; for (const g in tk) state.tickets = { ...state.tickets, [g]: (state.tickets?.[g] || 0) + tk[g] };
+    for (const k in tagihan) delete tagihan[k];
     localStorage.removeItem(TOPUP_AT); save(true); renderTop(); if (screen === 'toko') renderShop();
     const got = [dia && `${nf(dia)} DIAMOND`, koin && `${nf(koin)} KOIN`, ...Object.entries(tk).map(([g, n]) => `${n} TIKET ${g}`), auto && `AUTO ${autoText()}`].filter(Boolean);
     sfx.done(); fx.rarity(4, '#45e3ff', `+${got[0]}`, null); toast(`TOP UP MASUK · ${got.join(' + ')} · MAKASIH!`);
@@ -4503,7 +4505,46 @@ async function topupSheet(mau = null) {
     let say; try { const x = await takeTopup(); if (x.baru) r = x; say = x.baru ? 'Udah masuk. Makasih!' : 'Belum masuk. Kalau udah bayar, tunggu semenit terus pencet CEK.'; } catch (e) { say = errText(e); }
     if (msg) msg.textContent = say;
   };
-  const bayar = async (b) => {
+  // the server makes the bill, the player only scans it: nothing to copy. When that fails, the old way (salinan)
+  const bayar = (b) => {
+    const kunci = `${r.kode} ${b.jenis} ${b.rp}`, lama = tagihan[kunci]; if (lama && Date.now() - lama.at < 6e5) { bukaQr(b, lama); return; }
+    const email = localStorage.getItem(EMAIL_AT) || '', on = email ? 'checked' : ''; // paid before on this phone: ticked as the player left it
+    box.innerHTML = `<form class="tu-bayar" novalidate><div class="tu-kode tu-nom"><small>${TOPUP_NAMA[b.jenis] || b.jenis}</small><b>${rpOf(b.rp)}</b></div>
+      <label class="tu-email"><small>EMAIL</small><input type="email" name="email" maxlength="100" autocomplete="email" placeholder="buat bukti bayar dari Saweria" value="${escH(email)}"></label>
+      <label class="tu-cek"><input type="checkbox" name="umur" ${on}><span>Saya berusia 17 tahun atau lebih.</span></label>
+      <label class="tu-cek"><input type="checkbox" name="setuju" ${on}><span>Saya memahami dan menyetujui bahwa dukungan ini saya berikan secara sukarela untuk mendukung kreator, tidak dapat dikembalikan, bukan transaksi komersial, tidak digunakan untuk aktivitas ilegal, serta telah sesuai dengan <a href="https://saweria.co/terms" target="_blank" rel="noopener">syarat dan ketentuan</a> saweria.co.</span></label>
+      <div class="actions"><button class="btn" data-qris>BIKIN QRIS</button><button type="button" class="btn btn-ghost" data-lain>CARA LAIN</button><button type="button" class="btn btn-ghost" data-balik>GANTI</button></div>
+      <p class="note" data-msg>Nominal dan kode diisi otomatis. Email cuma dikirim ke Saweria.</p></form>`;
+    const f = box.querySelector('form'), msg = f.querySelector('[data-msg]'), btn = f.querySelector('[data-qris]');
+    f.querySelector('[data-lain]').onclick = () => { sfx.click(); salinan(b); };
+    f.querySelector('[data-balik]').onclick = () => { sfx.click(); daftar(); };
+    f.onsubmit = async (e) => {
+      e.preventDefault(); if (btn.disabled) return; sfx.click();
+      const mail = f.elements.email.value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) { msg.textContent = 'Emailnya belum bener.'; return; }
+      if (!f.elements.umur.checked || !f.elements.setuju.checked) { msg.textContent = 'Centang dulu dua-duanya.'; return; }
+      btn.disabled = true; msg.textContent = 'BIKIN QRIS...';
+      try {
+        const t = await topupBill({ jenis: b.jenis, harga: b.rp, email: mail, umur: true, setuju: true });
+        localStorage.setItem(EMAIL_AT, mail); tagihan[kunci] = { ...t, at: Date.now() }; if (f.isConnected) bukaQr(b, t);
+      } catch (err) {
+        if (!f.isConnected) return;
+        if (err.status === 400) { btn.disabled = false; msg.textContent = err.message; return; }
+        toast('QRIS OTOMATIS LAGI NGGAK BISA · PAKAI CARA INI'); salinan(b);
+      }
+    };
+  };
+  const bukaQr = (b, t) => {
+    box.innerHTML = `<div class="tu-bayar"><div class="tu-kode tu-nom"><small>${TOPUP_NAMA[b.jenis] || b.jenis}</small><b>${rpOf(t.rp)}</b><em>QRIS SIAP</em></div>
+      <ol><li>Pencet BUKA QRIS.</li><li><b>Bayar dari HP ini:</b> screenshot QR-nya, buka DANA, GoPay, OVO, atau aplikasi bank, pilih scan, terus ambil gambarnya dari galeri.</li><li><b>Dari HP lain:</b> langsung scan.</li><li>Abis bayar, balik ke sini. Isinya masuk sendiri.</li></ol>
+      <div class="actions"><a class="btn" href="https://saweria.co/qris/snap/${encodeURIComponent(t.id)}" target="_blank" rel="noopener" data-buka>BUKA QRIS</a><button class="btn btn-ghost" data-cek>CEK</button><button class="btn btn-ghost" data-lain>CARA LAIN</button><button class="btn btn-ghost" data-balik>GANTI</button></div>
+      <p class="note" data-msg>Satu QR cuma buat sekali bayar.</p></div>`;
+    box.querySelector('[data-lain]').onclick = () => { sfx.click(); salinan(b); };
+    box.querySelector('[data-buka]').onclick = () => { sfx.click(); localStorage.setItem(TOPUP_AT, Date.now()); };
+    box.querySelector('[data-cek]').onclick = () => { sfx.click(); cek(); };
+    box.querySelector('[data-balik]').onclick = () => { sfx.click(); daftar(); };
+  };
+  const salinan = async (b) => {
     const teks = `${r.kode} ${b.jenis}`, rp = rpOf;
     box.innerHTML = '<p class="note">NYIAPIN PEMBAYARAN...</p>';
     const nom = Number(await arenaRpc('topup_pesan', { p_jenis: b.jenis, p_harga: b.rp }).catch(() => 0)) || b.rp, unik = nom !== b.rp; // an amount of one's own; without it the code alone has to do
