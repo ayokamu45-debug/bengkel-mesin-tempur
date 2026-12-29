@@ -1016,11 +1016,13 @@ function energySheet() {
 }
 function diamondSheet() {
   tickDaily();
-  openSheet('DIAMOND', `<p>Diamond itu langka. Dipakai buat <b>Peti Aksesoris Elit</b>, <b>Rekrut Pilot</b> dan isi ulang energi. Cara dapatnya:</p>
+  openSheet('DIAMOND', `<p>Dipakai buat <b>SUPER LUCKY</b>, <b>TIKET EMAS</b>, <b>TEMPA</b>, peti di TOKO, dan isi ulang energi. Cara dapat gratisnya:</p>
     <div class="loot">
-      <div><span>MENANG MISI PERTAMA KALI</span><b>${IC.gem} 10-30</b></div>
+      <div><span>MENANG MISI PERTAMA KALI</span><b>${IC.gem} 20-60</b></div>
       <div><span>KUMPULKAN BINTANG TIAP BAB (5/10/15)</span><b>${IC.gem} ${STAR_GOALS.map((g) => g.diamond).join('/')}</b></div>
       <div><span>${DAILY_WIN_COUNT} KEMENANGAN PERTAMA TIAP HARI</span><b>${IC.gem} ${DAILY_WIN_DIAMOND} · ${Math.max(0, DAILY_WIN_COUNT - state.daily.wins)} LAGI</b></div>
+      <div><span>OPS HARIAN, ${OPS_LIST.length} TUGAS + BONUS</span><b>${IC.gem} ${OPS_LIST.reduce((n, o) => n + o.gem, OPS_BONUS)}</b></div>
+      <div><span>LOGIN HARIAN DI QUEST</span><b>${IC.gem} SAMPAI ${Math.max(...LOGIN.map((q) => q.diamond || 0))}</b></div>
     </div><div class="actions"><button class="btn" data-topup>TOP UP DIAMOND</button></div>`).querySelector('[data-topup]').onclick = () => { sfx.click(); topupSheet(); };
 }
 function expBar(u) {
@@ -5287,7 +5289,7 @@ function redeemSheet() {
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go1(); });
   setTimeout(() => input.focus(), 60);
 }
-$('#m-tutorial').addEventListener('click', () => { state.seen = blank().seen; warAt.war = warAt.expo = warT = 0; save(); go('hangar'); intro(); });
+$('#m-tutorial').addEventListener('click', () => { const { pemula, hoki, auto } = state.seen; state.seen = { ...blank().seen, pemula, hoki, auto }; /* only the lessons start again, not the clock of PAKET PEMULA */ warAt.war = warAt.expo = warT = 0; save(); go('hangar'); intro(); });
 $('#m-reset').addEventListener('click', () => {
   if (!confirm('Hapus semua mecha, koin dan progres di perangkat ini? Tidak bisa dibatalkan.')) return;
   state = { ...blank(), topup: state.topup }; save(); localStorage.removeItem('bmt.prizeDay'); localStorage.removeItem('bmt.prizeWeek'); // what codes opened is asked again; paid diamonds are not given a second time
@@ -5419,7 +5421,8 @@ function guideOutro() {
     '<b>TUJUAN UTAMA:</b> menangin semua misi <b>KAMPANYE</b> (tiap bab makin susah) dan jadi komandan paling kuat di <b>LEADERBOARD</b>.',
     'Caranya: <b>RAKIT</b> lebih banyak mesin (skuad maks 5), <b>naikin level</b> lewat misi, dan pasang <b>aksesoris</b> dari GUDANG & TOKO biar POWER naik.',
     'Kejar <b>GRADE</b> tinggi: SSS → EX → GOD → SOVEREIGN. Part makin langka (ASCENDANT, ETERNAL) = grade makin gede.',
-    'Tiap hari: beresin <b>OPS HARIAN</b> (diamond), keroyok <b>WORLD BOSS</b> bareng pemain lain, dan pecahin rekor di <b>INFINITE</b>. Gas!',
+    'Tiap hari: beresin <b>OPS HARIAN</b> (diamond), keroyok <b>WORLD BOSS</b> bareng pemain lain, dan pecahin rekor di <b>INFINITE</b>.',
+    'Nanti ada lagi: <b>EXPEDITION</b> (nyetir satu mesin naik menara), <b>TURNAMEN</b>, <b>CLAN</b> buat rebutan wilayah, dan <b>TEMPA</b> buat mindahin part antar mesin. Gas!',
   ]);
 }
 setInterval(guideOutro, 700);
