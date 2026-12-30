@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Halaman publik sampai rilis: hitung mundur. Setelah nol, halaman ini memuat ulang sendiri sampai gamenya yang tampil. Tidak memanggil server. -->
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bengkel Mesin Tempur - Rilis 1 Januari 2027</title>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bengkel Mesin Tempur - Rilis 3 Januari 2027</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tiny5&display=swap">
 <style>
 *{box-sizing:border-box}html,body{height:100%;margin:0}body{background:#05070c;color:#fff;font-family:Tiny5,ui-monospace,Consolas,monospace;overflow:hidden}
@@ -14,10 +14,10 @@ p{margin:0;font-size:clamp(17px,2.6vw,26px);color:#c4d3de;text-shadow:2px 2px 0 
 #jam b{display:block;font-weight:400;font-size:clamp(40px,8.6vw,80px);line-height:1;font-variant-numeric:tabular-nums}#jam span{font-size:clamp(14px,2vw,20px);color:#ffc64c}
 @media(max-height:420px){h1{font-size:34px}#jam b{font-size:38px}main{padding-bottom:14px;gap:7px}}
 </style></head>
-<body><div id="bg"></div><main><h1>BENGKEL <b>MESIN TEMPUR</b></h1><p id="ket">RILIS 1 JANUARI 2027. SIAPIN MESIN LU.</p>
+<body><div id="bg"></div><main><h1>BENGKEL <b>MESIN TEMPUR</b></h1><p id="ket">RILIS 3 JANUARI 2027. SIAPIN MESIN LU.</p>
 <div id="jam"><div><b>0</b><span>HARI</span></div><div><b>00</b><span>JAM</span></div><div><b>00</b><span>MENIT</span></div><div><b>00</b><span>DETIK</span></div></div></main>
 <script>
-const RILIS = Date.parse('2027-01-01T19:00:00+07:00'), kotak = document.querySelectorAll('#jam b'); // jam buka, WIB
+const RILIS = Date.parse('2027-01-03T19:00:00+07:00'), kotak = document.querySelectorAll('#jam b'); // jam buka, WIB
 let nol = false;
 function detak() {
   const s = Math.max(0, Math.ceil((RILIS - Date.now()) / 1000));
