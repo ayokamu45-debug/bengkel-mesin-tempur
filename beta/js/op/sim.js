@@ -3,7 +3,7 @@
 // Positions are floor positions in px; everything that happens for the eye or ear goes into S.ev.
 import { ARM, LEFT, TURRET, MODUL, CHIP, ROLE, partOf } from './parts.js?v=3';
 import { makeTeka, stepTeka, solids } from './teka.js?v=3';
-import { rankOf, rankPower, TIERS } from './rank.js?v=5';
+import { rankOf, rankPower, TIERS } from './rank.js?v=6';
 export const RW = 880, RH = 500, DOOR = 52, LIFT = 24; // room size, half a door, height bullets fly above the floor
 const TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const turn = (a, b, k) => a + clamp(Math.atan2(Math.sin(b - a), Math.cos(b - a)), -k, k);

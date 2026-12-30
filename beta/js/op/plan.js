@@ -1,7 +1,7 @@
 // OPERASI: turns a mission, a wave or a raid into rooms and enemies. Reads the campaign list, changes nothing in it.
 import { CH_FOES, MISSIONS } from '../rules.js?v=95';
-import { FOE } from './sim.js?v=5';
-import { rankOf } from './rank.js?v=5';
+import { FOE } from './sim.js?v=6';
+import { rankOf } from './rank.js?v=6';
 // `enemy` in the campaign is the strength of a whole squad; this is how many machines the player is expected to own by then
 const crew = (i) => (i < 2 ? 1 : i < 5 ? 2 : i < 8 ? 3 : i < 11 ? 4 : 5);
 export const foePower = (m) => m.enemy / crew(m.i) * TUNE.foe;
@@ -34,6 +34,6 @@ export const EXPO = { unlock: 3, cost: 10, step: 25, heal: 0.35, again: 0.15 };
 export const startsOf = (best) => Array.from({ length: Math.floor(best / EXPO.step) + 1 }, (_, i) => i * EXPO.step + 1);
 export function floorOf(f) {
   const base = MISSIONS[(f - 1) % MISSIONS.length], last = MISSIONS.length, deep = Math.max(0, f - last), pay = deep ? MISSIONS[last - 5 + ((f - 1) % 5)] : base;
-  return { ...base, i: Math.max(1, Math.min(f, last) - 1), floor: f, type: 'SERBU', enemy: Math.round(deep ? MISSIONS[last - 1].enemy * 1.045 ** deep : base.enemy), coin: pay.coin, exp: pay.exp, firstDiamond: base.kind === 'boss' ? 30 : 10 };
+  return { ...base, i: Math.max(1, Math.min(f, last) - 1), floor: f, type: 'SERBU', enemy: Math.round(deep ? MISSIONS[last - 1].enemy * 1.045 ** deep : base.enemy), coin: pay.coin, exp: pay.exp, firstDiamond: base.kind === 'boss' ? 15 : 5 };
 }
 export const floorRun = (m, from) => ({ ...missionRun(m), floor: m.floor, gift: m.floor === from ? (from > 1 ? 3 : 1) : m.floor % 5 === 1 ? 1 : 0 });

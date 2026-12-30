@@ -7,7 +7,7 @@ import { keyOf, ghostOf, isLow } from './pamer.js?v=3';
 import { createFx, TONE } from './tn-fx.js?v=1';
 import { drawClanBase } from './clan_base.js?v=1';
 import { drawText, measure } from './pixfont.js';
-import { rtsProfile } from './balance.js?v=3';
+import { rtsProfile } from './balance.js?v=4';
 import { hemat } from './perf.js?v=2';
 
 export const SC = 1.87, AH = 126;

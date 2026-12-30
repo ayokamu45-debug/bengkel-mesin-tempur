@@ -1,7 +1,7 @@
 // OPERASI: how every attack and skill looks. Each weapon has its own swing, stab or bullet.
 // V = { pg, F, S, num(x, y, text, colour, size), quake(n) } from view.js. Melee follows the machine, so it is drawn around S.P.
 import { TONE } from './light.js?v=4';
-import { LIFT } from './sim.js?v=5';
+import { LIFT } from './sim.js?v=6';
 import { drone } from './drone.js?v=3';
 import { hemat } from '../perf.js?v=2';
 const TAU = Math.PI * 2, { cos, sin, min, max, random, PI } = Math, ease = (p) => 1 - (1 - p) ** 3, fade = (p, from = 0.4) => (p < from ? 1 : 1 - (p - from) / (1 - from));

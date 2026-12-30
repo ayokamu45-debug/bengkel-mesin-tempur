@@ -12,7 +12,7 @@ import {
   CARDS, takeCard, callOrbit, orbitCost,
   setStance, castSpell, spellSpot, takeOver, cycleControlled, exitTakeOver, getControlled,
   setManualInput, triggerManualDash, triggerManualAction, triggerManualUlt, setAutoLock,
-} from './rts.js?v=115';
+} from './rts.js?v=116';
 import { SPELLS, spellIcon } from './spells.js?v=3';
 import { drawMecha2D, artFor, GRADE_COL } from './mecha2d.js?v=101';
 import { gradeTag } from './grade.js?v=1';

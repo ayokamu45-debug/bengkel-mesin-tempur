@@ -604,6 +604,7 @@ button.lk-opt:hover { border-color: #4fa8ff; }
 .lk-odds b { font-size: 12px; color: var(--c); }
 .lk-pay { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; }
 .lk-pay .u-act { display: flex; align-items: center; justify-content: center; gap: 4px; background: #ffd34a; color: #1a1205; }
+.lk-pay .u-act small { color: inherit; font-size: 9px; }
 .lk-pay .u-act:disabled { background: #2a2a20; color: #6a6650; }
 [data-screen="gacha"].lucky .wheel-wrap { filter: drop-shadow(0 0 10px #ffd34a99); }
 [data-screen="gacha"].lucky #g-kicker { color: #ffd34a; text-shadow: 0 0 8px #ffd34a88; }

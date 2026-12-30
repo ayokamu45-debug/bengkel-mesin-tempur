@@ -5,15 +5,15 @@ import {
   RANKS, RANK_BONUS, lvCap, rankOfLv, spTotal, spUsed, ACC_MAX_LV, EVENTS, EVENT_KEYS, FRAG_NEED, eventPicks,
 } from './data.js?v=11';
 import {
-  START, ENERGY_MAX, ENERGY_CAP, ENERGY_BUY, energyMaxOf, energyMsOf, REFILL, DAILY_WIN_DIAMOND, DAILY_WIN_COUNT, REROLL_COST, BUILD_COST, LUCKY, INV_MAX, CAP, SCRAP,
+  START, ENERGY_MAX, ENERGY_CAP, ENERGY_BUY, energyMaxOf, energyMsOf, REFILL, DAILY_WIN_COUNT, REROLL_COST, BUILD_COST, LUCKY, INV_MAX, CAP, SCRAP,
   CHESTS, DROPS, ACC_KEYS, openChest, PART_SLOTS, pilotPassive, pilotLook, skillOf, SKILL_SLOTS,
   GOAL, FOES, CHAPTERS, STAR_GOALS, KIND_INFO, MISSIONS, missionsOf,
   rollWeighted, STAR_FAST, ACTS, ROUTE, routePicks, actFight, PRIZE, roleOf, BOARD, ROLES, SYNERGY, synergyOf, CARDS, drawCards, skillCost,
   TRAIN, trainRate, trainCost, trainBays, FEED, feedOfCh, feedDrop,
-  ARMS, FAM, waterCols, CARD_TIERS, CARD_ODDS, SWEEP_STARS, SWEEP_MAX, INF, infPower, infReward, weekId, INF_STEP, INF_GEM_EVERY, INF_GEM, infMilestone, LB_REWARDS, lbPrize,
+  ARMS, FAM, waterCols, CARD_TIERS, CARD_ODDS, SWEEP_STARS, SWEEP_MAX, INF, infPower, infReward, weekId, INF_STEP, INF_GEM_EVERY, infMilestone, LB_REWARDS, lbPrize,
 } from './rules.js?v=95';
 import { OD_MAX } from './combat.js?v=95';
-import { summarize, combatStats, rtsProfile, gradeK } from './balance.js?v=3';
+import { summarize, combatStats, rtsProfile, gradeK, DAILY_WIN_DIAMOND, INF_GEM, WHEEL_GEM, KOIN_WEEK } from './balance.js?v=4';
 import { radio, closing } from './cerita.js?v=1';
 import { MORE, lineOf } from './musuh.js?v=1';
 import { setPixelText } from './pixfont.js';
@@ -27,32 +27,32 @@ import { auraOn, setAura } from './pad_aura.js?v=3';
 import { gradeTag } from './grade.js?v=1';
 import { STAR, EMAS_PRICE, EMAS_WEEK, rollStar, standIn, wheelItems } from './parts_pixel.js?v=2';
 import { createWheel } from './wheel.js?v=92';
-import { createBaseView as createHangar } from './baseview.js?v=132';
+import { createBaseView as createHangar } from './baseview.js?v=133';
 import { hemat, hematMode, setHematMode, onHemat } from './perf.js?v=2';
 import { createFx } from './fx.js';
 import { createMusic } from './music.js?v=2';
 import { portrait } from './portrait.js?v=101';
 import { layers } from './walk.js';
-import { createRTS, canLead, LEADER_MIN_GRADE } from './rts.js?v=115';
-import { createAdu } from './adu.js?v=3';
-import { createRTSView } from './rtsview.js?v=130';
-import { createPlay } from './op/play.js?v=5';
-import { machineOf, boons, spellsOf, skillsOf } from './op/setup.js?v=5';
-import { floorOf, floorRun, foeRank, foePower, startsOf, EXPO } from './op/plan.js?v=5';
+import { createRTS, canLead, LEADER_MIN_GRADE } from './rts.js?v=116';
+import { createAdu } from './adu.js?v=4';
+import { createRTSView } from './rtsview.js?v=131';
+import { createPlay } from './op/play.js?v=6';
+import { machineOf, boons, spellsOf, skillsOf } from './op/setup.js?v=6';
+import { floorOf, floorRun, foeRank, foePower, startsOf, EXPO } from './op/plan.js?v=6';
 import { RELIK, isRelik } from './relik.js?v=2';
-import { TIERS as FOE_TIERS, TIER_COL as FOE_COL } from './op/rank.js?v=5';
+import { TIERS as FOE_TIERS, TIER_COL as FOE_COL } from './op/rank.js?v=6';
 import { drawIcon as opIcon } from './op/icons.js?v=4';
 import { feedIcon } from './feedart.js';
 import { icoRows, hasIco } from './item_ico.js?v=2';
 import { drawScene } from './scene.js?v=4';
 import { TITLES, titleHtml } from './title.js?v=1';
 import { drawClanBase } from './clan_base.js?v=1';
-import { RAIDS, LAND_PCT, JAGA_COIN, JAGA_MAX, guardOf, guardsFrom, cleanUnit, robotPicks, keepRaid, lostRaid } from './serbu.js?v=4';
-import { playWar, tally, ROUND } from './perang.js?v=3';
+import { RAIDS, LAND_PCT, JAGA_COIN, JAGA_MAX, guardOf, guardsFrom, cleanUnit, robotPicks, keepRaid, lostRaid } from './serbu.js?v=5';
+import { playWar, tally, ROUND } from './perang.js?v=4';
 import { CLANS, KEYS as CLAN_KEYS, LANDS, PRIZE as CLAN_PRIZE, NEED as CLAN_NEED, DAY_MAX, art as clanArt, warWeek, bonusOf, isJuara, clanMark, wreath, loadMap, landAt, leader, paintMap } from './clan.js?v=1';
 import { badgeEl, borderNow } from './flair.js?v=2';
 import { borderOf } from './border-list.js?v=1';
-import { QUESTS, STEPS, LOGIN } from './quest.js?v=1';
+import { QUESTS, STEPS, LOGIN } from './quest.js?v=2';
 import './gulir.js?v=1';
 import { infFoes } from './infinite.js?v=1';
 import { kiriman, warmKiriman, LETTERS } from './kiriman.js?v=1';
@@ -802,13 +802,13 @@ const fmtBig = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n 
 
 // ---- OPS HARIAN (v2.0): five small tasks a day, diamonds each + a bonus for all five ----
 const OPS_LIST = [
-  { k: 'win', need: 3, label: 'MENANG 3 MISI', hint: 'Sapu bersih juga dihitung.', gem: 15, go: 'misi' },
-  { k: 'energy', need: 30, label: 'PAKAI 30 ENERGI', hint: 'Misi, sapu bersih, infinite, world boss.', gem: 15, go: 'misi' },
-  { k: 'inf', need: 1, label: 'MAIN 1 RUN INFINITE', hint: 'Kebuka setelah beberapa misi.', gem: 15, go: 'infinite' },
-  { k: 'chest', need: 1, label: 'BUKA 1 PETI DI TOKO', hint: 'Peti koin juga boleh.', gem: 15, go: 'toko' },
-  { k: 'boss', need: 1, label: 'SERANG WORLD BOSS', hint: 'Pakai 1 tiket.', gem: 15, go: 'boss' },
+  { k: 'win', need: 3, label: 'MENANG 3 MISI', hint: 'Sapu bersih juga dihitung.', gem: 8, go: 'misi' },
+  { k: 'energy', need: 30, label: 'PAKAI 30 ENERGI', hint: 'Misi, sapu bersih, infinite, world boss.', gem: 8, go: 'misi' },
+  { k: 'inf', need: 1, label: 'MAIN 1 RUN INFINITE', hint: 'Kebuka setelah beberapa misi.', gem: 8, go: 'infinite' },
+  { k: 'chest', need: 1, label: 'BUKA 1 PETI DI TOKO', hint: 'Peti koin juga boleh.', gem: 8, go: 'toko' },
+  { k: 'boss', need: 1, label: 'SERANG WORLD BOSS', hint: 'Pakai 1 tiket.', gem: 8, go: 'boss' },
 ];
-const OPS_BONUS = 50; // v2.8: ops 5x15 + 50 = 125 diamonds a day (was 40)
+const OPS_BONUS = 20; // ops 5x8 + 20 = 60 diamonds a day (was 125)
 function opsToday() {
   const t = today();
   if (!state.ops || t > state.ops.day) state.ops = { day: t, n: {}, got: {}, bonus: false }; // a clock moved back never resets
@@ -888,7 +888,7 @@ function loginBox(box) {
   const letter = () => `<div class="lgn-say"><small>SURAT DARI ${LETTERS[day][0]}</small><p>"${LETTERS[day][1]}"</p></div>`;
   const chips = () => `<div class="lgn-days">${LOGIN.slice(wk * 7, wk * 7 + 7).map((q, i) => `<div class="${i < day % 7 ? 'got' : i === day % 7 ? 'now' : ''} ${q.spin ? 'big' : ''}"><small>${wk * 7 + i + 1}</small>${prizeIco(q)}<b>${q.spin ? `${IC.gem}${q.diamond}` : q.coin || q.diamond || q.energy || (q.paint ? 'CAT' : 'ITEM')}</b></div>`).join('')}</div>`;
   const foot = () => `<button class="btn lgn-go" data-ok>MANTAP</button><small class="lgn-next">BESOK: ${prizeLine(LOGIN[state.login.n % LOGIN.length])}<br>BOLOS NGGAK NGULANG</small>`;
-  box.innerHTML = `<canvas class="px"></canvas><div class="lgn-hd"><b>KIRIMAN BENGKEL 01</b><small>JENDELA NYALA <u>${lit}</u>/28</small></div><div class="lgn-low">${can ? chips() : letter()}</div><div class="lgn-act">${off ? '<button class="btn lgn-go" data-lg7>COBA LAGI</button><small class="lgn-next">BUTUH INTERNET BUAT<br>BUKA KIRIMAN</small>' : can ? '<button class="btn lgn-go" data-lg7>BUKA KIRIMAN</button><small class="lgn-next">28 JENDELA NYALA =<br><u>TIKET SUPER LUCKY</u></small>' : foot()}</div>${can ? '<button class="lgn-pod" data-lg7 aria-label="Buka kiriman"></button>' : ''}<div class="lgn-get" hidden></div>`;
+  box.innerHTML = `<canvas class="px"></canvas><div class="lgn-hd"><b>KIRIMAN BENGKEL 01</b><small>JENDELA NYALA <u>${lit}</u>/28</small></div><div class="lgn-low">${can ? chips() : letter()}</div><div class="lgn-act">${off ? '<button class="btn lgn-go" data-lg7>COBA LAGI</button><small class="lgn-next">BUTUH INTERNET BUAT<br>BUKA KIRIMAN</small>' : can ? '<button class="btn lgn-go" data-lg7>BUKA KIRIMAN</button><small class="lgn-next">28 JENDELA NYALA =<br><u>TIKET SS</u></small>' : foot()}</div>${can ? '<button class="lgn-pod" data-lg7 aria-label="Buka kiriman"></button>' : ''}<div class="lgn-get" hidden></div>`;
   const pod = kiriman(box.querySelector('canvas'), { lit, gold: !!p.spin, open: !can, thud: () => beep(70, 0.22, { type: 'triangle', vol: 0.09, slide: -30 }), light: () => [660, 880, 1320].forEach((f, i) => beep(f, 0.12, { type: 'sine', at: i * 0.07, vol: 0.05 })) });
   const end = () => { box.querySelector('[data-ok]').onclick = () => { sfx.click(); closeSheet(); }; };
   if (!can) return end();
@@ -1020,7 +1020,7 @@ function diamondSheet() {
   tickDaily();
   openSheet('DIAMOND', `<p>Dipakai buat <b>SUPER LUCKY</b>, <b>TIKET EMAS</b>, <b>TEMPA</b>, peti di TOKO, dan isi ulang energi. Cara dapat gratisnya:</p>
     <div class="loot">
-      <div><span>MENANG MISI PERTAMA KALI</span><b>${IC.gem} 20-60</b></div>
+      <div><span>MENANG MISI PERTAMA KALI</span><b>${IC.gem} 10-30</b></div>
       <div><span>KUMPULKAN BINTANG TIAP BAB (5/10/15)</span><b>${IC.gem} ${STAR_GOALS.map((g) => g.diamond).join('/')}</b></div>
       <div><span>${DAILY_WIN_COUNT} KEMENANGAN PERTAMA TIAP HARI</span><b>${IC.gem} ${DAILY_WIN_DIAMOND} · ${Math.max(0, DAILY_WIN_COUNT - state.daily.wins)} LAGI</b></div>
       <div><span>OPS HARIAN, ${OPS_LIST.length} TUGAS + BONUS</span><b>${IC.gem} ${OPS_LIST.reduce((n, o) => n + o.gem, OPS_BONUS)}</b></div>
@@ -1114,7 +1114,7 @@ function shipSheet(see = shipNext() ? SH.lv + 1 : SH.lv) {
   body.querySelectorAll('[data-kp-see]').forEach((b) => b.addEventListener('click', () => { sfx.click(); shipSheet(Number(b.dataset.kpSee)); }));
   body.querySelector('[data-kp-up]')?.addEventListener('click', () => {
     if (!shipReady()) return;
-    state.coin -= N.harga; SH.up = Date.now() + N.menit * 60e3; save(true); sfx.coin(); renderTop(); syncMarkasSquad(); shipSheet();
+    state.coin -= N.harga; SH.up = Date.now() + N.menit * 60e3; state.seen.kapal = true; save(true); sfx.coin(); renderTop(); syncMarkasSquad(); shipSheet();
   });
   body.querySelectorAll('[data-cgo]').forEach((el) => el.addEventListener('click', () => { sfx.click(); closeSheet(); go(el.dataset.cgo); }));
   body.querySelector('[data-clb]').addEventListener('click', () => { sfx.click(); closeSheet(); lbSheet(); });
@@ -1295,6 +1295,8 @@ function requestBuild() {
 // What a build costs: `base` coins (0 new build, REROLL_COST reroll) plus the SUPER LUCKY price if chosen.
 // TIKET EMAS: a build without BIASA parts that can be bought, a few times a week
 const emasLeft = () => EMAS_WEEK - (state.emas?.week === weekId(nowDate()) ? state.emas.n : 0);
+// SUPER LUCKY with coins: KOIN_WEEK a week, new builds and rerolls together; with diamonds as many as you like
+const koinLeft = () => KOIN_WEEK - (state.koinLucky?.week === weekId(nowDate()) ? state.koinLucky.n : 0);
 const buildCost = (lucky, pay, base) => (pay === 'emas' ? { coin: 0, diamond: EMAS_PRICE } : { coin: base + (lucky && pay === 'coin' ? LUCKY.coin : 0), diamond: lucky && pay === 'diamond' ? LUCKY.diamond : 0 });
 const costText = (c) => [c.diamond && `${c.diamond} DIAMOND`, c.coin && `${c.coin} KOIN`].filter(Boolean).join(' + ') || 'GRATIS';
 const canPay = (c) => state.coin >= c.coin && state.diamond >= c.diamond;
@@ -1302,6 +1304,7 @@ function payBuild(lucky, pay, base) {
   const c = buildCost(lucky, pay, base);
   if (!canPay(c)) { toast(state.diamond < c.diamond ? 'DIAMOND KURANG' : 'KOIN KURANG'); return false; }
   if (pay === 'emas') { if (emasLeft() < 1) { toast('JATAH TIKET EMAS MINGGU INI HABIS'); return false; } state.emas = { week: weekId(nowDate()), n: EMAS_WEEK - emasLeft() + 1 }; }
+  if (lucky && pay === 'coin') { if (koinLeft() < 1) { toast('JATAH SUPER LUCKY KOIN MINGGU INI HABIS'); return false; } state.koinLucky = { week: weekId(nowDate()), n: KOIN_WEEK - koinLeft() + 1 }; }
   state.coin -= c.coin; state.diamond -= c.diamond;
   renderTop();
   return true;
@@ -1317,7 +1320,7 @@ function buildChoice(onPick, { reroll = false, base = 0, luckyBase = base } = {}
       <button class="lk-opt" data-lk="free" ${canPay(cF) ? '' : 'disabled'}><small>${word} BIASA</small><b>${base ? price(cF) : 'GRATIS'}</b><span>Peluang normal di tiap roda part.</span></button>
       <div class="lk-opt lk-gold"><small>★ SUPER LUCKY ${word}</small><b>HOKI-HOKIAN</b><span>Semua roda part pakai peluang lucky. Tetap untung-untungan!</span>
         <ul class="lk-odds">${odds}</ul>
-        <div class="lk-pay"><button class="u-act" data-lk="diamond" ${canPay(cD) ? '' : 'disabled'}>${price(cD)}</button><button class="u-act" data-lk="coin" ${canPay(cC) ? '' : 'disabled'}>${price(cC)}</button></div></div>
+        <div class="lk-pay"><button class="u-act" data-lk="diamond" ${canPay(cD) ? '' : 'disabled'}>${price(cD)}</button><button class="u-act" data-lk="coin" ${canPay(cC) && koinLeft() > 0 ? '' : 'disabled'}>${price(cC)}<small>SISA ${koinLeft()}/${KOIN_WEEK} MINGGU INI</small></button></div></div>
       <button class="lk-opt lk-ticket" data-lk="emas" style="--c:${STAR.TIKET.col}" ${canPay(cE) && left > 0 ? '' : 'disabled'}><small>★ TIKET EMAS · SISA ${left}/${EMAS_WEEK} MINGGU INI</small><b>${price(cE)}</b><span>${STAR.TIKET.say}</span></button>
       ${TICKETS.filter((g) => state.tickets?.[g] > 0).map((g) => `<button class="lk-opt lk-ticket" data-ticket="${g}" style="--c:${GRADE_COLOR[g]}"><small>TIKET ${g === 'EX' ? 'SUPER LUCKY' : g} · PUNYA ${state.tickets[g]}</small><b>${UPWARD[g] ? `MINIMAL ${g}` : `PASTI ${g}`}</b><span>Roda tetap diputar, tapi hasil akhirnya dijamin grade ${g}${UPWARD[g] ? ' ke atas' : ''}. Gratis, pakai 1 tiket.</span></button>`).join('')}
     </div>`);
@@ -1459,9 +1462,9 @@ let curItems = [];
 // SUPER LUCKY builds scale every part's chance by its tier's lucky/normal odds (class/role wheels untouched)
 const luckyW = (it) => (LUCKY.pct[it.tier] ? { ...it, w: (it.w ?? TIER[it.tier].weight) * LUCKY.pct[it.tier] / TIER[it.tier].pct } : it);
 // what wheel `stage` of this build holds: a big pool shows a part of it, always the same one for this build
-// BONUS PEMAIN BARU: on the very first machine these three wheels only hold LEGENDA and up. The wheel, its list and the text beside it all say so.
+// BONUS PEMAIN BARU: on the very first machine these three wheels only hold EPIK and up. The wheel, its list and the text beside it all say so.
 const HOKI = ['blok', 'rangka', 'lambung'], hokiAt = (stage) => !!state.draft?.hoki && HOKI.includes(WHEELS[stage]?.key);
-const wheelOf = (stage, cls) => { const d = state.draft, items = poolOf(WHEELS[stage], cls), show = wheelItems(d?.lucky ? items.map(luckyW) : items, `${d?.no}${d?.name}${stage}`, STAR[d?.star]?.pct); return hokiAt(stage) ? show.filter((it) => TIER[it.tier].rank >= TIER.LEGENDA.rank) : show; };
+const wheelOf = (stage, cls) => { const d = state.draft, items = poolOf(WHEELS[stage], cls), show = wheelItems(d?.lucky ? items.map(luckyW) : items, `${d?.no}${d?.name}${stage}`, STAR[d?.star]?.pct); return hokiAt(stage) ? show.filter((it) => TIER[it.tier].rank >= TIER.EPIK.rank) : show; };
 const itemsFor = (stage) => wheelOf(stage, draftClass());
 const chipCol = (it) => (it.ink && !TIER[it.tier].budget ? it.ink : TC(it.tier));
 
@@ -1639,7 +1642,7 @@ function renderAuto() {
 }
 function renderPity() {
   const n = wheelPity(), d = state.draft;
-  if (d && hokiAt(d.ack)) { $('#g-pity').innerHTML = `<small><b>BONUS PEMAIN BARU ${HOKI.indexOf(WHEELS[d.ack].key) + 1}/3</b></small><small>RODA INI PASTI LEGENDA+</small>`; return; }
+  if (d && hokiAt(d.ack)) { $('#g-pity').innerHTML = `<small><b>BONUS PEMAIN BARU ${HOKI.indexOf(WHEELS[d.ack].key) + 1}/3</b></small><small>RODA INI PASTI EPIK+</small>`; return; }
   $('#g-pity').innerHTML = `<small>MITOS+ PASTI DALAM <b>${PITY_MAX - n}</b> SPIN</small><span class="bar"><i style="width:${(n / PITY_MAX) * 100}%"></i></span>`;
 }
 $('#g-auto').addEventListener('click', async () => {
@@ -1808,6 +1811,8 @@ function recolorSheet(u) {
 // TEMPA: one part of another machine of the same class moves onto this one; that machine is gone, and so is the old part.
 // Prices and the same-class rule were set with a simulation: EX after about 80 built machines, EX+ 160, GOD 360 (250k coins, 3,800 diamonds; a busy player earns about 200 a day).
 const TEMPA = { RONGSOK: [100, 10], BIASA: [100, 10], LANGKA: [200, 20], EPIK: [500, 50], LEGENDA: [1200, 100], MITOS: [3000, 200], OMEGA: [5000, 280], UNREAL: [8000, 400], UNBOUND: [20000, 800] }; // coins, diamonds
+// on top of that when the machine climbs to SS or to SSS by it; both when it jumps over the two. From SSS on there is no extra.
+const TEMPA_NAIK = { SS: 200, SSS: 1500 }, naikGem = (from, to) => Object.entries(TEMPA_NAIK).reduce((a, [g, n]) => a + (G_ORD.indexOf(from) < G_ORD.indexOf(g) && G_ORD.indexOf(to) >= G_ORD.indexOf(g) ? n : 0), 0);
 const TEMPA_SLOT = { blok: 'FAKSI', rangka: 'KAKI', lambung: 'BADAN', kepala: 'KEPALA', reaktor: 'INTI', turret: 'SENJATA ATAS', kiri: 'LENGAN KIRI', kanan: 'LENGAN KANAN', cat: 'CAT', modul: 'MODUL', misi: 'MEDAN DEBUT' }; // the pilot moves through the gudang
 // The game looks for the parts that make this machine stronger, the player only picks one: list, then before and after, then the result.
 function tempaSheet(u) {
@@ -1818,7 +1823,8 @@ function tempaSheet(u) {
   const offers = donors.flatMap(({ x, q }) => WHEELS.map((w, i) => ({ w, i, x, q, it: ITEM[x.picks[i]], now: ITEM[u.picks[i]] }))).filter((o) => TEMPA_SLOT[o.w.key] && o.it && o.now && o.it.id !== o.now.id).map((o) => {
     const picks = u.picks.slice(); picks[o.i] = o.it.id;
     const after = summarize(picks, u.name, u.lv, u.acc, u);
-    return { ...o, picks, after, up: after.power - s.power, coin: TEMPA[o.it.tier][0], gem: TEMPA[o.it.tier][1] };
+    const naik = naikGem(s.grade, after.grade);
+    return { ...o, picks, after, up: after.power - s.power, coin: TEMPA[o.it.tier][0], gem: TEMPA[o.it.tier][1] + naik, naik };
   }).filter((o) => o.up > 0).sort((a, b) => b.up - a.up);
   const price = (o) => `${IC.coin}${o.coin} ${IC.gem}${o.gem}`;
   const grade = (g) => `<b class="tp-g" style="color:${GRADE_COLOR[g]}">${g}</b>`;
@@ -1827,7 +1833,7 @@ function tempaSheet(u) {
   const swap = (o, a = '', b = '') => `<span class="tp-swap">${half(o.now, 'old', a)}<i></i>${half(o.it, 'new', b)}</span>`;
   const list = () => {
     const body = openSheet('TEMPA', `<div class="tp-how"><span>${donors[0] ? face(donors[0].q.by, donors[0].q.grade) : ''}<small>MESIN LAIN<br><b class="tp-bad">HANCUR</b></small></span><i>1 PART PINDAH</i><span>${face(s.by, s.grade)}<small>${escH(u.name)}<br><b class="tp-ok">MAKIN KUAT</b></small></span></div>
-      ${offers.length ? `<h3 class="pal-h">PILIH PART BUAT ${escH(u.name)}</h3><div class="tp-grid">${offers.map((o, k) => `<button data-tp="${k}" style="--c:${TC(o.it.tier)}"><span class="tp-top"><b>${TEMPA_SLOT[o.w.key]}</b><small>dari ${escH(o.x.name)}</small></span><em>+${o.up} <small>POWER</small></em>${swap(o)}<small class="tp-c">${price(o)}</small></button>`).join('')}</div>`
+      ${offers.length ? `<h3 class="pal-h">PILIH PART BUAT ${escH(u.name)}</h3><div class="tp-grid">${offers.map((o, k) => `<button data-tp="${k}" style="--c:${TC(o.it.tier)}"><span class="tp-top"><b>${TEMPA_SLOT[o.w.key]}</b><small>dari ${escH(o.x.name)}</small></span><em>+${o.up} <small>POWER</small></em>${swap(o)}<small class="tp-c">${price(o)}</small>${o.naik ? `<small>NAIK KE ${grade(o.after.grade)}: +${o.naik} DIAMOND</small>` : ''}</button>`).join('')}</div>`
     : `<p class="tp-none">${donors.length ? `Mesin <b>${s.kelas}</b> lain di garasi lu belum punya part yang lebih bagus.` : `Belum ada mesin <b>${s.kelas}</b> lain di garasi. Part cuma bisa pindah antar mesin sekelas.`}</p><div class="actions"><button class="btn" data-go="gacha">RAKIT MESIN BARU</button></div>`}`);
     body.scrollTop = 0;
     body.querySelectorAll('[data-tp]').forEach((b) => b.addEventListener('click', () => { sfx.click(); confirm(offers[b.dataset.tp]); }));
@@ -1837,7 +1843,7 @@ function tempaSheet(u) {
     const body = openSheet('TEMPA', `<div class="tp-duel"><div class="tp-out">${face(o.q.by, o.q.grade)}<b>${escH(o.x.name)}</b><small>${o.q.grade} · LV ${o.x.lv}</small><strong>HANCUR</strong></div>
       <div class="tp-part" style="--c:${TC(o.it.tier)}"><small>${TEMPA_SLOT[o.w.key]}</small>${swap(o, '<small>DILEPAS</small>', '<small>DIPASANG</small>')}</div>
       <div class="tp-in">${face(o.after.by, o.after.grade)}<b>${escH(u.name)}</b><small>POWER ${s.power} → <u>${o.after.power}</u></small>${o.after.grade === s.grade ? `<small>GRADE ${grade(s.grade)}</small>` : `<small>GRADE ${grade(s.grade)} → ${grade(o.after.grade)}</small>`}</div></div>
-      <p class="note">${squad ? `<b class="tp-bad">${escH(o.x.name)} lagi ada di skuad lu.</b> ` : ''}${escH(o.x.name)} hilang selamanya bareng level dan pilotnya, aksesorisnya balik ke gudang. Part lama lu (${o.now.short}) juga hilang.</p>
+      <p class="note">${o.naik ? `Harga ini udah termasuk <b>${o.naik} diamond</b> karena grade-nya naik ke ${o.after.grade}. ` : ''}${squad ? `<b class="tp-bad">${escH(o.x.name)} lagi ada di skuad lu.</b> ` : ''}${escH(o.x.name)} hilang selamanya bareng level dan pilotnya, aksesorisnya balik ke gudang. Part lama lu (${o.now.short}) juga hilang.</p>
       <div class="actions"><button class="btn btn-ghost" data-no>KEMBALI</button><button class="btn" data-yes ${lack ? 'disabled' : ''}>${lack ? `KURANG ${lack}` : 'TEMPA'}<small>${price(o)}</small></button></div>`);
     body.scrollTop = 0;
     body.querySelector('[data-no]').onclick = () => { sfx.click(); list(); };
@@ -3903,7 +3909,7 @@ function finishRun(run, b) {
   const rows = PRIZE.map((p) => ({ ...p, w: p.key === 'good' && (run.elites || 0) >= 2 ? p.w * 2 : p.w }));
   const prize = (k) => {
     if (k === 'coin') { const c = Math.round(m.coin * 0.5); state.coin += c; return [IC.coin, `+${c}`, 'KOIN', '#ffd34a']; }
-    if (k === 'gem') { state.diamond += 10; return [IC.gem, '+10', 'DIAMOND', '#5fe0ff']; } // v2.8: was 3
+    if (k === 'gem') { state.diamond += WHEEL_GEM; return [IC.gem, `+${WHEEL_GEM}`, 'DIAMOND', '#5fe0ff']; }
     if (k === 'energy') { const e = Math.max(2, Math.round(m.cost / 2)); state.energy += e; return [IC.bolt, `+${e}`, 'ENERGI', '#ffd34a']; }
     const id = openChest(k === 'good' ? DROPS.good : DROPS.junk, 1, 0).ids[0], it = ITEM[id], s = stash(id);
     return ['★', it.short, `${SLOT_TITLE[it.slot]} · ${TIER[it.tier].label}${s ? ` · DIJUAL +${s}` : ''}`, TC(it.tier)];
@@ -5349,7 +5355,7 @@ const GUIDE = [
   { k: '1/4 · RAKIT', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet [data-ok]'), text: 'Nama udah ada. Tap tombol ini buat mulai ngerakit!' },
   { k: '1/4 · KASIH NAMA', when: () => sheetOpen() && !state.units.length, el: () => $('#sheet .name-in'), text: 'Ketik nama mesinmu di sini, atau tap <b>ACAK NAMA</b>.' },
   // said once: silent from the first spin until the machine is finished
-  { k: '2/4 · PUTAR RODA', when: () => screen === 'gacha' && !state.units.length && !sheetOpen() && state.draft && !state.draft.picks.length, el: () => $('#g-spin'), text: 'Pencet tombol ini terus <b>sampai mesinnya jadi</b>. Bonus pemain baru: <b>FAKSI, LEGS, BODY pasti LEGENDA+</b>, sisanya peluang normal.' },
+  { k: '2/4 · PUTAR RODA', when: () => screen === 'gacha' && !state.units.length && !sheetOpen() && state.draft && !state.draft.picks.length, el: () => $('#g-spin'), text: 'Pencet tombol ini terus <b>sampai mesinnya jadi</b>. Bonus pemain baru: <b>FAKSI, LEGS, BODY pasti EPIK+</b>, sisanya peluang normal.' },
   { k: '1/4 · RAKIT', when: () => !state.units.length && !state.draft && !sheetOpen(), el: () => $('.dock .dock-main'), text: 'Tap <b>RAKIT</b> buat bikin mesin tempur pertamamu.' },
   { k: '1/4 · RAKIT', when: () => !state.units.length && state.draft && screen !== 'gacha' && !sheetOpen(), el: () => $('.dock .dock-main'), text: 'Rakitanmu belum selesai. Tap <b>RAKIT</b> buat lanjut muter roda.' },
   { k: '3/4 · OPERASI', when: () => state.units.length && !['misi', 'tempur', 'gacha'].includes(screen) && !sheetOpen(), el: () => $('.dock [data-go="misi"]'), text: 'Mesin jadi! Tap <b>OPERASI</b> buat perang.' },
@@ -5387,18 +5393,37 @@ function warStep(shown) {
   }
   return s;
 }
+// KELAS KAPAL, once per account: the first time everything for the next class is there. Step 1 points at the command tower (drawn on the
+// canvas, so it has a rect and no element) and rests until the next start when nobody taps it; closing the window at step 2 counts as seen.
+const KAPAL_GUIDE = [
+  { k: '1/2', rect: () => { const s = hangar?.spot?.('comms'); if (!s) return null; const c = gameRect($('#scene')), left = c.left + s.x * c.width, top = c.top + s.y * c.height, width = s.w * c.width, height = s.h * c.height; return { left, top, width, height, right: left + width, bottom: top + height }; },
+    get text() { return `Syarat naik ke <b>KELAS ${ROMAWI[SH.lv + 1]}</b> udah kepenuhi! Tap menara <b>KAPAL</b> ini.`; } },
+  { k: '2/2', el: () => $('#sheet [data-kp-up]'),
+    get text() { const A = KAPAL[SH.lv], N = shipNext(); return `Tap ini buat naikin kapal. Garasi muat <b>${A.garasi} → ${N.garasi} mesin</b>, koin leader <b>${A.koin} → ${N.koin}/jam</b>. Dibangunnya ${lama(N.menit)}, tetap jalan walau game ditutup.`; } },
+];
+let kapalT = 0;
+function kapalStep(shown) {
+  if (state.seen.kapal || !state.seen.tut) return null;
+  if (sheetOpen()) return shipReady() && vis(KAPAL_GUIDE[1].el()) ? KAPAL_GUIDE[1] : null;
+  if (shown === KAPAL_GUIDE[1]) { state.seen.kapal = true; save(); return null; }
+  if (screen !== 'hangar' || !shipReady() || $('.evi') || kapalT > 20) return null;
+  if (shown === KAPAL_GUIDE[0]) kapalT += 0.2;
+  return KAPAL_GUIDE[0];
+}
 let guideStep = null;
 function guideTick() {
   const g = $('#guide');
   const on = state.seen.intro && !state.seen.tut && $('#dialog').hidden && $('#login').hidden && $('#loading').hidden;
-  let step = null, el = null;
+  let step = null, el = null, box = null;
   const war = $('#dialog').hidden && $('#loading').hidden && warStep(guideStep);
   if (war) { const e = war.el(); if (vis(e)) { step = war; el = e; } } else if (on) for (const s of GUIDE) { if (!s.when()) continue; const e = s.el(); if (vis(e)) { step = s; el = e; break; } }
+  const kapal = !step && $('#dialog').hidden && $('#login').hidden && $('#loading').hidden && kapalStep(guideStep);
+  if (kapal) { if (kapal.rect) box = kapal.rect(); else el = kapal.el(); if (box || el) step = kapal; }
   if (!step) { g.hidden = true; guideStep = null; return; }
   g.hidden = false;
-  g.classList.toggle('war', !!war); g.classList.toggle('bare', !!step.bare);
-  if (guideStep !== step) { guideStep = step; el.scrollIntoView?.({ block: 'nearest' }); g.querySelector('small').textContent = `${war ? 'PANDUAN' : 'TUTORIAL'} ${step.k}`; g.querySelector('p').innerHTML = step.text; g.classList.remove('pop'); void g.offsetWidth; g.classList.add('pop'); }
-  const r = gameRect(el), W = gameW(), H = gameH(), pad = 5;
+  g.classList.toggle('war', !!(war || kapal)); g.classList.toggle('bare', !!step.bare);
+  if (guideStep !== step) { guideStep = step; el?.scrollIntoView?.({ block: 'nearest' }); g.querySelector('small').textContent = `${kapal ? 'KELAS KAPAL' : war ? 'PANDUAN' : 'TUTORIAL'} ${step.k}`; g.querySelector('p').innerHTML = step.text; g.classList.remove('pop'); void g.offsetWidth; g.classList.add('pop'); }
+  const r = box || gameRect(el), W = gameW(), H = gameH(), pad = 5;
   const ring = g.querySelector('.gd-ring'), arrow = g.querySelector('.gd-arrow'), tip = g.querySelector('.gd-tip');
   Object.assign(ring.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
   const tw = tip.offsetWidth, th = tip.offsetHeight, cx = r.left + r.width / 2, cy = r.top + r.height / 2;

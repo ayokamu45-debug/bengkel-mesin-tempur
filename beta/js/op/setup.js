@@ -1,7 +1,7 @@
 // OPERASI: the player's own machines and spells, translated for sim.js. What a part does comes from its kind, how hard it hits from
 // its rarity, and the whole machine is as strong as its POWER number (grade, parts, level, accessories).
 import { ARM, LEFT, TURRET, MODUL, partOf, variantOf, ROLE } from './parts.js?v=3';
-import { CLASS } from './sim.js?v=5';
+import { CLASS } from './sim.js?v=6';
 import { TIER } from '../data.js?v=11';
 import { skillPower, synergyOf, SYNERGY, roleOf } from '../rules.js?v=95';
 import { SPELLS, spellK } from '../spells.js?v=3';

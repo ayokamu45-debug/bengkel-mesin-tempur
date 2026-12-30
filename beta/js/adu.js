@@ -2,10 +2,10 @@
 // Hold a finger: both auras run to the middle of the bar. Let go when they meet and he is caught out; too early is even, too late and he strikes first.
 // The rules on top are pure functions (contoh/tes can run them); the rest is the show on panggung.js. The server only gets the number.
 import { typeMult } from './rules.js?v=95';
-import { rtsProfile } from './balance.js?v=3';
+import { rtsProfile } from './balance.js?v=4';
 import { portrait } from './portrait.js?v=101';
 import { skip } from './perf.js?v=2';
-import { createPanggung, actor, kindOf, colOf, SC } from './panggung.js?v=3';
+import { createPanggung, actor, kindOf, colOf, SC } from './panggung.js?v=4';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const FULL = { CEPAT: 1.8, SEDANG: 2.4, LAMBAT: 3 }, HIT = { CEPAT: 0.9, SEDANG: 1, LAMBAT: 1.15 }, WIN = [0.24, 0.2, 0.17], LATE = 40; // seconds to a full aura, weight of a blow, seconds that count as right in duel 1, 2, 3; LATE: ms given for the delay of a screen and a finger

@@ -967,6 +967,12 @@ export function createBaseView(canvas, shipClass = 5) {
       art.bumi ||= load('bumi'); art.bumi.decode().then(() => { sky = art.bumi; earth = true; wake(); }, () => {});
     },
     onAction(fn) { actionCb = fn; },
+    spot(id) { // where a building stands on the canvas (parts of its width and height), for the guide's arrow; null when a tap there would not reach it
+      const z = ship.hit.find((q) => q.id === id); if (!z) return null;
+      const { sc, ox, oy } = mapTransform(), x = ox + z.x * sc, y = oy + z.y * sc, w = z.rx * sc * 0.6, h = z.ry * sc * 0.6;
+      if (x - w < 0 || y - h < 0 || x + w > W || y + h > H || hitTest(x, y)?.zone?.id !== id) return null;
+      return { x: (x - w) / W, y: (y - h) / H, w: (w * 2) / W, h: (h * 2) / H };
+    },
     hoverAt(sx, sy) {
       const h = hitTest(sx, sy);
       hovered = h;

@@ -1,12 +1,12 @@
 // OPERASI: the screen of one run. Builds the HUD inside `host`, reads keys, mouse and touch, plays the sounds and runs the loop.
 // The rules live in sim.js, the picture in view.js. Everything about rewards stays in app.js.
-import { createRun } from './sim.js?v=5';
-import { createView, warm } from './view.js?v=5';
-import { createAuto } from './auto.js?v=5';
+import { createRun } from './sim.js?v=6';
+import { createView, warm } from './view.js?v=6';
+import { createAuto } from './auto.js?v=6';
 import { CHIP } from './parts.js?v=3';
 import { TEKA } from './teka.js?v=3';
 import { drawIcon } from './icons.js?v=4';
-import { TIERS, TIER_COL } from './rank.js?v=5';
+import { TIERS, TIER_COL } from './rank.js?v=6';
 import { portrait } from '../portrait.js?v=101';
 import { spellIcon } from '../spells.js?v=3';
 import { frameDrawn, hemat, skip } from '../perf.js?v=2';
