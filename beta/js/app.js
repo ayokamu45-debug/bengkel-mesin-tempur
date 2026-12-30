@@ -1815,17 +1815,20 @@ const TEMPA = { RONGSOK: [100, 10], BIASA: [100, 10], LANGKA: [200, 20], EPIK: [
 const TEMPA_NAIK = { SS: 200, SSS: 1500 }, naikGem = (from, to) => Object.entries(TEMPA_NAIK).reduce((a, [g, n]) => a + (G_ORD.indexOf(from) < G_ORD.indexOf(g) && G_ORD.indexOf(to) >= G_ORD.indexOf(g) ? n : 0), 0);
 const TEMPA_SLOT = { blok: 'FAKSI', rangka: 'KAKI', lambung: 'BADAN', kepala: 'KEPALA', reaktor: 'INTI', turret: 'SENJATA ATAS', kiri: 'LENGAN KIRI', kanan: 'LENGAN KANAN', cat: 'CAT', modul: 'MODUL', misi: 'MEDAN DEBUT' }; // the pilot moves through the gudang
 // The game looks for the parts that make this machine stronger, the player only picks one: list, then before and after, then the result.
-function tempaSheet(u) {
-  if (!u || u.ev) return;
-  if (state.draft?.reroll === u.id) return toast('MESIN INI LAGI DI-REROLL');
-  const s = sumU(u), face = (by, grade) => `<img src="${portrait(by, { size: 128, grade })}" alt="">`;
-  const donors = state.units.filter((x) => x.id !== u.id && !x.ev && x.id !== state.draft?.reroll).map((x) => ({ x, q: sumU(x) })).filter(({ q }) => q.kelas === s.kelas);
+function tempaOffers(u) {
+  const s = sumU(u), donors = state.units.filter((x) => x.id !== u.id && !x.ev && x.id !== state.draft?.reroll).map((x) => ({ x, q: sumU(x) })).filter(({ q }) => q.kelas === s.kelas);
   const offers = donors.flatMap(({ x, q }) => WHEELS.map((w, i) => ({ w, i, x, q, it: ITEM[x.picks[i]], now: ITEM[u.picks[i]] }))).filter((o) => TEMPA_SLOT[o.w.key] && o.it && o.now && o.it.id !== o.now.id).map((o) => {
     const picks = u.picks.slice(); picks[o.i] = o.it.id;
     const after = summarize(picks, u.name, u.lv, u.acc, u);
     const naik = naikGem(s.grade, after.grade);
     return { ...o, picks, after, up: after.power - s.power, coin: TEMPA[o.it.tier][0], gem: TEMPA[o.it.tier][1] + naik, naik };
   }).filter((o) => o.up > 0).sort((a, b) => b.up - a.up);
+  return { donors, offers };
+}
+function tempaSheet(u) {
+  if (!u || u.ev) return;
+  if (state.draft?.reroll === u.id) return toast('MESIN INI LAGI DI-REROLL');
+  const s = sumU(u), face = (by, grade) => `<img src="${portrait(by, { size: 128, grade })}" alt="">`, { donors, offers } = tempaOffers(u);
   const price = (o) => `${IC.coin}${o.coin} ${IC.gem}${o.gem}`;
   const grade = (g) => `<b class="tp-g" style="color:${GRADE_COLOR[g]}">${g}</b>`;
   // the part that goes, an arrow, the part that comes
@@ -5297,7 +5300,7 @@ function redeemSheet() {
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') go1(); });
   setTimeout(() => input.focus(), 60);
 }
-$('#m-tutorial').addEventListener('click', () => { const { pemula, hoki, auto } = state.seen; state.seen = { ...blank().seen, pemula, hoki, auto }; /* only the lessons start again, not the clock of PAKET PEMULA */ warAt.war = warAt.expo = warT = 0; save(); go('hangar'); intro(); });
+$('#m-tutorial').addEventListener('click', () => { const { pemula, hoki, auto } = state.seen; state.seen = { ...blank().seen, pemula, hoki, auto }; /* only the lessons start again, not the clock of PAKET PEMULA */ warAt.war = warAt.expo = warT = 0; for (const F of FITUR) F.t = F.last = 0; save(); go('hangar'); intro(); });
 $('#m-reset').addEventListener('click', () => {
   if (!confirm('Hapus semua mecha, koin dan progres di perangkat ini? Tidak bisa dibatalkan.')) return;
   state = { ...blank(), topup: state.topup }; save(); localStorage.removeItem('bmt.prizeDay'); localStorage.removeItem('bmt.prizeWeek'); // what codes opened is asked again; paid diamonds are not given a second time
@@ -5393,22 +5396,48 @@ function warStep(shown) {
   }
   return s;
 }
-// KELAS KAPAL, once per account: the first time everything for the next class is there. Step 1 points at the command tower (drawn on the
-// canvas, so it has a rect and no element) and rests until the next start when nobody taps it; closing the window at step 2 counts as seen.
-const KAPAL_GUIDE = [
-  { k: '1/2', rect: () => { const s = hangar?.spot?.('comms'); if (!s) return null; const c = gameRect($('#scene')), left = c.left + s.x * c.width, top = c.top + s.y * c.height, width = s.w * c.width, height = s.h * c.height; return { left, top, width, height, right: left + width, bottom: top + height }; },
-    get text() { return `Syarat naik ke <b>KELAS ${ROMAWI[SH.lv + 1]}</b> udah kepenuhi! Tap menara <b>KAPAL</b> ini.`; } },
-  { k: '2/2', el: () => $('#sheet [data-kp-up]'),
-    get text() { const A = KAPAL[SH.lv], N = shipNext(); return `Tap ini buat naikin kapal. Garasi muat <b>${A.garasi} → ${N.garasi} mesin</b>, koin leader <b>${A.koin} → ${N.koin}/jam</b>. Dibangunnya ${lama(N.menit)}, tetap jalan walau game ditutup.`; } },
+// One feature at a time, once per account (state.seen[key]), the first time it is of use. The first step points at the door and rests until the
+// next start when nobody taps it; the others stand in the window, and closing it after a step with `last` counts as seen.
+const FITUR = [
+  { key: 'quest', nama: 'QUEST', at: 'hangar', ready: () => questReady(), steps: [
+    { el: () => $('#h-quest'), text: 'Ada <b>hadiah</b> yang bisa diambil! Tap <b>QUEST</b>.' },
+    { last: true, el: () => $('#sheet [data-q-get]'), text: 'Tugas ini udah beres. Tap <b>AMBIL</b>. Habis itu tugas dan cerita berikutnya kebuka.' },
+    { el: () => loginReady() && $('#sheet .lgn-go[data-lg7]'), text: 'Tiap hari ada <b>kiriman gratis</b>. Tap buat buka. Bolos sehari nggak ngulang dari awal.' },
+    { el: () => !$('#sheet .lgn.opening:not(:has([data-ok]))') && $('#sheet [data-qt="quest"]:not(.on)'), text: 'Hadiah tugasnya ada di <b>CERITA</b>. Tap ini.' },
+  ] },
+  // the tower is drawn on the canvas, so it has a rect and no element
+  { key: 'kapal', nama: 'KELAS KAPAL', at: 'hangar', ready: () => shipReady(), steps: [
+    { rect: () => { const s = hangar?.spot?.('comms'); if (!s) return null; const c = gameRect($('#scene')), left = c.left + s.x * c.width, top = c.top + s.y * c.height, width = s.w * c.width, height = s.h * c.height; return { left, top, width, height, right: left + width, bottom: top + height }; },
+      get text() { return `Syarat naik ke <b>KELAS ${ROMAWI[SH.lv + 1]}</b> udah kepenuhi! Tap menara <b>KAPAL</b> ini.`; } },
+    { last: true, el: () => $('#sheet [data-kp-up]'),
+      get text() { const A = KAPAL[SH.lv], N = shipNext(); return `Tap ini buat naikin kapal. Garasi muat <b>${A.garasi} → ${N.garasi} mesin</b>, koin leader <b>${A.koin} → ${N.koin}/jam</b>. Dibangunnya ${lama(N.menit)}, tetap jalan walau game ditutup.`; } },
+  ] },
+  { key: 'tempa', nama: 'TEMPA', at: 'card', ready: () => tempaReady() >= 0, steps: [
+    { el: () => $('#c-actions [data-tempa]'), text: 'Mesin lain di garasi punya part yang lebih bagus buat mesin ini. Tap <b>TEMPA</b> buat mindahin.' },
+    { last: true, el: () => $(`#sheet [data-tp="${tempaReady()}"]`), text: 'Pilih part yang mau dipindah. Tenang, belum langsung jadi.' },
+    { last: true, el: () => $('#sheet .tp-duel') && $('#sheet [data-no]'), text: 'Awas, mesin asal part-nya <b>HANCUR</b> selamanya. Kalau sayang, tap <b>KEMBALI</b>.' },
+  ] },
 ];
-let kapalT = 0;
-function kapalStep(shown) {
-  if (state.seen.kapal || !state.seen.tut) return null;
-  if (sheetOpen()) return shipReady() && vis(KAPAL_GUIDE[1].el()) ? KAPAL_GUIDE[1] : null;
-  if (shown === KAPAL_GUIDE[1]) { state.seen.kapal = true; save(); return null; }
-  if (screen !== 'hangar' || !shipReady() || $('.evi') || kapalT > 20) return null;
-  if (shown === KAPAL_GUIDE[0]) kapalT += 0.2;
-  return KAPAL_GUIDE[0];
+// the first offer the player can pay for on the open card (-1: none); worked out once per card, it goes through the whole garage
+let tpKey = '', tpAt = -1;
+function tempaReady() {
+  const u = unitById(cardId), key = `${cardId}|${state.units.length}|${state.coin}|${state.diamond}`;
+  if (key !== tpKey) { tpKey = key; tpAt = u && !u.ev && state.draft?.reroll !== u.id ? tempaOffers(u).offers.findIndex((o) => o.coin <= state.coin && o.gem <= state.diamond) : -1; }
+  return tpAt;
+}
+function fiturStep(shown) {
+  if (!state.seen.tut) return null;
+  for (const F of FITUR) {
+    if (state.seen[F.key]) continue;
+    const [door, ...rest] = F.steps, open = sheetOpen();
+    if (!open && F.last) { state.seen[F.key] = true; save(); continue; }
+    if (screen !== F.at || !F.ready()) continue;
+    if (open) { const s = rest.find((q) => vis(q.el())); if (s) { F.last ||= s.last; return { F, s }; } continue; }
+    if ($('.evi') || F.t > 20) continue;
+    if (shown === door) F.t = (F.t || 0) + 0.2;
+    return { F, s: door };
+  }
+  return null;
 }
 let guideStep = null;
 function guideTick() {
@@ -5417,12 +5446,12 @@ function guideTick() {
   let step = null, el = null, box = null;
   const war = $('#dialog').hidden && $('#loading').hidden && warStep(guideStep);
   if (war) { const e = war.el(); if (vis(e)) { step = war; el = e; } } else if (on) for (const s of GUIDE) { if (!s.when()) continue; const e = s.el(); if (vis(e)) { step = s; el = e; break; } }
-  const kapal = !step && $('#dialog').hidden && $('#login').hidden && $('#loading').hidden && kapalStep(guideStep);
-  if (kapal) { if (kapal.rect) box = kapal.rect(); else el = kapal.el(); if (box || el) step = kapal; }
+  const fitur = !step && $('#dialog').hidden && $('#login').hidden && $('#loading').hidden && fiturStep(guideStep);
+  if (fitur) { const s = fitur.s; if (s.rect) box = s.rect(); else if (vis(s.el())) el = s.el(); if (box || el) step = s; }
   if (!step) { g.hidden = true; guideStep = null; return; }
   g.hidden = false;
-  g.classList.toggle('war', !!(war || kapal)); g.classList.toggle('bare', !!step.bare);
-  if (guideStep !== step) { guideStep = step; el?.scrollIntoView?.({ block: 'nearest' }); g.querySelector('small').textContent = `${kapal ? 'KELAS KAPAL' : war ? 'PANDUAN' : 'TUTORIAL'} ${step.k}`; g.querySelector('p').innerHTML = step.text; g.classList.remove('pop'); void g.offsetWidth; g.classList.add('pop'); }
+  g.classList.toggle('war', !!(war || fitur)); g.classList.toggle('bare', !!step.bare);
+  if (guideStep !== step) { guideStep = step; el?.scrollIntoView?.({ block: 'nearest' }); g.querySelector('small').textContent = fitur ? fitur.F.nama : `${war ? 'PANDUAN' : 'TUTORIAL'} ${step.k}`; g.querySelector('p').innerHTML = step.text; g.classList.remove('pop'); void g.offsetWidth; g.classList.add('pop'); }
   const r = box || gameRect(el), W = gameW(), H = gameH(), pad = 5;
   const ring = g.querySelector('.gd-ring'), arrow = g.querySelector('.gd-arrow'), tip = g.querySelector('.gd-tip');
   Object.assign(ring.style, { left: `${r.left - pad}px`, top: `${r.top - pad}px`, width: `${r.width + pad * 2}px`, height: `${r.height + pad * 2}px` });
